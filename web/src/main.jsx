@@ -1,0 +1,45 @@
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { AppProvider, useApp } from './auth';
+import Layout from './components/Layout';
+import { Spinner } from './components/ui';
+import Login from './pages/Login';
+import Home from './pages/Home';
+import Profile from './pages/Profile';
+import Friends from './pages/Friends';
+import Messages from './pages/Messages';
+import { Group, Groups, Notifications, PostPage, Saved, Search } from './pages/Misc';
+import './styles.css';
+
+function Routed() {
+  const { user, loading } = useApp();
+  if (loading) return <div className="boot"><Spinner /></div>;
+  if (!user) return <Login />;
+  return (
+    <Routes>
+      <Route element={<Layout />}>
+        <Route index element={<Home />} />
+        <Route path="profile/:id" element={<Profile />} />
+        <Route path="friends" element={<Friends />} />
+        <Route path="messages" element={<Messages />} />
+        <Route path="messages/:id" element={<Messages />} />
+        <Route path="notifications" element={<Notifications />} />
+        <Route path="groups" element={<Groups />} />
+        <Route path="groups/:id" element={<Group />} />
+        <Route path="search" element={<Search />} />
+        <Route path="saved" element={<Saved />} />
+        <Route path="post/:id" element={<PostPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
+    </Routes>
+  );
+}
+
+createRoot(document.getElementById('root')).render(
+  <StrictMode>
+    <BrowserRouter>
+      <AppProvider><Routed /></AppProvider>
+    </BrowserRouter>
+  </StrictMode>,
+);

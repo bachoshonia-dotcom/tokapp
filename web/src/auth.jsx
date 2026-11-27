@@ -1,0 +1,71 @@
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { api, connectSocket, getToken, setToken } from './api';
+import { NOTIF_TEXT } from './util';
+
+const Ctx = createContext(null);
+export const useApp = () => useContext(Ctx);
+
+export function AppProvider({ children }) {
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(!!getToken());
+  const [socket, setSocket] = useState(null);
+  const [unreadNotifs, setUnreadNotifs] = useState(0);
+  const [unreadMessages, setUnreadMessages] = useState(0);
+  const [online, setOnline] = useState(new Set());
+  const [toast, setToast] = useState(null);
+  const toastTimer = useRef();
+
+  const showToast = useCallback((msg) => {
+    setToast(msg);
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), 3500);
+  }, []);
+
+  useEffect(() => {
+    if (!getToken()) return;
+    api('/auth/me').then(setUser).catch(() => setToken(null)).finally(() => setLoading(false));
+  }, []);
+
+  const refreshCounts = useCallback(() => {
+    api('/notifications/unread').then((r) => setUnreadNotifs(r.count)).catch(() => {});
+    api('/messages-unread').then((r) => setUnreadMessages(r.count)).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!user) return undefined;
+    refreshCounts();
+    api('/friends/online').then((ids) => setOnline(new Set(ids))).catch(() => {});
+    const s = connectSocket();
+    s.on('notification', (n) => {
+      setUnreadNotifs((c) => c + 1);
+      showToast(`${n.actor?.name} ${NOTIF_TEXT[n.type] || ''}`);
+    });
+    s.on('message', (m) => { if (m.sender_id !== user.id) refreshCounts(); });
+    s.on('presence', ({ userId, online: on }) => setOnline((prev) => {
+      const next = new Set(prev);
+      on ? next.add(userId) : next.delete(userId);
+      return next;
+    }));
+    setSocket(s);
+    return () => { s.disconnect(); setSocket(null); };
+  }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const login = async (email, password) => {
+    const r = await api('/auth/login', { method: 'POST', body: { email, password } });
+    setToken(r.token); setUser(r.user);
+  };
+  const register = async (name, email, password) => {
+    const r = await api('/auth/register', { method: 'POST', body: { name, email, password } });
+    setToken(r.token); setUser(r.user);
+  };
+  const logout = () => { setToken(null); setUser(null); };
+
+  return (
+    <Ctx.Provider value={{
+      user, setUser, loading, login, register, logout, socket, online,
+      unreadNotifs, setUnreadNotifs, unreadMessages, refreshCounts, toast, showToast,
+    }}>
+      {children}
+    </Ctx.Provider>
+  );
+}

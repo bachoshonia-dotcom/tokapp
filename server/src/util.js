@@ -1,0 +1,123 @@
+import jwt from 'jsonwebtoken';
+import multer from 'multer';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { one, all } from './db.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+export const UPLOAD_DIR = path.join(__dirname, '..', 'uploads');
+export const JWT_SECRET = process.env.JWT_SECRET || 'tokapp-dev-secret-change-me';
+
+export const signToken = (user) => jwt.sign({ id: user.id }, JWT_SECRET, { expiresIn: '30d' });
+
+export function auth(req, res, next) {
+  const header = req.headers.authorization || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7) : null;
+  if (!token) return res.status(401).json({ error: 'ავტორიზაცია საჭიროა' });
+  try {
+    const { id } = jwt.verify(token, JWT_SECRET);
+    const user = one('SELECT * FROM users WHERE id = ?', id);
+    if (!user) return res.status(401).json({ error: 'მომხმარებელი ვერ მოიძებნა' });
+    req.user = user;
+    next();
+  } catch {
+    res.status(401).json({ error: 'არასწორი ტოკენი' });
+  }
+}
+
+export const verifyToken = (token) => {
+  try { return jwt.verify(token, JWT_SECRET).id; } catch { return null; }
+};
+
+const storage = multer.diskStorage({
+  destination: UPLOAD_DIR,
+  filename: (_req, file, cb) => {
+    const ext = path.extname(file.originalname || '').toLowerCase().slice(0, 6) || '.jpg';
+    cb(null, `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${ext}`);
+  },
+});
+export const upload = multer({
+  storage,
+  limits: { fileSize: 15 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => cb(null, /^image\//.test(file.mimetype)),
+});
+export const fileUrl = (file) => (file ? `/uploads/${file.filename}` : null);
+
+export function publicUser(u) {
+  if (!u) return null;
+  const { password_hash, ...rest } = u;
+  return rest;
+}
+export const brief = (u) => (u ? { id: u.id, name: u.name, avatar: u.avatar } : null);
+
+export function friendIds(userId) {
+  return all(
+    `SELECT CASE WHEN requester_id = ? THEN addressee_id ELSE requester_id END AS id
+     FROM friendships WHERE status = 'accepted' AND (requester_id = ? OR addressee_id = ?)`,
+    userId, userId, userId,
+  ).map((r) => r.id);
+}
+
+export function friendshipStatus(me, other) {
+  if (me === other) return 'self';
+  const f = one(
+    `SELECT * FROM friendships WHERE (requester_id = ? AND addressee_id = ?) OR (requester_id = ? AND addressee_id = ?)`,
+    me, other, other, me,
+  );
+  if (!f) return 'none';
+  if (f.status === 'accepted') return 'friends';
+  return f.requester_id === me ? 'request_sent' : 'request_received';
+}
+
+export function canSeePost(post, meId) {
+  if (post.user_id === meId) return true;
+  if (post.group_id) {
+    const g = one('SELECT privacy FROM groups WHERE id = ?', post.group_id);
+    if (g?.privacy === 'public') return true;
+    return !!one('SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?', post.group_id, meId);
+  }
+  if (post.privacy === 'public') return true;
+  if (post.privacy === 'friends') return friendshipStatus(meId, post.user_id) === 'friends';
+  return false;
+}
+
+export function hydratePosts(rows, meId, depth = 0) {
+  return rows.map((p) => {
+    const author = brief(one('SELECT id, name, avatar FROM users WHERE id = ?', p.user_id));
+    const reactionRows = all('SELECT type, COUNT(*) AS c FROM reactions WHERE post_id = ? GROUP BY type', p.id);
+    const reactions = Object.fromEntries(reactionRows.map((r) => [r.type, r.c]));
+    const reactionCount = reactionRows.reduce((s, r) => s + r.c, 0);
+    const mine = one('SELECT type FROM reactions WHERE post_id = ? AND user_id = ?', p.id, meId);
+    const commentCount = one('SELECT COUNT(*) AS c FROM comments WHERE post_id = ?', p.id).c;
+    const shareCount = one('SELECT COUNT(*) AS c FROM posts WHERE shared_post_id = ?', p.id).c;
+    const saved = !!one('SELECT 1 FROM saved_posts WHERE post_id = ? AND user_id = ?', p.id, meId);
+    const group = p.group_id ? one('SELECT id, name FROM groups WHERE id = ?', p.group_id) : null;
+    let shared = null;
+    if (p.shared_post_id && depth === 0) {
+      const sp = one('SELECT * FROM posts WHERE id = ?', p.shared_post_id);
+      shared = sp && canSeePost(sp, meId) ? hydratePosts([sp], meId, 1)[0] : { unavailable: true };
+    }
+    return {
+      ...p,
+      author,
+      group,
+      reactions,
+      reactionCount,
+      myReaction: mine?.type || null,
+      commentCount,
+      shareCount,
+      saved,
+      shared,
+    };
+  });
+}
+
+export function hydrateComments(rows, meId) {
+  return rows.map((c) => ({
+    ...c,
+    author: brief(one('SELECT id, name, avatar FROM users WHERE id = ?', c.user_id)),
+    likeCount: one('SELECT COUNT(*) AS c FROM comment_likes WHERE comment_id = ?', c.id).c,
+    liked: !!one('SELECT 1 FROM comment_likes WHERE comment_id = ? AND user_id = ?', c.id, meId),
+  }));
+}

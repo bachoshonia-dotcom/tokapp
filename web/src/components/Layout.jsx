@@ -1,0 +1,128 @@
+import { useEffect, useState } from 'react';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { useApp } from '../auth';
+import { api } from '../api';
+import { Avatar, Icon } from './ui';
+
+function TopBar() {
+  const { user, unreadNotifs, unreadMessages, logout } = useApp();
+  const [q, setQ] = useState('');
+  const [menu, setMenu] = useState(false);
+  const nav = useNavigate();
+  const submit = (e) => { e.preventDefault(); if (q.trim()) nav(`/search?q=${encodeURIComponent(q.trim())}`); };
+  return (
+    <header className="topbar">
+      <div className="topbar-left">
+        <Link to="/" className="logo" aria-label="TokApp მთავარი">
+          <img src="/icon.svg" alt="" width="38" height="38" />
+          <span className="logo-text">TokApp</span>
+        </Link>
+        <form className="search" onSubmit={submit}>
+          <Icon name="search" size={18} />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ძებნა TokApp-ზე" aria-label="ძებნა" />
+        </form>
+      </div>
+      <nav className="topbar-center">
+        <NavLink to="/" end title="მთავარი"><Icon name="home" size={26} /></NavLink>
+        <NavLink to="/friends" title="მეგობრები"><Icon name="friends" size={26} /></NavLink>
+        <NavLink to="/groups" title="ჯგუფები"><Icon name="groups" size={26} /></NavLink>
+      </nav>
+      <div className="topbar-right">
+        <Link to="/search" className="round-btn only-mobile" aria-label="ძებნა"><Icon name="search" size={20} /></Link>
+        <NavLink to="/messages" className="round-btn" aria-label="მესენჯერი">
+          <Icon name="chat" size={20} />{unreadMessages > 0 && <b className="badge">{unreadMessages}</b>}
+        </NavLink>
+        <NavLink to="/notifications" className="round-btn" aria-label="შეტყობინებები">
+          <Icon name="bell" size={20} />{unreadNotifs > 0 && <b className="badge">{unreadNotifs > 99 ? '99+' : unreadNotifs}</b>}
+        </NavLink>
+        <div className="menu-wrap">
+          <button className="avatar-btn" onClick={() => setMenu((m) => !m)} aria-label="ანგარიში">
+            <Avatar user={user} size={40} link={false} />
+          </button>
+          {menu && (
+            <div className="dropdown card" onClick={() => setMenu(false)}>
+              <Link to={`/profile/${user.id}`} className="dropdown-item strong"><Avatar user={user} size={36} link={false} /> {user.name}</Link>
+              <hr />
+              <Link to="/saved" className="dropdown-item">🔖 შენახული</Link>
+              <Link to={`/profile/${user.id}?edit=1`} className="dropdown-item">⚙️ პროფილის რედაქტირება</Link>
+              <button className="dropdown-item" onClick={logout}>🚪 გასვლა</button>
+            </div>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}
+
+export function LeftNav() {
+  const { user } = useApp();
+  const items = [
+    ['/friends', '👥', 'მეგობრები'],
+    ['/groups', '🫂', 'ჯგუფები'],
+    ['/messages', '💬', 'მესენჯერი'],
+    ['/notifications', '🔔', 'შეტყობინებები'],
+    ['/saved', '🔖', 'შენახული'],
+  ];
+  return (
+    <aside className="leftnav">
+      <Link to={`/profile/${user.id}`} className="side-item"><Avatar user={user} size={36} link={false} /> <span>{user.name}</span></Link>
+      {items.map(([to, icon, label]) => (
+        <NavLink key={to} to={to} className="side-item"><span className="side-icon">{icon}</span><span>{label}</span></NavLink>
+      ))}
+      <p className="footer-note">TokApp © 2026 · კონფიდენციალურობა · პირობები</p>
+    </aside>
+  );
+}
+
+function Contacts() {
+  const { online } = useApp();
+  const [friends, setFriends] = useState([]);
+  useEffect(() => { api('/friends').then(setFriends).catch(() => {}); }, []);
+  const sorted = [...friends].sort((a, b) => online.has(b.id) - online.has(a.id));
+  return (
+    <aside className="contacts">
+      <h4>კონტაქტები</h4>
+      {sorted.length === 0 && <p className="muted small">ჯერ მეგობრები არ გყავთ</p>}
+      {sorted.map((f) => (
+        <Link key={f.id} to={`/messages/${f.id}`} className="side-item">
+          <Avatar user={f} size={36} online={online.has(f.id)} link={false} /><span>{f.name}</span>
+        </Link>
+      ))}
+    </aside>
+  );
+}
+
+function BottomNav() {
+  const { user, unreadNotifs } = useApp();
+  return (
+    <nav className="bottomnav">
+      <NavLink to="/" end><Icon name="home" /><span>მთავარი</span></NavLink>
+      <NavLink to="/friends"><Icon name="friends" /><span>მეგობრები</span></NavLink>
+      <NavLink to="/groups"><Icon name="groups" /><span>ჯგუფები</span></NavLink>
+      <NavLink to="/notifications"><Icon name="bell" />{unreadNotifs > 0 && <b className="badge">{unreadNotifs}</b>}<span>შეტყობ.</span></NavLink>
+      <NavLink to={`/profile/${user.id}`}><Avatar user={user} size={24} link={false} /><span>პროფილი</span></NavLink>
+    </nav>
+  );
+}
+
+export default function Layout() {
+  const { toast } = useApp();
+  return (
+    <>
+      <TopBar />
+      <Outlet />
+      <BottomNav />
+      {toast && <div className="toast card" role="status">{toast}</div>}
+    </>
+  );
+}
+
+export function ThreeColumn({ children }) {
+  return (
+    <div className="three-col">
+      <LeftNav />
+      <main className="center-col">{children}</main>
+      <Contacts />
+    </div>
+  );
+}

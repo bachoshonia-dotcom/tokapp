@@ -1,0 +1,564 @@
+import express from 'express';
+import cors from 'cors';
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import bcrypt from 'bcryptjs';
+import { one, all, run } from './db.js';
+import {
+  auth, upload, fileUrl, signToken, publicUser, brief, friendIds, friendshipStatus,
+  canSeePost, hydratePosts, hydrateComments, UPLOAD_DIR,
+} from './util.js';
+import { initRealtime, notify, emitTo, isOnline, onlineIds } from './realtime.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+
+const app = express();
+app.use(cors());
+app.use(express.json({ limit: '2mb' }));
+app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '7d' }));
+
+const api = express.Router();
+app.use('/api', api);
+
+const PAGE = 10;
+const num = (v) => Number.parseInt(v, 10);
+const bad = (res, msg, code = 400) => res.status(code).json({ error: msg });
+
+// ---------- Auth ----------
+api.post('/auth/register', (req, res) => {
+  const { name, email, password } = req.body || {};
+  if (!name?.trim() || !email?.trim() || !password) return bad(res, 'შეავსეთ ყველა ველი');
+  if (password.length < 6) return bad(res, 'პაროლი მინიმუმ 6 სიმბოლო უნდა იყოს');
+  const normalized = email.trim().toLowerCase();
+  if (one('SELECT 1 FROM users WHERE email = ?', normalized)) return bad(res, 'ეს ელ-ფოსტა უკვე დარეგისტრირებულია');
+  const info = run(
+    'INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)',
+    name.trim(), normalized, bcrypt.hashSync(password, 10),
+  );
+  const user = one('SELECT * FROM users WHERE id = ?', info.lastInsertRowid);
+  res.json({ token: signToken(user), user: publicUser(user) });
+});
+
+api.post('/auth/login', (req, res) => {
+  const { email, password } = req.body || {};
+  const user = one('SELECT * FROM users WHERE email = ?', (email || '').trim().toLowerCase());
+  if (!user || !bcrypt.compareSync(password || '', user.password_hash)) return bad(res, 'არასწორი ელ-ფოსტა ან პაროლი', 401);
+  res.json({ token: signToken(user), user: publicUser(user) });
+});
+
+api.get('/auth/me', auth, (req, res) => res.json(publicUser(req.user)));
+
+// ---------- Users / profile ----------
+api.put('/users/me', auth, (req, res) => {
+  const fields = ['name', 'bio', 'city', 'work', 'education', 'birthday'];
+  const updates = fields.filter((f) => typeof req.body?.[f] === 'string');
+  if (updates.length) {
+    run(
+      `UPDATE users SET ${updates.map((f) => `${f} = ?`).join(', ')} WHERE id = ?`,
+      ...updates.map((f) => req.body[f].trim()), req.user.id,
+    );
+  }
+  res.json(publicUser(one('SELECT * FROM users WHERE id = ?', req.user.id)));
+});
+
+for (const kind of ['avatar', 'cover']) {
+  api.post(`/users/me/${kind}`, auth, upload.single('image'), (req, res) => {
+    if (!req.file) return bad(res, 'სურათი არ არის');
+    const url = fileUrl(req.file);
+    run(`UPDATE users SET ${kind} = ? WHERE id = ?`, url, req.user.id);
+    // Facebook-style: profile/cover changes create a post
+    run('INSERT INTO posts (user_id, content, image) VALUES (?, ?, ?)', req.user.id,
+      kind === 'avatar' ? 'განაახლა პროფილის სურათი' : 'განაახლა ქავერ ფოტო', url);
+    res.json(publicUser(one('SELECT * FROM users WHERE id = ?', req.user.id)));
+  });
+}
+
+api.get('/users/:id', auth, (req, res) => {
+  const u = one('SELECT * FROM users WHERE id = ?', num(req.params.id));
+  if (!u) return bad(res, 'მომხმარებელი ვერ მოიძებნა', 404);
+  const ids = friendIds(u.id);
+  const mine = new Set(friendIds(req.user.id));
+  res.json({
+    ...publicUser(u),
+    email: u.id === req.user.id ? u.email : undefined,
+    friendship: friendshipStatus(req.user.id, u.id),
+    friendCount: ids.length,
+    mutualCount: u.id === req.user.id ? 0 : ids.filter((i) => mine.has(i)).length,
+    online: isOnline(u.id),
+  });
+});
+
+api.get('/users/:id/posts', auth, (req, res) => {
+  const uid = num(req.params.id);
+  const before = num(req.query.before) || Number.MAX_SAFE_INTEGER;
+  const status = friendshipStatus(req.user.id, uid);
+  const privacies = status === 'self' ? ['public', 'friends', 'only_me'] : status === 'friends' ? ['public', 'friends'] : ['public'];
+  const rows = all(
+    `SELECT * FROM posts WHERE user_id = ? AND group_id IS NULL AND id < ?
+     AND privacy IN (${privacies.map(() => '?').join(',')}) ORDER BY id DESC LIMIT ?`,
+    uid, before, ...privacies, PAGE,
+  );
+  res.json(hydratePosts(rows, req.user.id));
+});
+
+api.get('/users/:id/friends', auth, (req, res) => {
+  const ids = friendIds(num(req.params.id));
+  res.json(ids.map((i) => ({ ...brief(one('SELECT * FROM users WHERE id = ?', i)), online: isOnline(i) })));
+});
+
+api.get('/users/:id/photos', auth, (req, res) => {
+  const uid = num(req.params.id);
+  const status = friendshipStatus(req.user.id, uid);
+  const privacies = status === 'self' ? ['public', 'friends', 'only_me'] : status === 'friends' ? ['public', 'friends'] : ['public'];
+  res.json(all(
+    `SELECT id, image FROM posts WHERE user_id = ? AND image IS NOT NULL
+     AND privacy IN (${privacies.map(() => '?').join(',')}) ORDER BY id DESC LIMIT 60`,
+    uid, ...privacies,
+  ));
+});
+
+// ---------- Search ----------
+api.get('/search', auth, (req, res) => {
+  const q = `%${(req.query.q || '').trim()}%`;
+  if (q === '%%') return res.json({ users: [], groups: [], posts: [] });
+  const users = all('SELECT * FROM users WHERE name LIKE ? LIMIT 20', q).map((u) => ({
+    ...brief(u), city: u.city, friendship: friendshipStatus(req.user.id, u.id),
+  }));
+  const groups = all('SELECT * FROM groups WHERE name LIKE ? OR description LIKE ? LIMIT 20', q, q).map((g) => ({
+    ...g, memberCount: one('SELECT COUNT(*) AS c FROM group_members WHERE group_id = ?', g.id).c,
+  }));
+  const posts = hydratePosts(
+    all('SELECT * FROM posts WHERE content LIKE ? ORDER BY id DESC LIMIT 50', q).filter((p) => canSeePost(p, req.user.id)).slice(0, 20),
+    req.user.id,
+  );
+  res.json({ users, groups, posts });
+});
+
+// ---------- Friends ----------
+api.get('/friends', auth, (req, res) => {
+  res.json(friendIds(req.user.id).map((i) => ({ ...brief(one('SELECT * FROM users WHERE id = ?', i)), online: isOnline(i) })));
+});
+
+api.get('/friends/online', auth, (req, res) => {
+  const mine = new Set(friendIds(req.user.id));
+  res.json(onlineIds().filter((i) => mine.has(i)));
+});
+
+api.get('/friends/requests', auth, (req, res) => {
+  const rows = all(`SELECT * FROM friendships WHERE addressee_id = ? AND status = 'pending' ORDER BY id DESC`, req.user.id);
+  const mine = new Set(friendIds(req.user.id));
+  res.json(rows.map((r) => ({
+    id: r.id,
+    created_at: r.created_at,
+    user: brief(one('SELECT * FROM users WHERE id = ?', r.requester_id)),
+    mutualCount: friendIds(r.requester_id).filter((i) => mine.has(i)).length,
+  })));
+});
+
+api.get('/friends/suggestions', auth, (req, res) => {
+  const me = req.user.id;
+  const mine = new Set(friendIds(me));
+  const rows = all(
+    `SELECT * FROM users WHERE id != ? AND id NOT IN (
+       SELECT addressee_id FROM friendships WHERE requester_id = ?
+       UNION SELECT requester_id FROM friendships WHERE addressee_id = ?)
+     LIMIT 200`, me, me, me,
+  );
+  const scored = rows.map((u) => ({ ...brief(u), mutualCount: friendIds(u.id).filter((i) => mine.has(i)).length }));
+  scored.sort((a, b) => b.mutualCount - a.mutualCount);
+  res.json(scored.slice(0, 20));
+});
+
+api.post('/friends/:id/request', auth, (req, res) => {
+  const other = num(req.params.id);
+  if (other === req.user.id || !one('SELECT 1 FROM users WHERE id = ?', other)) return bad(res, 'არასწორი მომხმარებელი');
+  const status = friendshipStatus(req.user.id, other);
+  if (status === 'request_received') {
+    run(`UPDATE friendships SET status = 'accepted' WHERE requester_id = ? AND addressee_id = ?`, other, req.user.id);
+    notify(other, req.user.id, 'friend_accept');
+  } else if (status === 'none') {
+    run('INSERT INTO friendships (requester_id, addressee_id) VALUES (?, ?)', req.user.id, other);
+    notify(other, req.user.id, 'friend_request');
+  }
+  res.json({ friendship: friendshipStatus(req.user.id, other) });
+});
+
+api.post('/friends/:id/accept', auth, (req, res) => {
+  const other = num(req.params.id);
+  const r = run(`UPDATE friendships SET status = 'accepted' WHERE requester_id = ? AND addressee_id = ? AND status = 'pending'`, other, req.user.id);
+  if (r.changes) notify(other, req.user.id, 'friend_accept');
+  res.json({ friendship: friendshipStatus(req.user.id, other) });
+});
+
+// decline a received request, cancel a sent request, or unfriend
+api.delete('/friends/:id', auth, (req, res) => {
+  const other = num(req.params.id);
+  run('DELETE FROM friendships WHERE (requester_id = ? AND addressee_id = ?) OR (requester_id = ? AND addressee_id = ?)',
+    req.user.id, other, other, req.user.id);
+  res.json({ friendship: 'none' });
+});
+
+// ---------- Posts / feed ----------
+api.get('/feed', auth, (req, res) => {
+  const me = req.user.id;
+  const before = num(req.query.before) || Number.MAX_SAFE_INTEGER;
+  const friends = friendIds(me);
+  const groupIds = all('SELECT group_id FROM group_members WHERE user_id = ?', me).map((r) => r.group_id);
+  const fp = friends.map(() => '?').join(',') || 'NULL';
+  const gp = groupIds.map(() => '?').join(',') || 'NULL';
+  const rows = all(
+    `SELECT * FROM posts WHERE id < ? AND (
+        (group_id IS NULL AND user_id = ?)
+        OR (group_id IS NULL AND user_id IN (${fp}) AND privacy IN ('public','friends'))
+        OR (group_id IN (${gp}))
+     ) ORDER BY id DESC LIMIT ?`,
+    before, me, ...friends, ...groupIds, PAGE,
+  );
+  // If the network is still small, top up with public posts so the feed is never empty.
+  if (rows.length < PAGE) {
+    const seen = new Set(rows.map((r) => r.id));
+    const extra = all(
+      `SELECT * FROM posts WHERE id < ? AND group_id IS NULL AND privacy = 'public' ORDER BY id DESC LIMIT ?`,
+      before, PAGE * 3,
+    ).filter((p) => !seen.has(p.id));
+    rows.push(...extra.slice(0, PAGE - rows.length));
+    rows.sort((a, b) => b.id - a.id);
+  }
+  res.json(hydratePosts(rows, me));
+});
+
+api.post('/posts', auth, upload.single('image'), (req, res) => {
+  const { content = '', privacy = 'public', feeling = null, group_id = null } = req.body || {};
+  const image = fileUrl(req.file);
+  if (!content.trim() && !image) return bad(res, 'პოსტი ცარიელია');
+  const gid = group_id ? num(group_id) : null;
+  if (gid && !one('SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?', gid, req.user.id)) {
+    return bad(res, 'ჯერ შეუერთდით ჯგუფს', 403);
+  }
+  const p = ['public', 'friends', 'only_me'].includes(privacy) ? privacy : 'public';
+  const info = run(
+    'INSERT INTO posts (user_id, content, image, feeling, privacy, group_id) VALUES (?, ?, ?, ?, ?, ?)',
+    req.user.id, content.trim(), image, feeling || null, p, gid,
+  );
+  const post = one('SELECT * FROM posts WHERE id = ?', info.lastInsertRowid);
+  res.json(hydratePosts([post], req.user.id)[0]);
+});
+
+const loadPost = (req, res) => {
+  const post = one('SELECT * FROM posts WHERE id = ?', num(req.params.id));
+  if (!post || !canSeePost(post, req.user.id)) { bad(res, 'პოსტი ვერ მოიძებნა', 404); return null; }
+  return post;
+};
+
+api.get('/posts/:id', auth, (req, res) => {
+  const post = loadPost(req, res);
+  if (post) res.json(hydratePosts([post], req.user.id)[0]);
+});
+
+api.put('/posts/:id', auth, (req, res) => {
+  const post = loadPost(req, res);
+  if (!post) return;
+  if (post.user_id !== req.user.id) return bad(res, 'არ გაქვთ უფლება', 403);
+  const { content, privacy } = req.body || {};
+  run('UPDATE posts SET content = COALESCE(?, content), privacy = COALESCE(?, privacy) WHERE id = ?',
+    typeof content === 'string' ? content : null,
+    ['public', 'friends', 'only_me'].includes(privacy) ? privacy : null, post.id);
+  res.json(hydratePosts([one('SELECT * FROM posts WHERE id = ?', post.id)], req.user.id)[0]);
+});
+
+api.delete('/posts/:id', auth, (req, res) => {
+  const post = one('SELECT * FROM posts WHERE id = ?', num(req.params.id));
+  if (!post) return bad(res, 'ვერ მოიძებნა', 404);
+  const isGroupAdmin = post.group_id && one(`SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ? AND role = 'admin'`, post.group_id, req.user.id);
+  if (post.user_id !== req.user.id && !isGroupAdmin) return bad(res, 'არ გაქვთ უფლება', 403);
+  run('DELETE FROM posts WHERE id = ?', post.id);
+  res.json({ ok: true });
+});
+
+const REACTIONS = ['like', 'love', 'care', 'haha', 'wow', 'sad', 'angry'];
+api.post('/posts/:id/react', auth, (req, res) => {
+  const post = loadPost(req, res);
+  if (!post) return;
+  const type = REACTIONS.includes(req.body?.type) ? req.body.type : 'like';
+  const existing = one('SELECT type FROM reactions WHERE post_id = ? AND user_id = ?', post.id, req.user.id);
+  if (existing?.type === type || req.body?.type === null) {
+    run('DELETE FROM reactions WHERE post_id = ? AND user_id = ?', post.id, req.user.id);
+  } else {
+    run(`INSERT INTO reactions (post_id, user_id, type) VALUES (?, ?, ?)
+         ON CONFLICT(post_id, user_id) DO UPDATE SET type = excluded.type`, post.id, req.user.id, type);
+    if (!existing) notify(post.user_id, req.user.id, 'reaction', { postId: post.id });
+  }
+  res.json(hydratePosts([post], req.user.id)[0]);
+});
+
+api.get('/posts/:id/reactions', auth, (req, res) => {
+  const post = loadPost(req, res);
+  if (!post) return;
+  res.json(all('SELECT r.type, u.id, u.name, u.avatar FROM reactions r JOIN users u ON u.id = r.user_id WHERE r.post_id = ? ORDER BY r.created_at DESC', post.id));
+});
+
+api.get('/posts/:id/comments', auth, (req, res) => {
+  const post = loadPost(req, res);
+  if (!post) return;
+  res.json(hydrateComments(all('SELECT * FROM comments WHERE post_id = ? ORDER BY id ASC', post.id), req.user.id));
+});
+
+api.post('/posts/:id/comments', auth, (req, res) => {
+  const post = loadPost(req, res);
+  if (!post) return;
+  const content = (req.body?.content || '').trim();
+  if (!content) return bad(res, 'კომენტარი ცარიელია');
+  const parent = req.body?.parent_id ? num(req.body.parent_id) : null;
+  const info = run('INSERT INTO comments (post_id, user_id, parent_id, content) VALUES (?, ?, ?, ?)', post.id, req.user.id, parent, content);
+  notify(post.user_id, req.user.id, 'comment', { postId: post.id });
+  if (parent) {
+    const pc = one('SELECT user_id FROM comments WHERE id = ?', parent);
+    if (pc && pc.user_id !== post.user_id) notify(pc.user_id, req.user.id, 'reply', { postId: post.id });
+  }
+  res.json(hydrateComments([one('SELECT * FROM comments WHERE id = ?', info.lastInsertRowid)], req.user.id)[0]);
+});
+
+api.delete('/comments/:id', auth, (req, res) => {
+  const c = one('SELECT * FROM comments WHERE id = ?', num(req.params.id));
+  if (!c) return bad(res, 'ვერ მოიძებნა', 404);
+  const post = one('SELECT user_id FROM posts WHERE id = ?', c.post_id);
+  if (c.user_id !== req.user.id && post?.user_id !== req.user.id) return bad(res, 'არ გაქვთ უფლება', 403);
+  run('DELETE FROM comments WHERE id = ?', c.id);
+  res.json({ ok: true });
+});
+
+api.post('/comments/:id/like', auth, (req, res) => {
+  const c = one('SELECT * FROM comments WHERE id = ?', num(req.params.id));
+  if (!c) return bad(res, 'ვერ მოიძებნა', 404);
+  if (one('SELECT 1 FROM comment_likes WHERE comment_id = ? AND user_id = ?', c.id, req.user.id)) {
+    run('DELETE FROM comment_likes WHERE comment_id = ? AND user_id = ?', c.id, req.user.id);
+  } else {
+    run('INSERT INTO comment_likes (comment_id, user_id) VALUES (?, ?)', c.id, req.user.id);
+    notify(c.user_id, req.user.id, 'comment_like', { postId: c.post_id });
+  }
+  res.json(hydrateComments([c], req.user.id)[0]);
+});
+
+api.post('/posts/:id/share', auth, (req, res) => {
+  const post = loadPost(req, res);
+  if (!post) return;
+  const original = post.shared_post_id || post.id; // share the original, not a share of a share
+  const info = run('INSERT INTO posts (user_id, content, shared_post_id, privacy) VALUES (?, ?, ?, ?)',
+    req.user.id, (req.body?.content || '').trim(), original, req.body?.privacy || 'public');
+  const owner = one('SELECT user_id FROM posts WHERE id = ?', original);
+  if (owner) notify(owner.user_id, req.user.id, 'share', { postId: original });
+  res.json(hydratePosts([one('SELECT * FROM posts WHERE id = ?', info.lastInsertRowid)], req.user.id)[0]);
+});
+
+api.post('/posts/:id/save', auth, (req, res) => {
+  const post = loadPost(req, res);
+  if (!post) return;
+  if (one('SELECT 1 FROM saved_posts WHERE post_id = ? AND user_id = ?', post.id, req.user.id)) {
+    run('DELETE FROM saved_posts WHERE post_id = ? AND user_id = ?', post.id, req.user.id);
+  } else {
+    run('INSERT INTO saved_posts (user_id, post_id) VALUES (?, ?)', req.user.id, post.id);
+  }
+  res.json(hydratePosts([post], req.user.id)[0]);
+});
+
+api.get('/saved', auth, (req, res) => {
+  const rows = all('SELECT p.* FROM saved_posts s JOIN posts p ON p.id = s.post_id WHERE s.user_id = ? ORDER BY s.created_at DESC', req.user.id);
+  res.json(hydratePosts(rows.filter((p) => canSeePost(p, req.user.id)), req.user.id));
+});
+
+// ---------- Stories ----------
+api.get('/stories', auth, (req, res) => {
+  const ids = [req.user.id, ...friendIds(req.user.id)];
+  const rows = all(
+    `SELECT * FROM stories WHERE created_at > datetime('now', '-1 day')
+     AND user_id IN (${ids.map(() => '?').join(',')}) ORDER BY id ASC`, ...ids,
+  );
+  const byUser = new Map();
+  for (const s of rows) {
+    if (!byUser.has(s.user_id)) byUser.set(s.user_id, { user: brief(one('SELECT * FROM users WHERE id = ?', s.user_id)), stories: [] });
+    byUser.get(s.user_id).stories.push(s);
+  }
+  const list = [...byUser.values()];
+  list.sort((a, b) => (a.user.id === req.user.id ? -1 : b.user.id === req.user.id ? 1 : 0));
+  res.json(list);
+});
+
+api.post('/stories', auth, upload.single('image'), (req, res) => {
+  const image = fileUrl(req.file);
+  const text = (req.body?.text || '').trim();
+  if (!image && !text) return bad(res, 'ისტორია ცარიელია');
+  const info = run('INSERT INTO stories (user_id, image, text, background) VALUES (?, ?, ?, ?)',
+    req.user.id, image, text, req.body?.background || '#6d28d9');
+  res.json(one('SELECT * FROM stories WHERE id = ?', info.lastInsertRowid));
+});
+
+api.delete('/stories/:id', auth, (req, res) => {
+  run('DELETE FROM stories WHERE id = ? AND user_id = ?', num(req.params.id), req.user.id);
+  res.json({ ok: true });
+});
+
+// ---------- Messenger ----------
+api.get('/conversations', auth, (req, res) => {
+  const me = req.user.id;
+  const rows = all(
+    `SELECT CASE WHEN sender_id = ? THEN receiver_id ELSE sender_id END AS other_id, MAX(id) AS last_id
+     FROM messages WHERE sender_id = ? OR receiver_id = ? GROUP BY other_id ORDER BY last_id DESC`,
+    me, me, me,
+  );
+  res.json(rows.map((r) => ({
+    user: { ...brief(one('SELECT * FROM users WHERE id = ?', r.other_id)), online: isOnline(r.other_id) },
+    last: one('SELECT * FROM messages WHERE id = ?', r.last_id),
+    unread: one('SELECT COUNT(*) AS c FROM messages WHERE sender_id = ? AND receiver_id = ? AND read = 0', r.other_id, me).c,
+  })));
+});
+
+api.get('/messages/:userId', auth, (req, res) => {
+  const me = req.user.id;
+  const other = num(req.params.userId);
+  const before = num(req.query.before) || Number.MAX_SAFE_INTEGER;
+  const rows = all(
+    `SELECT * FROM messages WHERE id < ? AND ((sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?))
+     ORDER BY id DESC LIMIT 50`, before, me, other, other, me,
+  ).reverse();
+  const r = run('UPDATE messages SET read = 1 WHERE sender_id = ? AND receiver_id = ? AND read = 0', other, me);
+  if (r.changes) emitTo(other, 'messages_read', { by: me });
+  res.json(rows);
+});
+
+api.post('/messages/:userId', auth, upload.single('image'), (req, res) => {
+  const other = num(req.params.userId);
+  if (!one('SELECT 1 FROM users WHERE id = ?', other)) return bad(res, 'მომხმარებელი ვერ მოიძებნა', 404);
+  const content = (req.body?.content || '').trim();
+  const image = fileUrl(req.file);
+  if (!content && !image) return bad(res, 'შეტყობინება ცარიელია');
+  const info = run('INSERT INTO messages (sender_id, receiver_id, content, image) VALUES (?, ?, ?, ?)', req.user.id, other, content, image);
+  const msg = one('SELECT * FROM messages WHERE id = ?', info.lastInsertRowid);
+  emitTo(other, 'message', { ...msg, sender: brief(req.user) });
+  emitTo(req.user.id, 'message', { ...msg, sender: brief(req.user) });
+  res.json(msg);
+});
+
+api.get('/messages-unread', auth, (req, res) => {
+  res.json({ count: one('SELECT COUNT(DISTINCT sender_id) AS c FROM messages WHERE receiver_id = ? AND read = 0', req.user.id).c });
+});
+
+// ---------- Notifications ----------
+api.get('/notifications', auth, (req, res) => {
+  const rows = all('SELECT * FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT 50', req.user.id);
+  res.json(rows.map((n) => ({ ...n, actor: brief(one('SELECT * FROM users WHERE id = ?', n.actor_id)) })));
+});
+api.get('/notifications/unread', auth, (req, res) => {
+  res.json({ count: one('SELECT COUNT(*) AS c FROM notifications WHERE user_id = ? AND read = 0', req.user.id).c });
+});
+api.post('/notifications/read', auth, (req, res) => {
+  if (req.body?.id) run('UPDATE notifications SET read = 1 WHERE id = ? AND user_id = ?', num(req.body.id), req.user.id);
+  else run('UPDATE notifications SET read = 1 WHERE user_id = ?', req.user.id);
+  res.json({ ok: true });
+});
+
+// ---------- Groups ----------
+const groupInfo = (g, me) => ({
+  ...g,
+  memberCount: one('SELECT COUNT(*) AS c FROM group_members WHERE group_id = ?', g.id).c,
+  role: one('SELECT role FROM group_members WHERE group_id = ? AND user_id = ?', g.id, me)?.role || null,
+});
+
+api.get('/groups', auth, (req, res) => {
+  const me = req.user.id;
+  const mine = all('SELECT g.* FROM groups g JOIN group_members m ON m.group_id = g.id WHERE m.user_id = ? ORDER BY g.name', me);
+  const discover = all(`SELECT * FROM groups WHERE id NOT IN (SELECT group_id FROM group_members WHERE user_id = ?) ORDER BY id DESC LIMIT 20`, me);
+  res.json({ mine: mine.map((g) => groupInfo(g, me)), discover: discover.map((g) => groupInfo(g, me)) });
+});
+
+api.get('/groups/feed', auth, (req, res) => {
+  const before = num(req.query.before) || Number.MAX_SAFE_INTEGER;
+  const rows = all(
+    `SELECT p.* FROM posts p JOIN group_members m ON m.group_id = p.group_id AND m.user_id = ?
+     WHERE p.id < ? ORDER BY p.id DESC LIMIT ?`, req.user.id, before, PAGE,
+  );
+  res.json(hydratePosts(rows, req.user.id));
+});
+
+api.post('/groups', auth, upload.single('cover'), (req, res) => {
+  const name = (req.body?.name || '').trim();
+  if (!name) return bad(res, 'მიუთითეთ ჯგუფის სახელი');
+  const privacy = req.body?.privacy === 'private' ? 'private' : 'public';
+  const info = run('INSERT INTO groups (name, description, cover, privacy, owner_id) VALUES (?, ?, ?, ?, ?)',
+    name, (req.body?.description || '').trim(), fileUrl(req.file), privacy, req.user.id);
+  run(`INSERT INTO group_members (group_id, user_id, role) VALUES (?, ?, 'admin')`, info.lastInsertRowid, req.user.id);
+  res.json(groupInfo(one('SELECT * FROM groups WHERE id = ?', info.lastInsertRowid), req.user.id));
+});
+
+api.get('/groups/:id', auth, (req, res) => {
+  const g = one('SELECT * FROM groups WHERE id = ?', num(req.params.id));
+  if (!g) return bad(res, 'ჯგუფი ვერ მოიძებნა', 404);
+  res.json(groupInfo(g, req.user.id));
+});
+
+api.post('/groups/:id/cover', auth, upload.single('image'), (req, res) => {
+  const gid = num(req.params.id);
+  if (!one(`SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ? AND role = 'admin'`, gid, req.user.id)) return bad(res, 'არ გაქვთ უფლება', 403);
+  if (!req.file) return bad(res, 'სურათი არ არის');
+  run('UPDATE groups SET cover = ? WHERE id = ?', fileUrl(req.file), gid);
+  res.json(groupInfo(one('SELECT * FROM groups WHERE id = ?', gid), req.user.id));
+});
+
+api.post('/groups/:id/join', auth, (req, res) => {
+  const g = one('SELECT * FROM groups WHERE id = ?', num(req.params.id));
+  if (!g) return bad(res, 'ჯგუფი ვერ მოიძებნა', 404);
+  run('INSERT OR IGNORE INTO group_members (group_id, user_id) VALUES (?, ?)', g.id, req.user.id);
+  notify(g.owner_id, req.user.id, 'group_join', { groupId: g.id });
+  res.json(groupInfo(g, req.user.id));
+});
+
+api.post('/groups/:id/leave', auth, (req, res) => {
+  const g = one('SELECT * FROM groups WHERE id = ?', num(req.params.id));
+  if (!g) return bad(res, 'ჯგუფი ვერ მოიძებნა', 404);
+  run('DELETE FROM group_members WHERE group_id = ? AND user_id = ?', g.id, req.user.id);
+  res.json(groupInfo(g, req.user.id));
+});
+
+api.get('/groups/:id/posts', auth, (req, res) => {
+  const g = one('SELECT * FROM groups WHERE id = ?', num(req.params.id));
+  if (!g) return bad(res, 'ჯგუფი ვერ მოიძებნა', 404);
+  const member = one('SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?', g.id, req.user.id);
+  if (g.privacy === 'private' && !member) return res.json([]);
+  const before = num(req.query.before) || Number.MAX_SAFE_INTEGER;
+  res.json(hydratePosts(all('SELECT * FROM posts WHERE group_id = ? AND id < ? ORDER BY id DESC LIMIT ?', g.id, before, PAGE), req.user.id));
+});
+
+api.get('/groups/:id/members', auth, (req, res) => {
+  res.json(all(
+    'SELECT u.id, u.name, u.avatar, m.role FROM group_members m JOIN users u ON u.id = m.user_id WHERE m.group_id = ? ORDER BY m.role, u.name',
+    num(req.params.id),
+  ));
+});
+
+api.post('/groups/:id/invite/:userId', auth, (req, res) => {
+  const gid = num(req.params.id);
+  if (!one('SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?', gid, req.user.id)) return bad(res, 'არ ხართ წევრი', 403);
+  notify(num(req.params.userId), req.user.id, 'group_invite', { groupId: gid });
+  res.json({ ok: true });
+});
+
+// ---------- Errors & web build ----------
+api.use((_req, res) => bad(res, 'ვერ მოიძებნა', 404));
+
+const WEB_DIST = path.join(__dirname, '..', '..', 'web', 'dist');
+if (fs.existsSync(WEB_DIST)) {
+  app.use(express.static(WEB_DIST));
+  app.get(/^(?!\/(api|uploads|socket\.io)).*/, (_req, res) => res.sendFile(path.join(WEB_DIST, 'index.html')));
+}
+
+app.use((err, _req, res, _next) => {
+  console.error(err);
+  res.status(500).json({ error: 'სერვერის შეცდომა' });
+});
+
+const server = http.createServer(app);
+initRealtime(server);
+const PORT = Number(process.env.PORT) || 4000;
+server.listen(PORT, () => console.log(`TokApp API listening on http://localhost:${PORT}`));
