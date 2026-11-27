@@ -11,3 +11,4 @@ server/uploads/*
 .DS_Store
 mobile/ios/
 mobile/android/
+*.zip
