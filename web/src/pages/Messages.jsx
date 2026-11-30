@@ -97,7 +97,7 @@ function Conversation({ otherId }) {
             </div>
           );
         })}
-        {lastMine && (seen || lastMine.read) && msgs[msgs.length - 1]?.id === lastMine.id && <div className="seen muted small">ნანახია</div>}
+        {!!lastMine && !!(seen || lastMine.read) && msgs[msgs.length - 1]?.id === lastMine.id && <div className="seen muted small">ნანახია</div>}
         {typing && <div className="msg"><span className="msg-av"><Avatar user={other} size={28} link={false} /></span><span className="msg-bubble typing"><i /><i /><i /></span></div>}
         <div ref={endRef} />
       </div>
