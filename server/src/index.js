@@ -27,6 +27,8 @@ const PAGE = 10;
 const num = (v) => Number.parseInt(v, 10);
 const bad = (res, msg, code = 400) => res.status(code).json({ error: msg });
 
+api.get('/health', (_req, res) => res.json({ ok: true }));
+
 // ---------- Auth ----------
 api.post('/auth/register', (req, res) => {
   const { name, email, password } = req.body || {};

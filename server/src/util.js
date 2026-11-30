@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { one, all } from './db.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-export const UPLOAD_DIR = path.join(__dirname, '..', 'uploads');
+export const UPLOAD_DIR = process.env.UPLOAD_DIR || path.join(__dirname, '..', 'uploads');
 export const JWT_SECRET = process.env.JWT_SECRET || 'tokapp-dev-secret-change-me';
 
 export const signToken = (user) => jwt.sign({ id: user.id }, JWT_SECRET, { expiresIn: '30d' });
