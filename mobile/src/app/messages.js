@@ -6,6 +6,7 @@ import { useApp } from '../lib/app-context';
 import { useTheme } from '../lib/theme';
 import { timeAgo } from '../lib/util';
 import { Avatar, Input, Row, Txt } from '../components/ui';
+import { messagePreview } from '../components/Voice';
 
 export default function Messages() {
   const t = useTheme();
@@ -48,7 +49,7 @@ export default function Messages() {
             <Txt bold>{c.user.name}</Txt>
             {c.last && (
               <Txt numberOfLines={1} size={13} bold={!!c.unread} muted={!c.unread}>
-                {c.last.sender_id === user.id ? 'თქვენ: ' : ''}{c.last.content || '📷 ფოტო'} · {timeAgo(c.last.created_at)}
+                {c.last.sender_id === user.id ? 'თქვენ: ' : ''}{messagePreview(c.last)} · {timeAgo(c.last.created_at)}
               </Txt>
             )}
           </View>

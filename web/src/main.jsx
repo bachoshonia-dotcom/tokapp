@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppProvider, useApp } from './auth';
+import { CallProvider } from './calls';
 import Layout from './components/Layout';
 import { Spinner } from './components/ui';
 import Login from './pages/Login';
@@ -17,6 +18,7 @@ function Routed() {
   if (loading) return <div className="boot"><Spinner /></div>;
   if (!user) return <Login />;
   return (
+    <CallProvider>
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Home />} />
@@ -33,6 +35,7 @@ function Routed() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
+    </CallProvider>
   );
 }
 

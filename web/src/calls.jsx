@@ -1,0 +1,316 @@
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { useApp } from './auth';
+import { Avatar } from './components/ui';
+
+const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }] };
+
+const Ctx = createContext({ startCall: () => {} });
+export const useCalls = () => useContext(Ctx);
+
+export const fmtDuration = (s) => {
+  const m = Math.floor(s / 60);
+  const h = Math.floor(m / 60);
+  const pad = (n) => String(n).padStart(2, '0');
+  return h ? `${h}:${pad(m % 60)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`;
+};
+
+// Simple ring tones made with the Web Audio API, so no sound files are needed.
+function makeTone(kind) {
+  let ctx; let timer;
+  const beep = () => {
+    if (!ctx) return;
+    const freqs = kind === 'incoming' ? [660, 880] : [440];
+    freqs.forEach((f, i) => {
+      const o = ctx.createOscillator(); const g = ctx.createGain();
+      o.frequency.value = f; o.connect(g); g.connect(ctx.destination);
+      const t = ctx.currentTime + i * 0.18;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.15, t + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + (kind === 'incoming' ? 0.35 : 1.2));
+      o.start(t); o.stop(t + 1.3);
+    });
+  };
+  return {
+    start() {
+      try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
+      beep(); timer = setInterval(beep, kind === 'incoming' ? 1500 : 3000);
+      if (kind === 'incoming') navigator.vibrate?.([400, 200, 400]);
+    },
+    stop() { clearInterval(timer); ctx?.close().catch(() => {}); ctx = null; navigator.vibrate?.(0); },
+  };
+}
+
+const STATUS_TEXT = {
+  calling: 'ირეკება…', ringing: 'გირეკავთ', connecting: 'უკავშირდება…', reconnecting: 'კავშირი აღდგება…',
+  offline: 'ხაზზე არ არის', busy: 'დაკავებულია', declined: 'ზარი უარყოფილია', missed: 'არ უპასუხა',
+  ended: 'ზარი დასრულდა', failed: 'კავშირი ვერ დამყარდა', media: 'კამერაზე/მიკროფონზე წვდომა ვერ მოხერხდა',
+};
+
+export function CallProvider({ children }) {
+  const { socket, user, showToast } = useApp();
+  const [call, setCall] = useState(null); // { callId, peer, video, isCaller, phase, status }
+  const [muted, setMuted] = useState(false);
+  const [camOff, setCamOff] = useState(false);
+  const [remoteMedia, setRemoteMedia] = useState({ audio: true, video: true });
+  const [elapsed, setElapsed] = useState(0);
+  const [, force] = useState(0);
+  const pc = useRef(null);
+  const local = useRef(null);
+  const remote = useRef(null);
+  const pending = useRef([]);
+  const callRef = useRef(null);
+  const tone = useRef(null);
+  const facing = useRef('user');
+  const startedAt = useRef(null);
+  callRef.current = call;
+
+  const stopTone = () => { tone.current?.stop(); tone.current = null; };
+  const playTone = (kind) => { stopTone(); tone.current = makeTone(kind); tone.current.start(); };
+
+  const cleanup = useCallback(() => {
+    stopTone();
+    pc.current?.close(); pc.current = null;
+    local.current?.getTracks().forEach((t) => t.stop()); local.current = null;
+    remote.current = null; pending.current = []; startedAt.current = null;
+    setMuted(false); setCamOff(false); setRemoteMedia({ audio: true, video: true }); setElapsed(0);
+  }, []);
+
+  const closeWith = useCallback((status) => {
+    cleanup();
+    setCall((c) => (c ? { ...c, phase: 'ended', status } : c));
+    setTimeout(() => setCall((c) => (c?.phase === 'ended' ? null : c)), 1800);
+  }, [cleanup]);
+
+  const getMedia = async (video) => {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true },
+      video: video ? { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } } : false,
+    });
+    local.current = stream; force((n) => n + 1);
+    return stream;
+  };
+
+  const signal = (data) => socket?.emit('call:signal', { callId: callRef.current?.callId, data });
+
+  const createPeer = () => {
+    const p = new RTCPeerConnection(ICE);
+    local.current?.getTracks().forEach((t) => p.addTrack(t, local.current));
+    p.onicecandidate = (e) => e.candidate && signal({ candidate: e.candidate });
+    p.ontrack = (e) => { remote.current = e.streams[0]; force((n) => n + 1); };
+    p.onconnectionstatechange = () => {
+      const s = p.connectionState;
+      if (s === 'connected') {
+        stopTone();
+        if (!startedAt.current) startedAt.current = Date.now();
+        setCall((c) => (c ? { ...c, phase: 'active', status: null } : c));
+      } else if (s === 'disconnected') {
+        setCall((c) => (c ? { ...c, status: 'reconnecting' } : c));
+      } else if (s === 'failed') {
+        socket?.emit('call:end', { callId: callRef.current?.callId });
+        closeWith('failed');
+      }
+    };
+    pc.current = p;
+    return p;
+  };
+
+  const flushCandidates = async () => {
+    for (const c of pending.current) await pc.current.addIceCandidate(c).catch(() => {});
+    pending.current = [];
+  };
+
+  const startCall = useCallback(async (peer, video) => {
+    if (!socket || callRef.current) return;
+    if (!navigator.mediaDevices?.getUserMedia) { showToast('ზარისთვის საჭიროა HTTPS და თანამედროვე ბრაუზერი'); return; }
+    setCall({ callId: null, peer, video, isCaller: true, phase: 'outgoing', status: 'calling' });
+    try { await getMedia(video); } catch { closeWith('media'); return; }
+    socket.emit('call:invite', { to: peer.id, video }, (r) => {
+      if (r?.error) { closeWith(r.error === 'busy' ? 'busy' : r.error === 'offline' ? 'offline' : 'failed'); return; }
+      setCall((c) => (c ? { ...c, callId: r.callId } : c));
+      playTone('outgoing');
+    });
+  }, [socket]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const accept = async () => {
+    const c = callRef.current;
+    if (!c) return;
+    stopTone();
+    setCall({ ...c, phase: 'connecting', status: 'connecting' });
+    try { await getMedia(c.video); } catch {
+      socket.emit('call:decline', { callId: c.callId }); closeWith('media'); return;
+    }
+    createPeer();
+    socket.emit('call:accept', { callId: c.callId });
+  };
+  const decline = () => { const c = callRef.current; if (c) socket.emit('call:decline', { callId: c.callId }); stopTone(); cleanup(); setCall(null); };
+  const hangUp = () => { const c = callRef.current; if (c?.callId) socket.emit('call:end', { callId: c.callId }); closeWith('ended'); };
+
+  useEffect(() => {
+    if (!socket) return undefined;
+    const onIncoming = ({ callId, from, video }) => {
+      if (callRef.current) return; // server already prevents this; just in case
+      setCall({ callId, peer: from, video, isCaller: false, phase: 'incoming', status: 'ringing' });
+      playTone('incoming');
+    };
+    const onAccepted = async ({ callId }) => {
+      if (callRef.current?.callId !== callId) return;
+      stopTone();
+      setCall((c) => ({ ...c, phase: 'connecting', status: 'connecting' }));
+      const p = createPeer();
+      const offer = await p.createOffer();
+      await p.setLocalDescription(offer);
+      signal({ sdp: p.localDescription });
+    };
+    const onSignal = async ({ callId, data }) => {
+      if (callRef.current?.callId !== callId || !pc.current) return;
+      const p = pc.current;
+      if (data.sdp) {
+        await p.setRemoteDescription(data.sdp);
+        await flushCandidates();
+        if (data.sdp.type === 'offer') {
+          const answer = await p.createAnswer();
+          await p.setLocalDescription(answer);
+          signal({ sdp: p.localDescription });
+        }
+      } else if (data.candidate) {
+        if (p.remoteDescription) await p.addIceCandidate(data.candidate).catch(() => {});
+        else pending.current.push(data.candidate);
+      }
+    };
+    const onEnded = ({ callId, status }) => {
+      if (callRef.current?.callId !== callId || callRef.current.phase === 'ended') return;
+      const c = callRef.current;
+      closeWith(status === 'completed' ? 'ended' : status === 'cancelled' && !c.isCaller ? 'missed' : status);
+    };
+    const onElsewhere = ({ callId }) => { if (callRef.current?.callId === callId) { stopTone(); cleanup(); setCall(null); } };
+    const onMedia = ({ callId, audio, video }) => { if (callRef.current?.callId === callId) setRemoteMedia({ audio, video }); };
+    socket.on('call:incoming', onIncoming);
+    socket.on('call:accepted', onAccepted);
+    socket.on('call:signal', onSignal);
+    socket.on('call:ended', onEnded);
+    socket.on('call:answered-elsewhere', onElsewhere);
+    socket.on('call:media', onMedia);
+    return () => {
+      socket.off('call:incoming', onIncoming); socket.off('call:accepted', onAccepted); socket.off('call:signal', onSignal);
+      socket.off('call:ended', onEnded); socket.off('call:answered-elsewhere', onElsewhere); socket.off('call:media', onMedia);
+    };
+  }, [socket]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (call?.phase !== 'active') return undefined;
+    const t = setInterval(() => setElapsed(Math.round((Date.now() - (startedAt.current || Date.now())) / 1000)), 1000);
+    return () => clearInterval(t);
+  }, [call?.phase]);
+
+  useEffect(() => () => cleanup(), [cleanup]);
+
+  const sendMedia = (audio, video) => socket?.emit('call:media', { callId: callRef.current?.callId, audio, video });
+  const toggleMute = () => {
+    const next = !muted;
+    local.current?.getAudioTracks().forEach((t) => { t.enabled = !next; });
+    setMuted(next); sendMedia(!next, !camOff);
+  };
+  const toggleCam = () => {
+    const next = !camOff;
+    local.current?.getVideoTracks().forEach((t) => { t.enabled = !next; });
+    setCamOff(next); sendMedia(!muted, !next);
+  };
+  const flipCam = async () => {
+    try {
+      facing.current = facing.current === 'user' ? 'environment' : 'user';
+      const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing.current } });
+      const track = s.getVideoTracks()[0];
+      const sender = pc.current?.getSenders().find((x) => x.track?.kind === 'video');
+      await sender?.replaceTrack(track);
+      const old = local.current.getVideoTracks()[0];
+      local.current.removeTrack(old); old.stop(); local.current.addTrack(track);
+      force((n) => n + 1);
+    } catch { showToast('კამერის შეცვლა ვერ მოხერხდა'); }
+  };
+
+  return (
+    <Ctx.Provider value={{ startCall, inCall: !!call }}>
+      {children}
+      {call && (
+        <CallScreen
+          call={call} me={user} local={local.current} remote={remote.current} elapsed={elapsed}
+          muted={muted} camOff={camOff} remoteMedia={remoteMedia}
+          onAccept={accept} onDecline={decline} onHangUp={hangUp}
+          onMute={toggleMute} onCam={toggleCam} onFlip={flipCam}
+        />
+      )}
+    </Ctx.Provider>
+  );
+}
+
+function Video({ stream, muted, className, mirror }) {
+  const ref = useRef();
+  useEffect(() => { if (ref.current && ref.current.srcObject !== stream) ref.current.srcObject = stream || null; }, [stream]);
+  return <video ref={ref} className={className} autoPlay playsInline muted={muted} style={mirror ? { transform: 'scaleX(-1)' } : undefined} />;
+}
+
+function RoundBtn({ label, onClick, kind, active, children }) {
+  return (
+    <button className={`call-btn ${kind || ''} ${active ? 'on' : ''}`} onClick={onClick} aria-label={label} title={label}>
+      {children}
+    </button>
+  );
+}
+
+const Ico = {
+  mic: <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11z" /></svg>,
+  micOff: <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M19 11h-2c0 .74-.16 1.43-.43 2.05l1.47 1.47A6.9 6.9 0 0 0 19 11zM15 11.17V5a3 3 0 0 0-5.94-.6zM4.27 3 3 4.27l6 6V11a3 3 0 0 0 4.5 2.6l1.65 1.65A5 5 0 0 1 7 11H5a7 7 0 0 0 6 6.92V21h2v-3.08a6.9 6.9 0 0 0 3.32-1.39L19.73 21 21 19.73z" /></svg>,
+  cam: <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11z" /></svg>,
+  camOff: <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M21 6.5l-4 4V7a1 1 0 0 0-1-1H9.82L21 17.18zM3.27 2 2 3.27 4.73 6H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12c.21 0 .39-.08.55-.18L19.73 21 21 19.73z" /></svg>,
+  flip: <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M20 5h-3.17L15 3H9L7.17 5H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm-5 11.5V14H9v2.5L5.5 13 9 9.5V12h6V9.5l3.5 3.5z" /></svg>,
+  phone: <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z" /></svg>,
+};
+
+function CallScreen({ call, me, local, remote, elapsed, muted, camOff, remoteMedia, onAccept, onDecline, onHangUp, onMute, onCam, onFlip }) {
+  const { peer, video, phase, status } = call;
+  const showRemoteVideo = video && remote && phase === 'active' && remoteMedia.video;
+  const subtitle = phase === 'active' && !status ? fmtDuration(elapsed)
+    : phase === 'incoming' ? (video ? 'ვიდეოზარი…' : 'ხმოვანი ზარი…') : STATUS_TEXT[status] || '';
+
+  return (
+    <div className={`call-screen ${showRemoteVideo ? 'has-video' : ''}`} role="dialog" aria-label="ზარი">
+      {showRemoteVideo && <Video stream={remote} className="call-remote" />}
+      {!showRemoteVideo && remote && <Video stream={remote} className="call-hidden" />}
+      {!showRemoteVideo && (
+        <div className="call-center">
+          <div className={`call-avatar ${phase === 'incoming' || phase === 'outgoing' ? 'pulse' : ''}`}><Avatar user={peer} size={120} link={false} /></div>
+          <h2>{peer.name}</h2>
+          <p>{subtitle}</p>
+          {phase === 'active' && video && !remoteMedia.video && <p className="small">კამერა გამორთულია</p>}
+        </div>
+      )}
+      {showRemoteVideo && (
+        <div className="call-top">
+          <strong>{peer.name}</strong>
+          <span>{subtitle}{!remoteMedia.audio ? ' · 🔇' : ''}</span>
+        </div>
+      )}
+      {video && local && phase !== 'ended' && phase !== 'incoming' && (
+        <div className={`call-local ${camOff ? 'off' : ''}`}>
+          {camOff ? <Avatar user={me} size={56} link={false} /> : <Video stream={local} muted mirror />}
+        </div>
+      )}
+      {video && local && phase === 'incoming' && <Video stream={local} muted mirror className="call-remote dim" />}
+
+      <div className="call-controls">
+        {phase === 'incoming' ? (
+          <>
+            <div className="call-action"><RoundBtn kind="red" label="უარყოფა" onClick={onDecline}><span className="rot">{Ico.phone}</span></RoundBtn><span>უარყოფა</span></div>
+            <div className="call-action"><RoundBtn kind="green" label="პასუხი" onClick={onAccept}>{video ? Ico.cam : Ico.phone}</RoundBtn><span>პასუხი</span></div>
+          </>
+        ) : phase === 'ended' ? null : (
+          <>
+            {video && <RoundBtn label="კამერის შეცვლა" onClick={onFlip}>{Ico.flip}</RoundBtn>}
+            {video && <RoundBtn label={camOff ? 'კამერის ჩართვა' : 'კამერის გამორთვა'} onClick={onCam} active={camOff}>{camOff ? Ico.camOff : Ico.cam}</RoundBtn>}
+            <RoundBtn label={muted ? 'ხმის ჩართვა' : 'დადუმება'} onClick={onMute} active={muted}>{muted ? Ico.micOff : Ico.mic}</RoundBtn>
+            <RoundBtn kind="red" label="გათიშვა" onClick={onHangUp}><span className="rot">{Ico.phone}</span></RoundBtn>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

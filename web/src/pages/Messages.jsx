@@ -4,9 +4,13 @@ import { api, media } from '../api';
 import { useApp } from '../auth';
 import { timeAgo } from '../util';
 import { Avatar } from '../components/ui';
+import { useCalls } from '../calls';
+import { CallLog, messagePreview, VoicePlayer, VoiceRecorder } from '../components/Voice';
 
 function Conversation({ otherId }) {
-  const { user, socket, online, refreshCounts } = useApp();
+  const { user, socket, online, refreshCounts, showToast } = useApp();
+  const { startCall } = useCalls();
+  const [recording, setRecording] = useState(false);
   const [other, setOther] = useState(null);
   const [msgs, setMsgs] = useState([]);
   const [text, setText] = useState('');
@@ -47,6 +51,13 @@ function Conversation({ otherId }) {
     setText(''); setSeen(false);
     socket?.emit('typing', { to: otherId, typing: false });
   };
+  const sendVoice = async (file, duration) => {
+    setRecording(false);
+    try {
+      const m = await api(`/messages/${otherId}`, { method: 'POST', form: { audio: file, duration } });
+      setMsgs((list) => (list.some((x) => x.id === m.id) ? list : [...list, m])); setSeen(false);
+    } catch (err) { showToast(err.message); }
+  };
   const onType = (v) => {
     setText(v);
     socket?.emit('typing', { to: otherId, typing: true });
@@ -63,6 +74,9 @@ function Conversation({ otherId }) {
         <Avatar user={other} size={40} online={online.has(other.id)} />
         <div><Link to={`/profile/${other.id}`} className="strong">{other.name}</Link>
           <div className="muted small">{online.has(other.id) ? 'აქტიურია ახლა' : 'არააქტიური'}</div></div>
+        <span className="grow" />
+        <button className="icon-btn accent-icon" onClick={() => startCall(other, false)} aria-label="ხმოვანი ზარი" title="ხმოვანი ზარი">📞</button>
+        <button className="icon-btn accent-icon" onClick={() => startCall(other, true)} aria-label="ვიდეოზარი" title="ვიდეოზარი">🎥</button>
       </header>
       <div className="chat-body">
         <div className="chat-intro"><Avatar user={other} size={72} link={false} /><h3>{other.name}</h3><p className="muted">თქვენ TokApp-ზე {other.friendship === 'friends' ? 'მეგობრები ხართ' : 'არ ხართ მეგობრები'}</p></div>
@@ -73,8 +87,12 @@ function Conversation({ otherId }) {
             <div key={m.id} className={`msg ${mine ? 'mine' : ''}`} title={timeAgo(m.created_at)}>
               {!mine && <span className="msg-av">{showAvatar && <Avatar user={other} size={28} link={false} />}</span>}
               <div className="msg-content">
-                {m.image && <img src={media(m.image)} alt="" className="msg-img" />}
-                {m.content && <span className="msg-bubble">{m.content}</span>}
+                {m.type === 'call' ? <CallLog msg={m} mine={mine} onCallBack={(video) => startCall(other, video)} />
+                  : m.type === 'voice' ? <VoicePlayer msg={m} mine={mine} />
+                    : <>
+                      {m.image && <img src={media(m.image)} alt="" className="msg-img" />}
+                      {m.content && <span className="msg-bubble">{m.content}</span>}
+                    </>}
               </div>
             </div>
           );
@@ -83,13 +101,18 @@ function Conversation({ otherId }) {
         {typing && <div className="msg"><span className="msg-av"><Avatar user={other} size={28} link={false} /></span><span className="msg-bubble typing"><i /><i /><i /></span></div>}
         <div ref={endRef} />
       </div>
+      {recording ? (
+        <div className="chat-input"><VoiceRecorder onSend={sendVoice} onCancel={() => setRecording(false)} onError={showToast} /></div>
+      ) : (
       <form className="chat-input" onSubmit={send}>
         <button type="button" className="icon-btn" onClick={() => fileRef.current.click()} aria-label="ფოტო">🖼️</button>
+        {!text.trim() && <button type="button" className="icon-btn accent-icon" onClick={() => setRecording(true)} aria-label="ხმოვანი შეტყობინება" title="ხმოვანი შეტყობინება">🎤</button>}
         <input value={text} onChange={(e) => onType(e.target.value)} placeholder="Aa" aria-label="შეტყობინება" />
         {text.trim() ? <button className="icon-btn send" aria-label="გაგზავნა">➤</button>
           : <button type="button" className="icon-btn" onClick={() => send(null, null, '👍')} aria-label="მოწონება">👍</button>}
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) send(null, f); e.target.value = ''; }} />
       </form>
+      )}
     </div>
   );
 }
@@ -126,7 +149,7 @@ export default function Messages() {
             <Avatar user={c.user} size={52} link={false} online={online.has(c.user.id)} />
             <div className="grow ellipsis">
               <div className="strong">{c.user.name}</div>
-              <div className="small ellipsis">{c.last.sender_id === user.id ? 'თქვენ: ' : ''}{c.last.content || '📷 ფოტო'} · {timeAgo(c.last.created_at)}</div>
+              <div className="small ellipsis">{c.last.sender_id === user.id ? 'თქვენ: ' : ''}{messagePreview(c.last)} · {timeAgo(c.last.created_at)}</div>
             </div>
             {c.unread > 0 && <i className="unread-dot" />}
           </Link>

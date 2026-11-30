@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, media } from '../api';
 import { useApp } from '../auth';
+import { useCalls } from '../calls';
 import { Composer, PostList } from '../components/Post';
 import { Avatar, Modal, Spinner } from '../components/ui';
 
@@ -42,6 +43,7 @@ export default function Profile() {
   const { id } = useParams();
   const [params, setParams] = useSearchParams();
   const { user, setUser, online } = useApp();
+  const { startCall } = useCalls();
   const nav = useNavigate();
   const [profile, setProfile] = useState(null);
   const [tab, setTab] = useState('posts');
@@ -127,6 +129,8 @@ export default function Profile() {
               <>
                 <FriendButton userId={profile.id} status={profile.friendship} onChange={(s) => setProfile({ ...profile, friendship: s })} />
                 <button className="btn" onClick={() => nav(`/messages/${profile.id}`)}>💬 მესიჯი</button>
+                <button className="btn" onClick={() => startCall(profile, false)} aria-label="ხმოვანი ზარი">📞</button>
+                <button className="btn" onClick={() => startCall(profile, true)} aria-label="ვიდეოზარი">🎥</button>
               </>
             )}
           </div>

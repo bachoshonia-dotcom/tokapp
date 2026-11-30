@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { FlatList, Image, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native';
+import { Alert, FlatList, Image, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { api, media } from '../../lib/api';
 import { useApp } from '../../lib/app-context';
 import { pickImage } from '../../lib/pick';
 import { useTheme } from '../../lib/theme';
 import { Avatar, Row, Txt } from '../../components/ui';
+import { CallLog, VoicePlayer, VoiceRecorder } from '../../components/Voice';
 
 export default function Chat() {
   const t = useTheme();
@@ -17,6 +18,7 @@ export default function Chat() {
   const [text, setText] = useState('');
   const [typing, setTyping] = useState(false);
   const [seen, setSeen] = useState(false);
+  const [recording, setRecording] = useState(false);
   const list = useRef();
   const typingTimer = useRef();
 
@@ -43,6 +45,13 @@ export default function Chat() {
     setMsgs((l) => (l.some((x) => x.id === m.id) ? l : [...l, m]));
     setText(''); setSeen(false);
     socket?.emit('typing', { to: otherId, typing: false });
+  };
+  const sendVoice = async (audio, duration) => {
+    setRecording(false);
+    try {
+      const m = await api(`/messages/${otherId}`, { method: 'POST', form: { audio, duration } });
+      setMsgs((l) => (l.some((x) => x.id === m.id) ? l : [...l, m])); setSeen(false);
+    } catch (e) { Alert.alert(e.message); }
   };
   const onType = (v) => {
     setText(v);
@@ -78,8 +87,10 @@ export default function Chat() {
           const mine = m.sender_id === user.id;
           return (
             <View style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '80%' }}>
+              {m.type === 'call' && <CallLog msg={m} mine={mine} />}
+              {m.type === 'voice' && <VoicePlayer msg={m} mine={mine} />}
               {m.image && <Image source={{ uri: media(m.image) }} style={{ width: 220, height: 220, borderRadius: 14, marginBottom: 2 }} />}
-              {!!m.content && (
+              {!!m.content && m.type !== 'call' && (
                 <View style={{ backgroundColor: mine ? t.accent : t.input, borderRadius: 18, paddingHorizontal: 12, paddingVertical: 8 }}>
                   <Txt style={{ color: mine ? t.onAccent : t.text }}>{m.content}</Txt>
                 </View>
@@ -95,12 +106,15 @@ export default function Chat() {
         )}
       />
       <Row style={{ padding: 8, borderTopWidth: 1, borderColor: t.line }}>
+        {recording ? <VoiceRecorder onSend={sendVoice} onCancel={() => setRecording(false)} /> : <>
         <Pressable onPress={async () => { const a = await pickImage(); if (a) send('', a); }} hitSlop={8} accessibilityLabel="ფოტო"><Txt size={22}>🖼️</Txt></Pressable>
+        {!text.trim() && <Pressable onPress={() => setRecording(true)} hitSlop={8} accessibilityLabel="ხმოვანი შეტყობინება"><Txt size={22}>🎤</Txt></Pressable>}
         <TextInput value={text} onChangeText={onType} placeholder="Aa" placeholderTextColor={t.muted} onSubmitEditing={() => send(text)}
           style={{ flex: 1, backgroundColor: t.input, color: t.text, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 10 }} />
         <Pressable onPress={() => send(text.trim() ? text : '👍')} hitSlop={8} accessibilityLabel="გაგზავნა">
           <Txt size={22} style={{ color: t.accent }}>{text.trim() ? '➤' : '👍'}</Txt>
         </Pressable>
+        </>}
       </Row>
     </KeyboardAvoidingView>
   );

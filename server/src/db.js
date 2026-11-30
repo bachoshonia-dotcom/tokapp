@@ -130,6 +130,12 @@ CREATE INDEX IF NOT EXISTS idx_messages_pair ON messages(sender_id, receiver_id)
 CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id);
 `);
 
+// Migrations for databases created before voice messages / calls existed.
+const msgCols = db.prepare('PRAGMA table_info(messages)').all().map((c) => c.name);
+if (!msgCols.includes('type')) db.exec("ALTER TABLE messages ADD COLUMN type TEXT NOT NULL DEFAULT 'text'");
+if (!msgCols.includes('audio')) db.exec('ALTER TABLE messages ADD COLUMN audio TEXT');
+if (!msgCols.includes('duration')) db.exec('ALTER TABLE messages ADD COLUMN duration INTEGER');
+
 export const one = (sql, ...params) => db.prepare(sql).get(...params);
 export const all = (sql, ...params) => db.prepare(sql).all(...params);
 export const run = (sql, ...params) => db.prepare(sql).run(...params);

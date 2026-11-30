@@ -29,6 +29,12 @@
         {
           "photosPermission": "TokApp-ს სჭირდება ფოტოებზე წვდომა, რომ გააზიაროთ ისინი."
         }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "TokApp-ს სჭირდება მიკროფონი ხმოვანი შეტყობინებების ჩასაწერად."
+        }
       ]
     ],
     "scheme": "tokapp"

@@ -428,13 +428,16 @@ api.get('/messages/:userId', auth, (req, res) => {
   res.json(rows);
 });
 
-api.post('/messages/:userId', auth, upload.single('image'), (req, res) => {
+api.post('/messages/:userId', auth, upload.fields([{ name: 'image', maxCount: 1 }, { name: 'audio', maxCount: 1 }]), (req, res) => {
   const other = num(req.params.userId);
   if (!one('SELECT 1 FROM users WHERE id = ?', other)) return bad(res, 'მომხმარებელი ვერ მოიძებნა', 404);
   const content = (req.body?.content || '').trim();
-  const image = fileUrl(req.file);
-  if (!content && !image) return bad(res, 'შეტყობინება ცარიელია');
-  const info = run('INSERT INTO messages (sender_id, receiver_id, content, image) VALUES (?, ?, ?, ?)', req.user.id, other, content, image);
+  const image = fileUrl(req.files?.image?.[0]);
+  const audio = fileUrl(req.files?.audio?.[0]);
+  if (!content && !image && !audio) return bad(res, 'შეტყობინება ცარიელია');
+  const duration = audio ? Math.max(0, Math.min(3600, num(req.body?.duration) || 0)) : null;
+  const info = run('INSERT INTO messages (sender_id, receiver_id, content, image, audio, duration, type) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    req.user.id, other, content, image, audio, duration, audio ? 'voice' : 'text');
   const msg = one('SELECT * FROM messages WHERE id = ?', info.lastInsertRowid);
   emitTo(other, 'message', { ...msg, sender: brief(req.user) });
   emitTo(req.user.id, 'message', { ...msg, sender: brief(req.user) });
