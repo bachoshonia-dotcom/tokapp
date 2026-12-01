@@ -128,6 +128,7 @@ export function CallLog({ msg, mine, onCallBack }) {
 
 export function messagePreview(m) {
   if (!m) return '';
+  if (m.deleted) return t('მესიჯი წაიშალა');
   if (m.type === 'voice') return t('🎤 ხმოვანი შეტყობინება');
   if (m.type === 'call') {
     let i = {}; try { i = JSON.parse(m.content); } catch { /* ignore */ }

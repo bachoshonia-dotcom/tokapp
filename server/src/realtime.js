@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { Server } from 'socket.io';
 import { verifyToken, brief, isBlocked } from './util.js';
 import { normLang, tr } from './i18n.js';
-import { one, run } from './db.js';
+import { one, all, run } from './db.js';
 import { hasSubscriptions, sendPush } from './push.js';
 
 const NOTIF_TEXT = {
@@ -106,7 +106,15 @@ export function initRealtime(httpServer) {
       socket.emit('call:incoming', { callId: ringing.id, from: caller, video: ringing.video });
     }
 
-    socket.on('typing', ({ to, typing }) => emitTo(Number(to), 'typing', { from: id, typing: !!typing }));
+    socket.on('typing', ({ to, chatId, typing }) => {
+      if (chatId) {
+        // group chat: tell the other members
+        if (!one('SELECT 1 FROM chat_members WHERE chat_id = ? AND user_id = ?', Number(chatId), id)) return;
+        for (const m of all('SELECT user_id FROM chat_members WHERE chat_id = ? AND user_id != ?', Number(chatId), id)) {
+          emitTo(m.user_id, 'typing', { from: id, chatId: Number(chatId), typing: !!typing });
+        }
+      } else emitTo(Number(to), 'typing', { from: id, typing: !!typing });
+    });
 
     socket.on('call:invite', ({ to, video }, ack) => {
       const target = Number(to);

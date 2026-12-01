@@ -13,6 +13,7 @@ import {
 import { initRealtime, notify, emitTo, isOnline, onlineIds, refreshPresence } from './realtime.js';
 import { removeSubscription, saveSubscription, sendPush, VAPID_PUBLIC_KEY } from './push.js';
 import { LANGS, normLang, tr } from './i18n.js';
+import { registerChat } from './chat.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
@@ -292,18 +293,19 @@ api.get('/feed', auth, (req, res) => {
   res.json(hydratePosts(rows.filter((p) => !hidden.has(p.user_id)), me));
 });
 
-api.post('/posts', auth, upload.single('image'), (req, res) => {
+api.post('/posts', auth, upload.fields([{ name: 'image', maxCount: 1 }, { name: 'video', maxCount: 1 }]), (req, res) => {
   const { content = '', privacy = 'public', feeling = null, group_id = null } = req.body || {};
-  const image = fileUrl(req.file);
-  if (!content.trim() && !image) return bad(res, 'პოსტი ცარიელია');
+  const image = fileUrl(req.files?.image?.[0]);
+  const video = fileUrl(req.files?.video?.[0]);
+  if (!content.trim() && !image && !video) return bad(res, 'პოსტი ცარიელია');
   const gid = group_id ? num(group_id) : null;
   if (gid && !one('SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?', gid, req.user.id)) {
     return bad(res, 'ჯერ შეუერთდით ჯგუფს', 403);
   }
   const p = ['public', 'friends', 'only_me'].includes(privacy) ? privacy : 'public';
   const info = run(
-    'INSERT INTO posts (user_id, content, image, feeling, privacy, group_id) VALUES (?, ?, ?, ?, ?, ?)',
-    req.user.id, content.trim(), image, feeling || null, p, gid,
+    'INSERT INTO posts (user_id, content, image, video, feeling, privacy, group_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    req.user.id, content.trim(), image, video, feeling || null, p, gid,
   );
   const post = one('SELECT * FROM posts WHERE id = ?', info.lastInsertRowid);
   res.json(hydratePosts([post], req.user.id)[0]);
@@ -462,59 +464,8 @@ api.delete('/stories/:id', auth, (req, res) => {
   res.json({ ok: true });
 });
 
-// ---------- Messenger ----------
-api.get('/conversations', auth, (req, res) => {
-  const me = req.user.id;
-  const rows = all(
-    `SELECT CASE WHEN sender_id = ? THEN receiver_id ELSE sender_id END AS other_id, MAX(id) AS last_id
-     FROM messages WHERE sender_id = ? OR receiver_id = ? GROUP BY other_id ORDER BY last_id DESC`,
-    me, me, me,
-  );
-  res.json(rows.map((r) => ({
-    user: { ...brief(one('SELECT * FROM users WHERE id = ?', r.other_id)), online: shownOnline(r.other_id) },
-    blocked: isBlocked(r.other_id, me),
-    last: one('SELECT * FROM messages WHERE id = ?', r.last_id),
-    unread: one('SELECT COUNT(*) AS c FROM messages WHERE sender_id = ? AND receiver_id = ? AND read = 0', r.other_id, me).c,
-  })));
-});
-
-api.get('/messages/:userId', auth, (req, res) => {
-  const me = req.user.id;
-  const other = num(req.params.userId);
-  const before = num(req.query.before) || Number.MAX_SAFE_INTEGER;
-  const rows = all(
-    `SELECT * FROM messages WHERE id < ? AND ((sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?))
-     ORDER BY id DESC LIMIT 50`, before, me, other, other, me,
-  ).reverse();
-  const r = run('UPDATE messages SET read = 1 WHERE sender_id = ? AND receiver_id = ? AND read = 0', other, me);
-  if (r.changes) emitTo(other, 'messages_read', { by: me });
-  res.json(rows);
-});
-
-api.post('/messages/:userId', auth, upload.fields([{ name: 'image', maxCount: 1 }, { name: 'audio', maxCount: 1 }]), (req, res) => {
-  const other = num(req.params.userId);
-  if (!one('SELECT 1 FROM users WHERE id = ?', other)) return bad(res, 'მომხმარებელი ვერ მოიძებნა', 404);
-  if (isBlocked(other, req.user.id)) return bad(res, 'ამ მომხმარებელთან კავშირი შეზღუდულია', 403);
-  const content = (req.body?.content || '').trim();
-  const image = fileUrl(req.files?.image?.[0]);
-  const audio = fileUrl(req.files?.audio?.[0]);
-  if (!content && !image && !audio) return bad(res, 'შეტყობინება ცარიელია');
-  const duration = audio ? Math.max(0, Math.min(3600, num(req.body?.duration) || 0)) : null;
-  const info = run('INSERT INTO messages (sender_id, receiver_id, content, image, audio, duration, type) VALUES (?, ?, ?, ?, ?, ?, ?)',
-    req.user.id, other, content, image, audio, duration, audio ? 'voice' : 'text');
-  const msg = one('SELECT * FROM messages WHERE id = ?', info.lastInsertRowid);
-  emitTo(other, 'message', { ...msg, sender: brief(req.user) });
-  emitTo(req.user.id, 'message', { ...msg, sender: brief(req.user) });
-  sendPush(other, {
-    kind: 'message', title: req.user.name, icon: req.user.avatar || null, url: `/messages/${req.user.id}`, tag: `chat-${req.user.id}`, renotify: true,
-    body: audio ? tr(recipientLang(other), '🎤 ხმოვანი შეტყობინება') : image && !content ? tr(recipientLang(other), '📷 ფოტო') : content.slice(0, 160),
-  });
-  res.json(msg);
-});
-
-api.get('/messages-unread', auth, (req, res) => {
-  res.json({ count: one('SELECT COUNT(DISTINCT sender_id) AS c FROM messages WHERE receiver_id = ? AND read = 0', req.user.id).c });
-});
+// ---------- Messenger (1:1 and group chats) ----------
+registerChat(api, { bad, shownOnline });
 
 // ---------- Push notifications ----------
 const recipientLang = (id) => normLang(one('SELECT language FROM users WHERE id = ?', id)?.language);

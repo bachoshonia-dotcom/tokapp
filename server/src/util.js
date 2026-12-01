@@ -36,16 +36,19 @@ export const verifyToken = (token) => {
 const storage = multer.diskStorage({
   destination: UPLOAD_DIR,
   filename: (_req, file, cb) => {
-    const fromMime = { 'audio/webm': '.webm', 'audio/ogg': '.ogg', 'audio/mp4': '.m4a', 'audio/x-m4a': '.m4a', 'audio/m4a': '.m4a', 'audio/aac': '.aac', 'audio/mpeg': '.mp3', 'audio/wav': '.wav', 'audio/3gpp': '.3gp' };
+    const fromMime = { 'video/mp4': '.mp4', 'video/webm': '.webm', 'video/quicktime': '.mov', 'video/3gpp': '.3gp', 'audio/webm': '.webm', 'audio/ogg': '.ogg', 'audio/mp4': '.m4a', 'audio/x-m4a': '.m4a', 'audio/m4a': '.m4a', 'audio/aac': '.aac', 'audio/mpeg': '.mp3', 'audio/wav': '.wav', 'audio/3gpp': '.3gp' };
     const ext = (path.extname(file.originalname || '').toLowerCase().slice(0, 6) || fromMime[file.mimetype?.split(';')[0]] || '.jpg');
     cb(null, `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${ext}`);
   },
 });
 export const upload = multer({
   storage,
-  limits: { fileSize: 15 * 1024 * 1024 },
+  limits: { fileSize: 60 * 1024 * 1024 }, // videos can be up to 60 MB
   // images everywhere; audio only for voice messages
-  fileFilter: (_req, file, cb) => cb(null, file.fieldname === 'audio' ? /^(audio|video)\//.test(file.mimetype) : /^image\//.test(file.mimetype)),
+  fileFilter: (_req, file, cb) => cb(null,
+    file.fieldname === 'audio' ? /^(audio|video)\//.test(file.mimetype)
+      : file.fieldname === 'video' ? /^video\//.test(file.mimetype)
+        : /^image\//.test(file.mimetype)),
 });
 export const fileUrl = (file) => (file ? `/uploads/${file.filename}` : null);
 

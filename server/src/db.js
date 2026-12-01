@@ -138,6 +138,71 @@ if (!msgCols.includes('type')) db.exec("ALTER TABLE messages ADD COLUMN type TEX
 if (!msgCols.includes('audio')) db.exec('ALTER TABLE messages ADD COLUMN audio TEXT');
 if (!msgCols.includes('duration')) db.exec('ALTER TABLE messages ADD COLUMN duration INTEGER');
 
+// Group chats: a message belongs either to a 1:1 conversation (receiver_id) or to a group (chat_id).
+// Older databases had receiver_id NOT NULL, so the table is rebuilt once (all messages are kept).
+db.exec(`
+CREATE TABLE IF NOT EXISTS chats (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  avatar TEXT,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS chat_members (
+  chat_id INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  role TEXT NOT NULL DEFAULT 'member',
+  last_read_id INTEGER NOT NULL DEFAULT 0,
+  joined_at TEXT DEFAULT (datetime('now')),
+  PRIMARY KEY (chat_id, user_id)
+);
+`);
+const receiverCol = db.prepare('PRAGMA table_info(messages)').all().find((c) => c.name === 'receiver_id');
+if (receiverCol?.notnull) {
+  db.exec(`
+    PRAGMA foreign_keys = OFF;
+    BEGIN;
+    CREATE TABLE messages_new (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      sender_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      receiver_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+      chat_id INTEGER REFERENCES chats(id) ON DELETE CASCADE,
+      content TEXT DEFAULT '',
+      image TEXT,
+      read INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT DEFAULT (datetime('now')),
+      type TEXT NOT NULL DEFAULT 'text',
+      audio TEXT,
+      duration INTEGER,
+      reply_to_id INTEGER,
+      deleted INTEGER NOT NULL DEFAULT 0
+    );
+    INSERT INTO messages_new (id, sender_id, receiver_id, content, image, read, created_at, type, audio, duration)
+      SELECT id, sender_id, receiver_id, content, image, read, created_at, type, audio, duration FROM messages;
+    DROP TABLE messages;
+    ALTER TABLE messages_new RENAME TO messages;
+    COMMIT;
+    PRAGMA foreign_keys = ON;
+  `);
+}
+db.exec(`
+CREATE INDEX IF NOT EXISTS idx_messages_pair ON messages(sender_id, receiver_id);
+CREATE INDEX IF NOT EXISTS idx_messages_chat ON messages(chat_id);
+CREATE TABLE IF NOT EXISTS message_reactions (
+  message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  emoji TEXT NOT NULL,
+  PRIMARY KEY (message_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS message_hidden (
+  message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY (message_id, user_id)
+);
+`);
+const postCols = db.prepare('PRAGMA table_info(posts)').all().map((c) => c.name);
+if (!postCols.includes('video')) db.exec('ALTER TABLE posts ADD COLUMN video TEXT');
+
 const userCols = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
 if (!userCols.includes('language')) db.exec("ALTER TABLE users ADD COLUMN language TEXT NOT NULL DEFAULT 'ka'");
 if (!userCols.includes('show_online')) db.exec('ALTER TABLE users ADD COLUMN show_online INTEGER NOT NULL DEFAULT 1');

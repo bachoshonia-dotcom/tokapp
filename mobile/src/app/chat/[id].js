@@ -90,6 +90,8 @@ export default function Chat() {
               {m.type === 'call' && <CallLog msg={m} mine={mine} />}
               {m.type === 'voice' && <VoicePlayer msg={m} mine={mine} />}
               {m.image && <Image source={{ uri: media(m.image) }} style={{ width: 220, height: 220, borderRadius: 14, marginBottom: 2 }} />}
+              {!!m.deleted && <Txt muted style={{ fontStyle: 'italic', padding: 8 }}>🚫 მესიჯი წაიშალა</Txt>}
+              {!!m.reply && !m.deleted && <Txt muted size={12} style={{ paddingHorizontal: 8 }}>↩ {m.reply.sender?.name}: {m.reply.deleted ? 'მესიჯი წაიშალა' : m.reply.content}</Txt>}
               {!!m.content && m.type !== 'call' && (
                 <View style={{ backgroundColor: mine ? t.accent : t.input, borderRadius: 18, paddingHorizontal: 12, paddingVertical: 8 }}>
                   <Txt style={{ color: mine ? t.onAccent : t.text }}>{m.content}</Txt>

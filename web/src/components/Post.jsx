@@ -18,12 +18,22 @@ export function Composer({ onPost, groupId, placeholder }) {
   const [feeling, setFeeling] = useState('');
   const [busy, setBusy] = useState(false);
   const fileRef = useRef();
-  const preview = file ? URL.createObjectURL(file) : null;
+  const [preview, setPreview] = useState(null);
+  const isVideo = !!file?.type.startsWith('video/');
+  useEffect(() => {
+    if (!file) { setPreview(null); return undefined; }
+    const url = URL.createObjectURL(file); setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+  const pick = (f) => {
+    if (f && f.size > 60 * 1024 * 1024) { showToast(t('ვიდეო ძალიან დიდია (მაქს. 60 MB)')); return; }
+    setFile(f || null);
+  };
 
   const submit = async () => {
     setBusy(true);
     try {
-      const post = await api('/posts', { method: 'POST', form: { content, privacy, feeling: feeling || null, image: file, group_id: groupId } });
+      const post = await api('/posts', { method: 'POST', form: { content, privacy, feeling: feeling || null, [isVideo ? 'video' : 'image']: file, group_id: groupId } });
       onPost?.(post);
       setContent(''); setFile(null); setFeeling(''); setOpen(false);
     } catch (e) { showToast(e.message); } finally { setBusy(false); }
@@ -39,7 +49,7 @@ export function Composer({ onPost, groupId, placeholder }) {
       </div>
       <hr />
       <div className="composer-actions">
-        <button onClick={() => { setOpen(true); setTimeout(() => fileRef.current?.click(), 50); }}><span>🖼️</span> {t('ფოტო')}</button>
+        <button onClick={() => { setOpen(true); setTimeout(() => fileRef.current?.click(), 50); }}><span>🖼️</span> {t('ფოტო/ვიდეო')}</button>
         <button onClick={() => setOpen(true)}><span>😊</span> {t('განწყობა')}</button>
       </div>
       {open && (
@@ -59,7 +69,7 @@ export function Composer({ onPost, groupId, placeholder }) {
             placeholder={t('რას ფიქრობ, {name}?', { name: user.name.split(' ')[0] })} rows={4} />
           {preview && (
             <div className="composer-preview">
-              <img src={preview} alt="" />
+              {isVideo ? <video src={preview} controls playsInline muted /> : <img src={preview} alt="" />}
               <button className="icon-btn floating" onClick={() => setFile(null)} aria-label={t('წაშლა')}>✕</button>
             </div>
           )}
@@ -71,7 +81,7 @@ export function Composer({ onPost, groupId, placeholder }) {
               {FEELINGS.map((f) => <option key={f} value={f}>{t(f)}</option>)}
             </select>
           </div>
-          <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => setFile(e.target.files?.[0] || null)} />
+          <input ref={fileRef} type="file" accept="image/*,video/*" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
           <button className="btn primary block" disabled={busy || (!content.trim() && !file)} onClick={submit}>
             {busy ? t('იგზავნება…') : t('გამოქვეყნება')}
           </button>
@@ -216,6 +226,7 @@ function SharedInner({ shared }) {
   return (
     <div className="shared">
       {shared.image && <img className="post-image" src={media(shared.image)} alt="" />}
+      {shared.video && <video className="post-video" src={media(shared.video)} controls playsInline preload="metadata" />}
       <div className="pad">
         <div className="post-head compact">
           <Avatar user={shared.author} size={32} />
@@ -298,6 +309,7 @@ export function PostCard({ post: initial, onDelete, onShared, expanded }) {
         </div>
       ) : post.content && <p className={`post-text ${!post.image && !post.shared && post.content.length < 90 ? 'big' : ''}`}>{AUTO_POSTS.includes(post.content) ? t(post.content) : post.content}</p>}
       {post.image && <img className="post-image" src={media(post.image)} alt="" loading="lazy" />}
+      {post.video && <video className="post-video" src={media(post.video)} controls playsInline preload="metadata" />}
       <SharedInner shared={post.shared} />
       <ReactionSummary post={post} onClick={() => setShowReactions(true)} />
       <div className="post-actions">

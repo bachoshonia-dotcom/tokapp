@@ -25,7 +25,7 @@ export default function Messages() {
   return (
     <FlatList
       style={{ backgroundColor: t.card }}
-      data={q ? matches.map((f) => ({ user: f })) : convos}
+      data={q ? matches.map((f) => ({ user: f })) : convos.filter((c) => c.type !== 'group' && c.user)}
       keyExtractor={(c) => String(c.user.id)}
       ListHeaderComponent={(
         <View style={{ padding: 12, gap: 12 }}>

@@ -28,6 +28,7 @@ const D = {
   'ჯერ შეუერთდით ჯგუფს': { en: 'Join the group first', ru: 'Сначала вступите в группу', fr: "Rejoignez d'abord le groupe", sk: 'Najprv sa pridajte do skupiny' },
   'არასწორი პაროლი': { en: 'Wrong password', ru: 'Неверный пароль', fr: 'Mot de passe incorrect', sk: 'Nesprávne heslo' },
   'ამ მომხმარებელთან კავშირი შეზღუდულია': { en: 'You cannot interact with this person', ru: 'Взаимодействие с этим человеком ограничено', fr: 'Vous ne pouvez pas interagir avec cette personne', sk: 'S touto osobou nemôžete komunikovať' },
+  'აირჩიეთ მინიმუმ ერთი მეგობარი': { en: 'Choose at least one friend', ru: 'Выберите хотя бы одного друга', fr: 'Choisissez au moins un ami', sk: 'Vyberte aspoň jedného priateľa' },
   // push notifications
   'გამოგიგზავნათ მეგობრობის მოთხოვნა': { en: 'sent you a friend request', ru: 'отправил(а) вам запрос в друзья', fr: "vous a envoyé une demande d'ami", sk: 'vám poslal(a) žiadosť o priateľstvo' },
   'დაეთანხმა თქვენს მეგობრობის მოთხოვნას': { en: 'accepted your friend request', ru: 'принял(а) ваш запрос в друзья', fr: "a accepté votre demande d'ami", sk: 'prijal(a) vašu žiadosť o priateľstvo' },

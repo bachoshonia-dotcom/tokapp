@@ -35,6 +35,7 @@ function Routed() {
         <Route path="friends" element={<Friends />} />
         <Route path="messages" element={<Messages />} />
         <Route path="messages/:id" element={<Messages />} />
+        <Route path="messages/g/:chatId" element={<Messages />} />
         <Route path="notifications" element={<Notifications />} />
         <Route path="groups" element={<Groups />} />
         <Route path="groups/:id" element={<Group />} />

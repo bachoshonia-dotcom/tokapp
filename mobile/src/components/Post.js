@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ActionSheetIOS, Alert, FlatList, Image, Modal, Platform, Pressable, RefreshControl, Share, StyleSheet, Text, View } from 'react-native';
+import { ActionSheetIOS, Alert, FlatList, Image, Linking, Modal, Platform, Pressable, RefreshControl, Share, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { api, BASE, media } from '../lib/api';
 import { useApp } from '../lib/app-context';
@@ -76,6 +76,12 @@ export function PostCard({ post: initial, onDelete, onShared }) {
       </Row>
       {!!post.content && (
         <Txt size={!post.image && !post.shared && post.content.length < 90 ? 22 : 15} style={{ paddingHorizontal: 12, paddingBottom: 10 }}>{post.content}</Txt>
+      )}
+      {post.video && (
+        <Pressable onPress={() => Linking.openURL(media(post.video))} style={{ backgroundColor: '#000', aspectRatio: 16 / 9, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ color: '#fff', fontSize: 40 }}>▶</Text>
+          <Text style={{ color: '#fff' }}>ვიდეო</Text>
+        </Pressable>
       )}
       {post.image && (
         <Pressable onPress={() => router.push(`/post/${post.id}`)}><Image source={{ uri: media(post.image) }} style={styles.image} /></Pressable>
