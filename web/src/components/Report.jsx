@@ -11,6 +11,7 @@ export const REPORT_REASONS = [
   ['nudity', '🔞', 'შიშველი სხეული ან სექსუალური კონტენტი'],
   ['violence', '⚠️', 'ძალადობა ან მუქარა'],
   ['fake', '🎭', 'ყალბი ანგარიში ან სხვისი სახელით'],
+  ['scam', '💸', 'თაღლითობა'],
   ['other', '❓', 'სხვა'],
 ];
 export const reasonLabel = (code) => {
@@ -24,7 +25,7 @@ export default function ReportDialog({ type, id, onClose }) {
   const [reason, setReason] = useState('');
   const [details, setDetails] = useState('');
   const [busy, setBusy] = useState(false);
-  const title = type === 'user' ? t('ადამიანის დარეპორტება') : type === 'comment' ? t('კომენტარის დარეპორტება') : t('პოსტის დარეპორტება');
+  const title = type === 'user' ? t('ადამიანის დარეპორტება') : type === 'comment' ? t('კომენტარის დარეპორტება') : type === 'listing' ? t('განცხადების დარეპორტება') : t('პოსტის დარეპორტება');
   const send = async (e) => {
     e.preventDefault(); setBusy(true);
     try {

@@ -17,10 +17,16 @@ const NOTIF_TEXT = {
   group_invite: 'მოგიწვიათ ჯგუფში',
   relation_request: 'მოგნიშნათ ნათესავად ან პარტნიორად — დაადასტურეთ',
   relation_accept: 'დაადასტურა კავშირი თქვენთან',
+  mention: 'მოგნიშნათ პოსტში',
+  mention_comment: 'მოგნიშნათ კომენტარში',
+  page_follow: 'გამოიწერა თქვენი გვერდი',
+  event_going: 'მოდის თქვენს ღონისძიებაზე',
+  event_interested: 'დაინტერესდა თქვენი ღონისძიებით',
+  event_invite: 'მოგიწვიათ ღონისძიებაზე',
 };
 const langOf = (id) => normLang(one('SELECT language FROM users WHERE id = ?', id)?.language);
 const showsOnline = (id) => !!one('SELECT show_online FROM users WHERE id = ?', id)?.show_online;
-const notifUrl = (n) => (n.type === 'relation_request' ? '/notifications' : n.post_id ? `/post/${n.post_id}` : n.group_id ? `/groups/${n.group_id}` : n.type === 'friend_request' ? '/friends' : `/profile/${n.actor_id}`);
+const notifUrl = (n) => (n.link ? n.link : n.type === 'relation_request' ? '/notifications' : n.post_id ? `/post/${n.post_id}` : n.group_id ? `/groups/${n.group_id}` : n.type === 'friend_request' ? '/friends' : `/profile/${n.actor_id}`);
 
 let io = null;
 const online = new Map(); // userId -> number of sockets
@@ -32,11 +38,11 @@ export function emitTo(userId, event, payload) {
   io?.to(`user:${userId}`).emit(event, payload);
 }
 
-export function notify(userId, actorId, type, { postId = null, groupId = null } = {}) {
+export function notify(userId, actorId, type, { postId = null, groupId = null, link = null } = {}) {
   if (userId === actorId) return;
   const info = run(
-    'INSERT INTO notifications (user_id, actor_id, type, post_id, group_id) VALUES (?, ?, ?, ?, ?)',
-    userId, actorId, type, postId, groupId,
+    'INSERT INTO notifications (user_id, actor_id, type, post_id, group_id, link) VALUES (?, ?, ?, ?, ?, ?)',
+    userId, actorId, type, postId, groupId, link,
   );
   const n = one('SELECT * FROM notifications WHERE id = ?', info.lastInsertRowid);
   n.actor = brief(one('SELECT id, name, avatar FROM users WHERE id = ?', actorId));

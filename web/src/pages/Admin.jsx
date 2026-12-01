@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { api, media } from '../api';
 import { useApp } from '../auth';
-import { t } from '../i18n';
-import { timeAgo } from '../util';
+import { locale, t } from '../i18n';
+import { formatPrice, timeAgo } from '../util';
+import { plainText } from '../components/Rich';
 import { Avatar, Empty, Modal, Spinner } from '../components/ui';
 import { reasonLabel } from '../components/Report';
 
@@ -163,6 +164,105 @@ function Restore() {
   );
 }
 
+// One small chart per measure (each has its own scale — never two scales in one chart).
+function MiniChart({ title, data, field, kind = 'bar', total }) {
+  const wrap = useRef(null);
+  const [w, setW] = useState(320);
+  const [hover, setHover] = useState(null);
+  useEffect(() => {
+    if (!wrap.current) return undefined;
+    const ro = new ResizeObserver(([e]) => setW(Math.max(200, Math.floor(e.contentRect.width))));
+    ro.observe(wrap.current);
+    return () => ro.disconnect();
+  }, []);
+  const H = 150; const padL = 34; const padB = 20; const padT = 8;
+  const vals = data.map((d) => d[field]);
+  const max = Math.max(1, ...vals);
+  const nice = max <= 4 ? 4 : max <= 10 ? Math.ceil(max / 2) * 2 : Math.ceil(max / 10) * 10; // even, so the middle tick is whole
+  const plotW = w - padL - 6; const plotH = H - padB - padT;
+  const step = plotW / data.length;
+  const x = (i) => padL + i * step;
+  const y = (v) => padT + plotH - (v / nice) * plotH;
+  const bw = Math.max(2, step - 2); // 2px gap between bars
+  const fmtDay = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString(locale(), { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const ticks = [0, nice / 2, nice];
+  const labelEvery = Math.ceil(data.length / 6);
+  const pick = (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const px = ((e.touches?.[0]?.clientX ?? e.clientX) - r.left) * (w / r.width);
+    const i = Math.floor((px - padL) / step);
+    setHover(i >= 0 && i < data.length ? i : null);
+  };
+  const headline = total ?? vals.reduce((a, b) => a + b, 0);
+  const linePath = data.map((d, i) => `${i ? 'L' : 'M'}${x(i) + step / 2},${y(d[field])}`).join(' ');
+  return (
+    <div className="card pad chart-card">
+      <div className="row between"><h4>{title}</h4><b className="chart-total">{headline}</b></div>
+      <div ref={wrap} className="chart-wrap">
+        <svg width={w} height={H} role="img" aria-label={title} onMouseMove={pick} onTouchStart={pick} onTouchMove={pick} onMouseLeave={() => setHover(null)}>
+          {ticks.map((tk) => (
+            <g key={tk}>
+              <line x1={padL} x2={w - 6} y1={y(tk)} y2={y(tk)} className="chart-grid" />
+              <text x={padL - 6} y={y(tk) + 4} textAnchor="end" className="chart-axis">{tk}</text>
+            </g>
+          ))}
+          {kind === 'bar' ? data.map((d, i) => {
+            const v = d[field]; if (!v) return null;
+            const top = y(v); const h = padT + plotH - top; const r = Math.min(4, bw / 2, h);
+            const x0 = x(i) + 1; const x1 = x0 + bw;
+            return <path key={d.date} className={`chart-bar ${hover === i ? 'on' : ''}`}
+              d={`M${x0},${padT + plotH} V${top + r} Q${x0},${top} ${x0 + r},${top} H${x1 - r} Q${x1},${top} ${x1},${top + r} V${padT + plotH} Z`} />;
+          }) : <path d={linePath} className="chart-line" />}
+          {kind === 'line' && hover !== null && <circle cx={x(hover) + step / 2} cy={y(data[hover][field])} r={5} className="chart-dot" />}
+          {hover !== null && kind === 'line' && <line x1={x(hover) + step / 2} x2={x(hover) + step / 2} y1={padT} y2={padT + plotH} className="chart-cross" />}
+          {data.map((d, i) => (i % labelEvery === 0 ? <text key={d.date} x={x(i) + step / 2} y={H - 5} textAnchor="middle" className="chart-axis">{fmtDay(d.date)}</text> : null))}
+        </svg>
+        {hover !== null && (
+          <div className="chart-tip" style={{ left: Math.min(Math.max(x(hover) + step / 2, 50), w - 50) }}>
+            <span className="muted small">{fmtDay(data[hover].date)}</span><b>{data[hover][field]}</b>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Growth() {
+  const [days, setDays] = useState(30);
+  const [data, setData] = useState(null);
+  const [table, setTable] = useState(false);
+  useEffect(() => { setData(null); api(`/admin/growth?days=${days}`).then((r) => setData(r.days)).catch(() => setData([])); }, [days]);
+  return (
+    <section className="growth">
+      <div className="row between wrap gap growth-head">
+        <h3>📈 {t('ზრდა')}</h3>
+        <div className="row gap">
+          <div className="seg" role="group" aria-label={t('პერიოდი')}>
+            {[7, 30, 90].map((d) => <button key={d} className={days === d ? 'active' : ''} onClick={() => setDays(d)}>{t('{n} დღე', { n: d })}</button>)}
+          </div>
+          <button className="btn small-btn table-toggle" onClick={() => setTable((x) => !x)}>{table ? `📊 ${t('გრაფიკები')}` : `📋 ${t('ცხრილი')}`}</button>
+        </div>
+      </div>
+      {!data ? <Spinner /> : table ? (
+        <div className="card pad table-scroll">
+          <table className="growth-table">
+            <thead><tr><th>{t('თარიღი')}</th><th>{t('ახალი მომხმარებლები')}</th><th>{t('სულ მომხმარებლები')}</th><th>{t('აქტიური')}</th><th>{t('პოსტები')}</th><th>{t('მესიჯები')}</th></tr></thead>
+            <tbody>{[...data].reverse().map((d) => <tr key={d.date}><td>{d.date}</td><td>{d.users}</td><td>{d.totalUsers}</td><td>{d.active}</td><td>{d.posts}</td><td>{d.messages}</td></tr>)}</tbody>
+          </table>
+        </div>
+      ) : (
+        <div className="chart-grid-4">
+          <MiniChart title={t('ახალი მომხმარებლები დღეში')} data={data} field="users" />
+          <MiniChart title={t('სულ მომხმარებლები')} data={data} field="totalUsers" kind="line" total={data.at(-1)?.totalUsers ?? 0} />
+          <MiniChart title={t('აქტიური მომხმარებლები დღეში')} data={data} field="active" total={Math.max(0, ...data.map((d) => d.active))} />
+          <MiniChart title={t('პოსტები დღეში')} data={data} field="posts" />
+        </div>
+      )}
+      {data && !table && <p className="muted small">{t('„აქტიური“ — ვინც იმ დღეს დაპოსტა, დააკომენტარა, რეაქცია დატოვა ან მესიჯი გაგზავნა. მარჯვენა რიცხვი: ჯამი პერიოდში (აქტიურებზე — დღის მაქსიმუმი).')}</p>}
+    </section>
+  );
+}
+
 function Overview({ goReports, goOnline }) {
   const [s, setS] = useState(null);
   useEffect(() => { api('/admin/stats').then(setS).catch(() => {}); }, []);
@@ -183,6 +283,7 @@ function Overview({ goReports, goOnline }) {
         <Stat icon="🚩" label={t('ღია რეპორტები')} value={s.openReports} />
         <Stat icon="⛔" label={t('დაბლოკილი ანგარიშები')} value={s.banned} />
       </div>
+      <Growth />
       <Storage s={s.storage} />
       <Backup storage={s.storage} />
       <Restore />
@@ -197,14 +298,24 @@ function TargetPreview({ r }) {
     const p = tg.post;
     return (
       <div className="report-target">
-        {p.content && <p>{p.content}</p>}
+        {p.content && <p>{plainText(p.content)}</p>}
         {p.image && <img src={media(p.image)} alt="" />}
         {p.video && <video src={media(p.video)} controls preload="metadata" />}
         <Link to={`/post/${p.id}`} className="small linkish">{t('პოსტის გახსნა')} →</Link>
       </div>
     );
   }
-  if (tg.comment) return <div className="report-target"><p>💬 {tg.comment.content}</p></div>;
+  if (tg.comment) return <div className="report-target"><p>💬 {plainText(tg.comment.content)}</p></div>;
+  if (tg.listing) {
+    const l = tg.listing;
+    return (
+      <div className="report-target">
+        <p>🛍️ <strong>{l.title}</strong> · {formatPrice(l.price)}</p>
+        {l.images?.[0] && <img src={media(l.images[0])} alt="" />}
+        <Link to={`/marketplace/${l.id}`} className="small linkish">{t('განცხადების გახსნა')} →</Link>
+      </div>
+    );
+  }
   const u = tg.user;
   return (
     <div className="report-target row gap">
@@ -217,7 +328,7 @@ function TargetPreview({ r }) {
 function ReportCard({ r, closed, onDone }) {
   const { showToast } = useApp();
   const [busy, setBusy] = useState(false);
-  const typeLabel = r.target_type === 'post' ? t('პოსტი') : r.target_type === 'comment' ? t('კომენტარი') : t('ადამიანი');
+  const typeLabel = r.target_type === 'post' ? t('პოსტი') : r.target_type === 'comment' ? t('კომენტარი') : r.target_type === 'listing' ? t('განცხადება') : t('ადამიანი');
   const act = async (action) => {
     let reason = '';
     if (action.includes('ban')) {

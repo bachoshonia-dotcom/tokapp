@@ -52,6 +52,7 @@ export function Icon({ name, size = 22 }) {
     chat: 'M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5 4V6a1 1 0 0 1 1-1z',
     bell: 'M6 16V11a6 6 0 1 1 12 0v5l2 2H4zm4 4h4',
     menu: 'M4 6h16M4 12h16M4 18h16',
+    shop: 'M4 9h16l-1 11H5zM4 9l2-5h12l2 5M9 13a3 3 0 0 0 6 0',
     search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zm9 3-4.5-4.5',
     bookmark: 'M6 3h12v18l-6-4-6 4z',
     photo: 'M4 5h16v14H4zm0 11 5-5 4 4 3-3 4 4M15 9.5a1.5 1.5 0 1 0 0-.01',

@@ -45,3 +45,6 @@ export function notifLink(n) {
   if (n.type.startsWith('friend')) return n.type === 'friend_request' ? '/friends' : `/profile/${n.actor_id}`;
   return '/';
 }
+
+// Mentions are stored as @[Name](id) — show them as @Name.
+export const plain = (s = '') => String(s || '').replace(/@\[([^\]\n]{1,80})\]\((\d{1,10})\)/g, '@$1');

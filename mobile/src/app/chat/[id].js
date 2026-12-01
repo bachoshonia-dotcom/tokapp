@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, FlatList, Image, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { api, media } from '../../lib/api';
 import { useApp } from '../../lib/app-context';
 import { pickImage } from '../../lib/pick';
+import { plain } from '../../lib/util';
 import { useTheme } from '../../lib/theme';
 import { Avatar, Row, Txt } from '../../components/ui';
 import { CallLog, VoicePlayer, VoiceRecorder } from '../../components/Voice';
@@ -89,6 +90,8 @@ export default function Chat() {
             <View style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '80%' }}>
               {m.type === 'call' && <CallLog msg={m} mine={mine} />}
               {m.type === 'voice' && <VoicePlayer msg={m} mine={mine} />}
+              {m.post && !m.post.unavailable && <Txt style={{ padding: 8, borderWidth: 1, borderColor: t.line, borderRadius: 12 }} onPress={() => router.push(`/post/${m.post.id}`)}>↗️ {m.post.author?.name}: {plain(m.post.content).slice(0, 80)}</Txt>}
+              {m.listing && !m.listing.unavailable && <Txt style={{ padding: 8, borderWidth: 1, borderColor: t.line, borderRadius: 12 }}>🛍️ {m.listing.title} · {m.listing.price} ₾</Txt>}
               {m.image && <Image source={{ uri: media(m.image) }} style={{ width: 220, height: 220, borderRadius: 14, marginBottom: 2 }} />}
               {!!m.deleted && <Txt muted style={{ fontStyle: 'italic', padding: 8 }}>🚫 მესიჯი წაიშალა</Txt>}
               {!!m.reply && !m.deleted && <Txt muted size={12} style={{ paddingHorizontal: 8 }}>↩ {m.reply.sender?.name}: {m.reply.deleted ? 'მესიჯი წაიშალა' : m.reply.content}</Txt>}

@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { api } from '../../lib/api';
 import { useApp } from '../../lib/app-context';
 import { useTheme } from '../../lib/theme';
-import { timeAgo } from '../../lib/util';
+import { plain, timeAgo } from '../../lib/util';
 import { PostCard } from '../../components/Post';
 import { Avatar, Loading, Row, Txt } from '../../components/ui';
 
@@ -16,7 +16,7 @@ function Comment({ c, onLike, onReply, onDelete, canDelete, reply }) {
       <View style={{ flex: 1 }}>
         <View style={{ backgroundColor: t.input, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8, alignSelf: 'flex-start' }}>
           <Txt bold size={14}>{c.author.name}</Txt>
-          <Txt>{c.content}</Txt>
+          <Txt>{plain(c.content)}</Txt>
           {c.likeCount > 0 && <Txt size={12} muted>👍 {c.likeCount}</Txt>}
         </View>
         <Row style={{ gap: 14, paddingHorizontal: 12, paddingTop: 2 }}>

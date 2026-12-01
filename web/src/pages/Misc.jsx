@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, media } from '../api';
 import { useApp } from '../auth';
-import { notifLink, notifText, timeAgo } from '../util';
+import { notifLink, notifText, pageCategory, timeAgo } from '../util';
 import { ThreeColumn } from '../components/Layout';
 import { Composer, PostCard, PostList } from '../components/Post';
 import { Avatar, Empty, Modal, Spinner } from '../components/ui';
@@ -65,16 +65,29 @@ export function Search() {
         <button className="btn primary">{t('ძებნა')}</button>
       </form>
       {q && q.trim().length < 2 && <p className="muted pad">{t('ჩაწერეთ მინიმუმ 2 სიმბოლო')}</p>}
+      {!res && <Trending />}
       {res && (
         <>
           <div className="tabs card pad">
-            {[['all', t('ყველა')], ['users', t('ადამიანები')], ['groups', t('ჯგუფები')], ['posts', t('პოსტები')]].map(([k, l]) => (
+            {[['all', t('ყველა')], ['users', t('ადამიანები')], ['pages', t('გვერდები')], ['groups', t('ჯგუფები')], ['posts', t('პოსტები')]].map(([k, l]) => (
               <button key={k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>{l}</button>
             ))}
           </div>
           {(tab === 'all' || tab === 'users') && res.users.length > 0 && (
             <div className="card pad"><h3>{t('ადამიანები')}</h3>
               {res.users.map((u) => <SearchUser key={u.id} u={u} />)}
+            </div>
+          )}
+          {(tab === 'all' || tab === 'posts') && res.tags?.length > 0 && (
+            <div className="card pad tag-cloud">
+              {res.tags.map((x) => <Link key={x.tag} to={`/hashtag/${encodeURIComponent(x.tag)}`} className="tag-chip">#{x.tag} <span className="muted small">{x.posts}</span></Link>)}
+            </div>
+          )}
+          {(tab === 'all' || tab === 'pages') && res.pages?.length > 0 && (
+            <div className="card pad"><h3>{t('გვერდები')}</h3>
+              {res.pages.map((p) => (
+                <Link key={p.id} to={`/pages/${p.id}`} className="list-row"><Avatar user={{ ...p, id: p.id + 3 }} size={56} link={false} /><div><strong>{p.name}</strong><div className="muted small">{pageCategory(p.category)} · {t('{n} გამომწერი', { n: p.followers })}</div></div></Link>
+              ))}
             </div>
           )}
           {(tab === 'all' || tab === 'groups') && res.groups.length > 0 && (
@@ -85,9 +98,38 @@ export function Search() {
             </div>
           )}
           {(tab === 'all' || tab === 'posts') && res.posts.map((p) => <PostCard key={p.id} post={p} />)}
-          {!res.users.length && !res.groups.length && !res.posts.length && <Empty icon="🔍">{t('ვერაფერი მოიძებნა „{q}“-ზე', { q })}</Empty>}
+          {!res.users.length && !res.groups.length && !res.posts.length && !res.pages?.length && !res.tags?.length && <Empty icon="🔍">{t('ვერაფერი მოიძებნა „{q}“-ზე', { q })}</Empty>}
         </>
       )}
+    </div>
+  );
+}
+
+// Most used hashtags of the week.
+export function Trending({ compact }) {
+  const [tags, setTags] = useState([]);
+  useEffect(() => { api('/hashtags-trending').then(setTags).catch(() => {}); }, []);
+  if (!tags.length) return null;
+  return (
+    <div className={compact ? 'trending compact' : 'card pad trending'}>
+      <h4>🔥 {t('პოპულარული ჰეშთეგები')}</h4>
+      <div className="tag-cloud">
+        {tags.map((x) => <Link key={x.tag} to={`/hashtag/${encodeURIComponent(x.tag)}`} className="tag-chip">#{x.tag} <span className="muted small">{x.posts}</span></Link>)}
+      </div>
+    </div>
+  );
+}
+
+export function Hashtag() {
+  const { tag } = useParams();
+  const load = useCallback((qs) => api(`/hashtags/${encodeURIComponent(tag)}?${qs}`), [tag]);
+  return (
+    <div className="page narrow">
+      <div className="card pad hashtag-head">
+        <h1>#{tag}</h1>
+        <p className="muted">{t('პოსტები ამ ჰეშთეგით, რომელთა ნახვაც შეგიძლიათ')}</p>
+      </div>
+      <PostList key={tag} load={load} emptyText={t('ამ ჰეშთეგით პოსტები ჯერ არ არის')} />
     </div>
   );
 }

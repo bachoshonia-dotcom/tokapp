@@ -7,8 +7,38 @@ import { Avatar, Modal } from '../components/ui';
 import { useCalls } from '../calls';
 import { CallLog, messagePreview, VoicePlayer, VoiceRecorder } from '../components/Voice';
 import { t } from '../i18n';
+import { plainText } from '../components/Rich';
+import { formatPrice } from '../util';
 
 const QUICK = ['❤️', '😆', '😮', '😢', '😡', '👍'];
+
+// A post someone sent in the chat.
+function PostCardMini({ post }) {
+  if (post.unavailable) return <span className="msg-card muted small">🔒 {t('ეს კონტენტი ამჟამად მიუწვდომელია')}</span>;
+  return (
+    <Link to={`/post/${post.id}`} className="msg-card">
+      {post.image && <img src={media(post.image)} alt="" />}
+      <span className="msg-card-body">
+        <span className="row gap small"><Avatar user={post.author.page ? { ...post.author, id: post.author.id + 3 } : post.author} size={20} link={false} /> <strong>{post.author.name}</strong></span>
+        {post.video && <span className="small muted">🎬 {t('ვიდეო')}</span>}
+        {post.content && <span className="small msg-card-text">{plainText(post.content)}</span>}
+      </span>
+    </Link>
+  );
+}
+
+function ListingCardMini({ listing }) {
+  if (listing.unavailable) return <span className="msg-card muted small">🛍️ {t('განცხადება წაშლილია')}</span>;
+  return (
+    <Link to={`/marketplace/${listing.id}`} className="msg-card">
+      {listing.image && <img src={media(listing.image)} alt="" />}
+      <span className="msg-card-body">
+        <strong>{listing.title}</strong>
+        <span className="small">{formatPrice(listing.price)}{listing.status === 'sold' ? ` · ${t('გაყიდულია')}` : ''}</span>
+      </span>
+    </Link>
+  );
+}
 
 // Two overlapping avatars for a group, like Messenger.
 export function GroupAvatar({ chat, size = 52 }) {
@@ -66,6 +96,8 @@ function Message({ m, mine, isGroup, showAvatar, showName, onAction, onReact, on
             : m.type === 'call' ? <CallLog msg={m} mine={mine} onCallBack={onCallBack} />
               : m.type === 'voice' ? <VoicePlayer msg={m} mine={mine} />
                 : <>
+                  {m.post && <PostCardMini post={m.post} />}
+                  {m.listing && <ListingCardMini listing={m.listing} />}
                   {m.image && <img src={media(m.image)} alt="" className="msg-img" />}
                   {m.content && <span className="msg-bubble">{m.content}</span>}
                 </>}

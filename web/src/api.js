@@ -20,7 +20,10 @@ export async function api(path, { method = 'GET', body, form } = {}) {
   let payload;
   if (form) {
     payload = new FormData();
-    for (const [k, v] of Object.entries(form)) if (v !== undefined && v !== null) payload.append(k, v);
+    for (const [k, v] of Object.entries(form)) {
+      if (Array.isArray(v)) v.forEach((x) => payload.append(k, x));
+      else if (v !== undefined && v !== null) payload.append(k, v);
+    }
   } else if (body !== undefined) {
     headers['Content-Type'] = 'application/json';
     payload = JSON.stringify(body);

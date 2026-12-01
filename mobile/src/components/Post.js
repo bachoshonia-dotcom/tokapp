@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { api, BASE, media } from '../lib/api';
 import { useApp } from '../lib/app-context';
 import { useTheme } from '../lib/theme';
-import { PRIVACY, REACTIONS, timeAgo } from '../lib/util';
+import { plain, PRIVACY, REACTIONS, timeAgo } from '../lib/util';
 import { Avatar, Card, Loading, Row, Txt } from './ui';
 
 function choose(title, options) {
@@ -28,8 +28,8 @@ function SharedInner({ shared }) {
     <Pressable onPress={() => router.push(`/post/${shared.id}`)} style={[styles.shared, { borderColor: t.line }]}>
       {shared.image && <Image source={{ uri: media(shared.image) }} style={styles.image} />}
       <View style={{ padding: 10 }}>
-        <Row><Avatar user={shared.author} size={30} /><View><Txt bold>{shared.author.name}</Txt><Txt muted size={12}>{timeAgo(shared.created_at)}</Txt></View></Row>
-        {!!shared.content && <Txt style={{ marginTop: 6 }}>{shared.content}</Txt>}
+        <Row><Avatar user={shared.page || shared.author} size={30} /><View><Txt bold>{(shared.page || shared.author).name}</Txt><Txt muted size={12}>{timeAgo(shared.created_at)}</Txt></View></Row>
+        {!!shared.content && <Txt style={{ marginTop: 6 }}>{plain(shared.content)}</Txt>}
       </View>
     </Pressable>
   );
@@ -62,10 +62,10 @@ export function PostCard({ post: initial, onDelete, onShared }) {
   return (
     <Card>
       <Row style={{ padding: 12, paddingBottom: 6, alignItems: 'flex-start' }}>
-        <Avatar user={post.author} />
+        <Avatar user={post.page || post.author} />
         <View style={{ flex: 1 }}>
           <Text style={{ color: t.text }}>
-            <Text style={{ fontWeight: '700' }} onPress={() => router.push(`/profile/${post.author.id}`)}>{post.author.name}</Text>
+            <Text style={{ fontWeight: '700' }} onPress={() => (post.page ? Linking.openURL(`${BASE}/pages/${post.page.id}`) : router.push(`/profile/${post.author.id}`))}>{(post.page || post.author).name}</Text>
             {post.feeling ? <Text style={{ color: t.muted }}> — {post.feeling}</Text> : null}
             {post.group ? <Text style={{ fontWeight: '700' }} onPress={() => router.push(`/group/${post.group.id}`)}> ▸ {post.group.name}</Text> : null}
             {post.shared ? <Text style={{ color: t.muted }}> გააზიარა პოსტი</Text> : null}
@@ -75,7 +75,29 @@ export function PostCard({ post: initial, onDelete, onShared }) {
         <Pressable onPress={menu} hitSlop={10} accessibilityLabel="მენიუ"><Txt size={20} muted>⋯</Txt></Pressable>
       </Row>
       {!!post.content && (
-        <Txt size={!post.image && !post.shared && post.content.length < 90 ? 22 : 15} style={{ paddingHorizontal: 12, paddingBottom: 10 }}>{post.content}</Txt>
+        <Txt size={!post.image && !post.shared && !post.poll && post.content.length < 90 ? 22 : 15} style={{ paddingHorizontal: 12, paddingBottom: 10 }}>{plain(post.content)}</Txt>
+      )}
+      {post.poll && (
+        <View style={{ paddingHorizontal: 12, paddingBottom: 10, gap: 6 }}>
+          {post.poll.options.map((o) => {
+            const pct = post.poll.total ? Math.round((o.votes / post.poll.total) * 100) : 0;
+            const mineVote = post.poll.myVote === o.id;
+            return (
+              <Pressable key={o.id} onPress={async () => setPost(await api(`/posts/${post.id}/vote`, { method: 'POST', body: { option_id: o.id } }))}
+                style={{ borderWidth: 1, borderColor: mineVote ? t.accent : t.line, borderRadius: 10, padding: 10, flexDirection: 'row', justifyContent: 'space-between' }}>
+                <Txt bold={mineVote}>{mineVote ? '✅ ' : '○ '}{o.text}</Txt>
+                {(post.poll.myVote || mine) ? <Txt bold>{pct}%</Txt> : null}
+              </Pressable>
+            );
+          })}
+          <Txt muted size={12}>🗳️ {post.poll.total}</Txt>
+        </View>
+      )}
+      {!post.image && !post.video && !post.shared && post.link_preview && (
+        <Pressable onPress={() => Linking.openURL(post.link_preview.url)} style={{ marginHorizontal: 12, marginBottom: 10, borderWidth: 1, borderColor: t.line, borderRadius: 12, overflow: 'hidden' }}>
+          {post.link_preview.image && <Image source={{ uri: post.link_preview.image }} style={{ width: '100%', aspectRatio: 1.91 }} />}
+          <View style={{ padding: 10 }}><Txt muted size={12}>{post.link_preview.site}</Txt><Txt bold>{post.link_preview.title}</Txt></View>
+        </Pressable>
       )}
       {post.video && (
         <Pressable onPress={() => Linking.openURL(media(post.video))} style={{ backgroundColor: '#000', aspectRatio: 16 / 9, alignItems: 'center', justifyContent: 'center' }}>

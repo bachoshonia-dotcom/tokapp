@@ -10,7 +10,11 @@ import Home from './pages/Home';
 import Profile from './pages/Profile';
 import Friends from './pages/Friends';
 import Messages from './pages/Messages';
-import { Group, Groups, Notifications, PostPage, Saved, Search } from './pages/Misc';
+import { Group, Groups, Hashtag, Notifications, PostPage, Saved, Search } from './pages/Misc';
+import { PageView, PagesList } from './pages/Pages';
+import { EventView, EventsList } from './pages/Events';
+import { ListingView, Marketplace } from './pages/Marketplace';
+import Menu from './pages/Menu';
 import Settings from './pages/Settings';
 import Admin from './pages/Admin';
 import Legal from './pages/Legal';
@@ -52,6 +56,14 @@ function Routed() {
         <Route path="saved" element={<Saved />} />
         <Route path="post/:id" element={<PostPage />} />
         <Route path="settings" element={<Settings />} />
+        <Route path="hashtag/:tag" element={<Hashtag />} />
+        <Route path="pages" element={<PagesList />} />
+        <Route path="pages/:id" element={<PageView />} />
+        <Route path="events" element={<EventsList />} />
+        <Route path="events/:id" element={<EventView />} />
+        <Route path="marketplace" element={<Marketplace />} />
+        <Route path="marketplace/:id" element={<ListingView />} />
+        <Route path="menu" element={<Menu />} />
         <Route path="admin" element={<Admin />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

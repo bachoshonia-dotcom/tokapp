@@ -29,6 +29,7 @@ function TopBar() {
         <NavLink to="/" end title={t('მთავარი')}><Icon name="home" size={26} /></NavLink>
         <NavLink to="/friends" title={t('მეგობრები')}><Icon name="friends" size={26} /></NavLink>
         <NavLink to="/groups" title={t('ჯგუფები')}><Icon name="groups" size={26} /></NavLink>
+        <NavLink to="/marketplace" title={t('მარკეტი')}><Icon name="shop" size={26} /></NavLink>
       </nav>
       <div className="topbar-right">
         <Link to="/search" className="round-btn only-mobile" aria-label={t('ძებნა')}><Icon name="search" size={20} /></Link>
@@ -65,6 +66,9 @@ export function LeftNav() {
   const items = [
     ['/friends', '👥', t('მეგობრები')],
     ['/groups', '🫂', t('ჯგუფები')],
+    ['/marketplace', '🛍️', t('მარკეტი')],
+    ['/events', '📅', t('ღონისძიებები')],
+    ['/pages', '🏳️', t('გვერდები')],
     ['/messages', '💬', t('მესენჯერი')],
     ['/notifications', '🔔', t('შეტყობინებები')],
     ['/saved', '🔖', t('შენახული')],
@@ -109,7 +113,7 @@ function BottomNav() {
       <NavLink to="/friends"><Icon name="friends" /><span>{t('მეგობრები')}</span></NavLink>
       <NavLink to="/groups"><Icon name="groups" /><span>{t('ჯგუფები')}</span></NavLink>
       <NavLink to="/notifications"><Icon name="bell" />{unreadNotifs > 0 && <b className="badge">{unreadNotifs}</b>}<span>{t('შეტყობ.')}</span></NavLink>
-      <NavLink to={`/profile/${user.id}`}><Avatar user={user} size={24} link={false} /><span>{t('პროფილი')}</span></NavLink>
+      <NavLink to="/menu"><Icon name="menu" /><span>{t('მენიუ')}</span></NavLink>
     </nav>
   );
 }

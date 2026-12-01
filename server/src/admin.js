@@ -8,15 +8,17 @@ import { db, one, all, run, DB_PATH } from './db.js';
 import { auth, adminOnly, brief, hydratePosts, UPLOAD_DIR, isAdmin } from './util.js';
 import { emitTo, isOnline, onlineIds } from './realtime.js';
 import { deleteAccount } from './account.js';
+import { deleteListing, listingPreview } from './pages.js';
 
 const num = (v) => Number.parseInt(v, 10);
-export const REPORT_REASONS = ['spam', 'harassment', 'hate', 'nudity', 'violence', 'fake', 'other'];
-const TYPES = ['post', 'comment', 'user'];
+export const REPORT_REASONS = ['spam', 'harassment', 'hate', 'nudity', 'violence', 'fake', 'scam', 'other'];
+const TYPES = ['post', 'comment', 'user', 'listing'];
 
 // who wrote / who is being reported
 function targetOwner(type, id) {
   if (type === 'post') return one('SELECT user_id AS id FROM posts WHERE id = ?', id)?.id;
   if (type === 'comment') return one('SELECT user_id AS id FROM comments WHERE id = ?', id)?.id;
+  if (type === 'listing') return one('SELECT seller_id AS id FROM listings WHERE id = ?', id)?.id;
   return one('SELECT id FROM users WHERE id = ?', id)?.id;
 }
 
@@ -35,6 +37,8 @@ function removeTarget(type, id) {
     if (p) removeFiles([p.image, p.video]);
   } else if (type === 'comment') {
     run('DELETE FROM comments WHERE id = ?', id);
+  } else if (type === 'listing') {
+    deleteListing(id);
   }
 }
 
@@ -55,6 +59,10 @@ function targetPreview(type, id, adminId) {
   if (type === 'comment') {
     const c = one('SELECT * FROM comments WHERE id = ?', id);
     return c ? { exists: true, comment: { ...c, author: brief(one('SELECT * FROM users WHERE id = ?', c.user_id)) } } : { exists: false };
+  }
+  if (type === 'listing') {
+    const l = listingPreview(id, adminId);
+    return l ? { exists: true, listing: l } : { exists: false };
   }
   const u = one('SELECT * FROM users WHERE id = ?', id);
   return u ? { exists: true, user: { ...brief(u), email: u.email, created_at: u.created_at, banned_at: u.banned_at, bio: u.bio } } : { exists: false };
@@ -175,6 +183,32 @@ export function registerAdmin(api, { bad }) {
   });
 
   // ----- admin panel -----
+  // Daily numbers for the growth charts (UTC days).
+  api.get('/admin/growth', auth, adminOnly, (req, res) => {
+    const days = [7, 30, 90].includes(num(req.query.days)) ? num(req.query.days) : 30;
+    const since = `-${days - 1} days`;
+    const perDay = (sql) => Object.fromEntries(all(sql, since).map((r) => [r.d, r.c]));
+    const users = perDay(`SELECT date(created_at) AS d, COUNT(*) AS c FROM users WHERE created_at >= date('now', ?) GROUP BY d`);
+    const posts = perDay(`SELECT date(created_at) AS d, COUNT(*) AS c FROM posts WHERE created_at >= date('now', ?) GROUP BY d`);
+    const messages = perDay(`SELECT date(created_at) AS d, COUNT(*) AS c FROM messages WHERE created_at >= date('now', ?) AND type != 'system' GROUP BY d`);
+    // "active": people who posted, commented, reacted or sent a message that day
+    const active = perDay(`SELECT d, COUNT(DISTINCT uid) AS c FROM (
+        SELECT date(created_at) AS d, user_id AS uid FROM posts WHERE created_at >= date('now', ?1)
+        UNION ALL SELECT date(created_at), user_id FROM comments WHERE created_at >= date('now', ?1)
+        UNION ALL SELECT date(created_at), user_id FROM reactions WHERE created_at >= date('now', ?1)
+        UNION ALL SELECT date(created_at), sender_id FROM messages WHERE created_at >= date('now', ?1)
+      ) GROUP BY d`);
+    const baseUsers = one(`SELECT COUNT(*) AS c FROM users WHERE created_at < date('now', ?)`, since).c;
+    const out = [];
+    let total = baseUsers;
+    for (let i = days - 1; i >= 0; i -= 1) {
+      const d = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
+      total += users[d] || 0;
+      out.push({ date: d, users: users[d] || 0, totalUsers: total, posts: posts[d] || 0, messages: messages[d] || 0, active: active[d] || 0 });
+    }
+    res.json({ days: out });
+  });
+
   api.get('/admin/stats', auth, adminOnly, (_req, res) => {
     const c = (sql) => one(sql).c;
     res.json({

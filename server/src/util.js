@@ -112,6 +112,9 @@ export function hydratePosts(rows, meId, depth = 0) {
     const shareCount = one('SELECT COUNT(*) AS c FROM posts WHERE shared_post_id = ?', p.id).c;
     const saved = !!one('SELECT 1 FROM saved_posts WHERE post_id = ? AND user_id = ?', p.id, meId);
     const group = p.group_id ? one('SELECT id, name FROM groups WHERE id = ?', p.group_id) : null;
+    const page = p.page_id ? one('SELECT id, name, avatar, category FROM pages WHERE id = ?', p.page_id) : null;
+    let linkPreview = null;
+    try { linkPreview = p.link_preview ? JSON.parse(p.link_preview) : null; } catch { /* ignore */ }
     let shared = null;
     if (p.shared_post_id && depth === 0) {
       const sp = one('SELECT * FROM posts WHERE id = ?', p.shared_post_id);
@@ -128,8 +131,21 @@ export function hydratePosts(rows, meId, depth = 0) {
       shareCount,
       saved,
       shared,
+      page,
+      link_preview: linkPreview,
+      poll: pollFor(p.id, meId),
     };
   });
+}
+
+// Poll results for a post (null when the post has no poll).
+export function pollFor(postId, meId) {
+  const options = all('SELECT id, text FROM poll_options WHERE post_id = ? ORDER BY position, id', postId);
+  if (!options.length) return null;
+  const counts = Object.fromEntries(all('SELECT option_id, COUNT(*) AS c FROM poll_votes WHERE post_id = ? GROUP BY option_id', postId).map((r) => [r.option_id, r.c]));
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  const mine = one('SELECT option_id FROM poll_votes WHERE post_id = ? AND user_id = ?', postId, meId);
+  return { options: options.map((o) => ({ ...o, votes: counts[o.id] || 0 })), total, myVote: mine?.option_id || null };
 }
 
 export function hydrateComments(rows, meId) {

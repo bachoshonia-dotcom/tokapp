@@ -47,14 +47,49 @@ const NOTIF = {
   group_invite: 'მოგიწვიათ ჯგუფში',
   relation_request: 'მოგნიშნათ ნათესავად ან პარტნიორად — დაადასტურეთ',
   relation_accept: 'დაადასტურა კავშირი თქვენთან',
+  mention: 'მოგნიშნათ პოსტში',
+  mention_comment: 'მოგნიშნათ კომენტარში',
+  page_follow: 'გამოიწერა თქვენი გვერდი',
+  event_going: 'მოდის თქვენს ღონისძიებაზე',
+  event_interested: 'დაინტერესდა თქვენი ღონისძიებით',
+  event_invite: 'მოგიწვიათ ღონისძიებაზე',
 };
 export const notifText = (type) => (NOTIF[type] ? t(NOTIF[type]) : type);
 
 export function notifLink(n) {
+  if (n.link) return n.link;
   if (n.type === 'relation_request') return '/notifications';
   if (n.type === 'relation_accept') return `/profile/${n.actor_id}`;
   if (n.post_id) return `/post/${n.post_id}`;
   if (n.group_id) return `/groups/${n.group_id}`;
   if (n.type.startsWith('friend')) return n.type === 'friend_request' ? '/friends' : `/profile/${n.actor_id}`;
   return '/';
+}
+
+// 1200 → "1 200 ₾"; 0 → "უფასო"
+export function formatPrice(p) {
+  const n = Number(p) || 0;
+  if (!n) return t('უფასო');
+  return `${n.toLocaleString(locale(), { maximumFractionDigits: 2 })} ₾`;
+}
+
+export const PAGE_CATEGORIES = {
+  business: 'ბიზნესი', shop: 'მაღაზია', restaurant: 'რესტორანი / კაფე', brand: 'ბრენდი', public_figure: 'საჯარო პირი',
+  artist: 'არტისტი', media: 'მედია / ახალი ამბები', education: 'განათლება', nonprofit: 'არაკომერციული', community: 'საზოგადოება',
+  entertainment: 'გართობა', sport: 'სპორტი', other: 'სხვა',
+};
+export const pageCategory = (k) => t(PAGE_CATEGORIES[k] || PAGE_CATEGORIES.other);
+
+export const LISTING_CATEGORIES = {
+  vehicles: ['🚗', 'ავტომობილები'], property: ['🏠', 'უძრავი ქონება'], electronics: ['💻', 'ელექტრონიკა'], phones: ['📱', 'ტელეფონები'],
+  home: ['🛋️', 'სახლი და ბაღი'], clothing: ['👕', 'ტანსაცმელი'], kids: ['🧸', 'საბავშვო'], sports: ['⚽', 'სპორტი'],
+  hobbies: ['🎸', 'ჰობი'], pets: ['🐾', 'შინაური ცხოველები'], services: ['🛠️', 'მომსახურება'], other: ['📦', 'სხვა'],
+};
+export const listingCategory = (k) => t((LISTING_CATEGORIES[k] || LISTING_CATEGORIES.other)[1]);
+
+// "2026-12-04T18:00:00.000Z" → local date/time text
+export function formatWhen(iso, opts = {}) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString(locale(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', ...opts });
 }

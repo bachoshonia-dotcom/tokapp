@@ -16,6 +16,8 @@ import { LANGS, normLang, tr } from './i18n.js';
 import { registerChat } from './chat.js';
 import { registerAdmin } from './admin.js';
 import { registerRestore } from './restore.js';
+import { registerSocial, afterPostSaved, afterCommentSaved, parsePoll, savePoll } from './social.js';
+import { registerPages } from './pages.js';
 import { deleteAccount } from './account.js';
 import { aboutFor, registerProfile } from './profile.js';
 import crypto from 'node:crypto';
@@ -243,7 +245,7 @@ api.get('/users/:id/posts', auth, (req, res) => {
   const status = friendshipStatus(req.user.id, uid);
   const privacies = status === 'self' || isAdmin(req.user) ? ['public', 'friends', 'only_me'] : status === 'friends' ? ['public', 'friends'] : ['public'];
   const rows = all(
-    `SELECT * FROM posts WHERE user_id = ? AND group_id IS NULL AND id < ?
+    `SELECT * FROM posts WHERE user_id = ? AND group_id IS NULL AND page_id IS NULL AND id < ?
      AND privacy IN (${privacies.map(() => '?').join(',')}) ORDER BY id DESC LIMIT ?`,
     uid, before, ...privacies, PAGE,
   );
@@ -263,7 +265,7 @@ api.get('/users/:id/photos', auth, (req, res) => {
   const status = friendshipStatus(req.user.id, uid);
   const privacies = status === 'self' || isAdmin(req.user) ? ['public', 'friends', 'only_me'] : status === 'friends' ? ['public', 'friends'] : ['public'];
   res.json(all(
-    `SELECT id, image FROM posts WHERE user_id = ? AND image IS NOT NULL
+    `SELECT id, image FROM posts WHERE user_id = ? AND image IS NOT NULL AND group_id IS NULL AND page_id IS NULL
      AND privacy IN (${privacies.map(() => '?').join(',')}) ORDER BY id DESC LIMIT 60`,
     uid, ...privacies,
   ));
@@ -273,7 +275,7 @@ api.get('/users/:id/photos', auth, (req, res) => {
 api.get('/search', auth, (req, res) => {
   const term = (req.query.q || '').trim();
   // at least 2 characters, so nobody can list every member with a single letter
-  if (term.length < 2) return res.json({ users: [], groups: [], posts: [] });
+  if (term.length < 2) return res.json({ users: [], groups: [], posts: [], pages: [], tags: [] });
   const q = `%${term}%`;
   const hidden = new Set(blockedIds(req.user.id));
   const users = all('SELECT * FROM users WHERE name LIKE ? LIMIT 40', q).filter((u) => !hidden.has(u.id)).slice(0, 20).map((u) => ({
@@ -286,7 +288,13 @@ api.get('/search', auth, (req, res) => {
     all('SELECT * FROM posts WHERE content LIKE ? ORDER BY id DESC LIMIT 50', q).filter((p) => canSeePost(p, req.user.id)).slice(0, 20),
     req.user.id,
   );
-  res.json({ users, groups, posts });
+  const pages = all(
+    `SELECT p.id, p.name, p.avatar, p.category, (SELECT COUNT(*) FROM page_follows f WHERE f.page_id = p.id) AS followers
+     FROM pages p JOIN users u ON u.id = p.owner_id AND u.banned_at IS NULL WHERE p.name LIKE ? OR p.description LIKE ? LIMIT 20`, q, q,
+  ).filter((p) => !hidden.has(one('SELECT owner_id FROM pages WHERE id = ?', p.id).owner_id));
+  const tagTerm = term.replace(/^#/, '').toLowerCase();
+  const tags = all('SELECT tag, COUNT(*) AS posts FROM post_tags WHERE tag LIKE ? GROUP BY tag ORDER BY posts DESC LIMIT 8', `${tagTerm}%`);
+  res.json({ users, groups, posts, pages, tags });
 });
 
 // ---------- Friends ----------
@@ -363,13 +371,16 @@ api.get('/feed', auth, (req, res) => {
   const groupIds = all('SELECT group_id FROM group_members WHERE user_id = ?', me).map((r) => r.group_id);
   const fp = friends.map(() => '?').join(',') || 'NULL';
   const gp = groupIds.map(() => '?').join(',') || 'NULL';
+  const pageIds = all('SELECT page_id FROM page_follows WHERE user_id = ?', me).map((r) => r.page_id);
+  const pp = pageIds.map(() => '?').join(',') || 'NULL';
   const rows = all(
     `SELECT * FROM posts WHERE id < ? AND (
         (group_id IS NULL AND user_id = ?)
-        OR (group_id IS NULL AND user_id IN (${fp}) AND privacy IN ('public','friends'))
+        OR (group_id IS NULL AND page_id IS NULL AND user_id IN (${fp}) AND privacy IN ('public','friends'))
         OR (group_id IN (${gp}))
+        OR (page_id IN (${pp}))
      ) ORDER BY id DESC LIMIT ?`,
-    before, me, ...friends, ...groupIds, PAGE,
+    before, me, ...friends, ...groupIds, ...pageIds, PAGE,
   );
   // If there's little to show, top up with public posts of friends of friends (never strangers).
   if (rows.length < PAGE) {
@@ -377,7 +388,7 @@ api.get('/feed', auth, (req, res) => {
     const fof = [...friendsOfFriends(me).keys()];
     const extra = fof.length ? all(
       `SELECT * FROM posts WHERE id < ? AND group_id IS NULL AND privacy = 'public'
-       AND user_id IN (${fof.map(() => '?').join(',')}) ORDER BY id DESC LIMIT ?`,
+       AND page_id IS NULL AND user_id IN (${fof.map(() => '?').join(',')}) ORDER BY id DESC LIMIT ?`,
       before, ...fof, PAGE * 3,
     ).filter((p) => !seen.has(p.id)) : [];
     rows.push(...extra.slice(0, PAGE - rows.length));
@@ -387,20 +398,28 @@ api.get('/feed', auth, (req, res) => {
   res.json(hydratePosts(rows.filter((p) => !hidden.has(p.user_id)), me));
 });
 
-api.post('/posts', auth, upload.fields([{ name: 'image', maxCount: 1 }, { name: 'video', maxCount: 1 }]), (req, res) => {
-  const { content = '', privacy = 'public', feeling = null, group_id = null } = req.body || {};
+api.post('/posts', auth, upload.fields([{ name: 'image', maxCount: 1 }, { name: 'video', maxCount: 1 }]), async (req, res) => {
+  const { content = '', privacy = 'public', feeling = null, group_id = null, page_id = null } = req.body || {};
   const image = fileUrl(req.files?.image?.[0]);
   const video = fileUrl(req.files?.video?.[0]);
+  const poll = parsePoll(req.body?.poll);
+  if (poll.error) return bad(res, poll.error);
+  if (poll.options && !content.trim()) return bad(res, 'დაწერეთ გამოკითხვის კითხვა');
   if (!content.trim() && !image && !video) return bad(res, 'პოსტი ცარიელია');
   const gid = group_id ? num(group_id) : null;
   if (gid && !one('SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?', gid, req.user.id)) {
     return bad(res, 'ჯერ შეუერთდით ჯგუფს', 403);
   }
-  const p = ['public', 'friends', 'only_me'].includes(privacy) ? privacy : 'public';
+  // posting as a page: only its owner, always public
+  const pid = page_id && !gid ? num(page_id) : null;
+  if (pid && !one('SELECT 1 FROM pages WHERE id = ? AND owner_id = ?', pid, req.user.id)) return bad(res, 'არ გაქვთ უფლება', 403);
+  const p = pid ? 'public' : ['public', 'friends', 'only_me'].includes(privacy) ? privacy : 'public';
   const info = run(
-    'INSERT INTO posts (user_id, content, image, video, feeling, privacy, group_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
-    req.user.id, content.trim(), image, video, feeling || null, p, gid,
+    'INSERT INTO posts (user_id, content, image, video, feeling, privacy, group_id, page_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    req.user.id, content.trim(), image, video, feeling || null, p, gid, pid,
   );
+  savePoll(info.lastInsertRowid, poll.options);
+  await afterPostSaved(one('SELECT * FROM posts WHERE id = ?', info.lastInsertRowid), req.user.id);
   const post = one('SELECT * FROM posts WHERE id = ?', info.lastInsertRowid);
   res.json(hydratePosts([post], req.user.id)[0]);
 });
@@ -416,14 +435,15 @@ api.get('/posts/:id', auth, (req, res) => {
   if (post) res.json(hydratePosts([post], req.user.id)[0]);
 });
 
-api.put('/posts/:id', auth, (req, res) => {
+api.put('/posts/:id', auth, async (req, res) => {
   const post = loadPost(req, res);
   if (!post) return;
   if (post.user_id !== req.user.id) return bad(res, 'არ გაქვთ უფლება', 403);
   const { content, privacy } = req.body || {};
   run('UPDATE posts SET content = COALESCE(?, content), privacy = COALESCE(?, privacy) WHERE id = ?',
     typeof content === 'string' ? content : null,
-    ['public', 'friends', 'only_me'].includes(privacy) ? privacy : null, post.id);
+    ['public', 'friends', 'only_me'].includes(privacy) && !post.page_id ? privacy : null, post.id);
+  if (typeof content === 'string') await afterPostSaved(one('SELECT * FROM posts WHERE id = ?', post.id), req.user.id, post.content);
   res.json(hydratePosts([one('SELECT * FROM posts WHERE id = ?', post.id)], req.user.id)[0]);
 });
 
@@ -472,6 +492,7 @@ api.post('/posts/:id/comments', auth, (req, res) => {
   const parent = req.body?.parent_id ? num(req.body.parent_id) : null;
   const info = run('INSERT INTO comments (post_id, user_id, parent_id, content) VALUES (?, ?, ?, ?)', post.id, req.user.id, parent, content);
   notify(post.user_id, req.user.id, 'comment', { postId: post.id });
+  afterCommentSaved({ content }, post, req.user.id);
   if (parent) {
     const pc = one('SELECT user_id FROM comments WHERE id = ?', parent);
     if (pc && pc.user_id !== post.user_id) notify(pc.user_id, req.user.id, 'reply', { postId: post.id });
@@ -564,6 +585,8 @@ registerProfile(api, { bad });
 // ---------- Reports and admin panel ----------
 registerAdmin(api, { bad });
 registerRestore(api, { bad });
+registerSocial(api, { bad });
+registerPages(api, { bad, PAGE });
 
 // ---------- Messenger (1:1 and group chats) ----------
 registerChat(api, { bad, shownOnline });

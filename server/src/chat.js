@@ -1,6 +1,6 @@
 // Messenger: 1:1 conversations and group chats, with replies, reactions and deleting.
 import { one, all, run } from './db.js';
-import { auth, upload, fileUrl, brief, isBlocked, friendIds } from './util.js';
+import { auth, upload, fileUrl, brief, isBlocked, friendIds, canSeePost, blockedIds } from './util.js';
 import { emitTo, isOnline } from './realtime.js';
 import { sendPush } from './push.js';
 import { normLang, tr } from './i18n.js';
@@ -26,6 +26,8 @@ export function hydrateMessages(rows, meId) {
         content: r.deleted ? '' : (r.content || '').slice(0, 140), image: !r.deleted && !!r.image, audio: !r.deleted && !!r.audio,
       } : null;
     }
+    if (m.post_id && !m.deleted) out.post = postCard(m.post_id, meId);
+    if (m.listing_id && !m.deleted) out.listing = listingCard(m.listing_id);
     const reacts = all('SELECT user_id, emoji FROM message_reactions WHERE message_id = ?', m.id);
     out.reactions = reacts.reduce((acc, r) => { acc[r.emoji] = (acc[r.emoji] || 0) + 1; return acc; }, {});
     out.myReaction = reacts.find((r) => r.user_id === meId)?.emoji || null;
@@ -33,7 +35,25 @@ export function hydrateMessages(rows, meId) {
   });
 }
 
-const pushPreview = (m, lang) => (m.audio ? tr(lang, '🎤 ხმოვანი შეტყობინება') : m.image && !m.content ? tr(lang, '📷 ფოტო') : (m.content || '').slice(0, 160));
+// A small preview of a shared post — only if the viewer may see that post.
+function postCard(postId, meId) {
+  const p = one('SELECT * FROM posts WHERE id = ?', postId);
+  if (!p || !canSeePost(p, meId)) return { id: postId, unavailable: true };
+  const page = p.page_id ? one('SELECT id, name, avatar FROM pages WHERE id = ?', p.page_id) : null;
+  return {
+    id: p.id, author: page ? { id: page.id, name: page.name, avatar: page.avatar, page: true } : userBrief(p.user_id),
+    content: (p.content || '').slice(0, 200), image: p.image, video: !!p.video,
+  };
+}
+export function listingCard(id) {
+  const l = one('SELECT id, title, price, images, status FROM listings WHERE id = ?', id);
+  if (!l) return { id, unavailable: true };
+  let image = null;
+  try { image = JSON.parse(l.images)[0] || null; } catch { /* ignore */ }
+  return { id: l.id, title: l.title, price: l.price, status: l.status, image };
+}
+
+const pushPreview = (m, lang) => (m.post_id ? tr(lang, '↗️ გააზიარა პოსტი') + (m.content ? `: ${m.content.slice(0, 120)}` : '') : m.listing_id && !m.content ? tr(lang, '🛍️ განცხადება') : m.audio ? tr(lang, '🎤 ხმოვანი შეტყობინება') : m.image && !m.content ? tr(lang, '📷 ფოტო') : (m.content || '').slice(0, 160));
 
 function chatInfo(chat, meId) {
   const members = all(
@@ -54,7 +74,18 @@ export function registerChat(api, { bad, shownOnline }) {
     const content = (req.body?.content || '').trim();
     const image = fileUrl(req.files?.image?.[0]);
     const audio = fileUrl(req.files?.audio?.[0]);
-    if (!content && !image && !audio) return bad(res, 'შეტყობინება ცარიელია');
+    // "message the seller" sends the listing along with the text
+    const listingId = req.body?.listing_id ? num(req.body.listing_id) : null;
+    const listing = listingId ? one('SELECT id, status FROM listings WHERE id = ?', listingId) : null;
+    if (listingId && !listing) return bad(res, 'ვერ მოიძებნა', 404);
+    if (!content && !image && !audio && !listing) return bad(res, 'შეტყობინება ცარიელია');
+    const raw = saveMessage(req.user, { to, chatId, content, image, audio, listingId: listing?.id || null, replyTo: req.body?.reply_to, duration: req.body?.duration });
+    res.json(hydrateMessages([raw], req.user.id)[0]);
+  }
+
+  // Stores a message and delivers it (socket + push). Used for typed messages and shared posts.
+  function saveMessage(sender, { to = null, chatId = null, content = '', image = null, audio = null, listingId = null, postId = null, replyTo: replyRaw = null, duration: durRaw = null }) {
+    const req = { user: sender, body: { reply_to: replyRaw, duration: durRaw } };
     const duration = audio ? Math.max(0, Math.min(3600, num(req.body?.duration) || 0)) : null;
     // a reply must point to a message in the same conversation
     let replyTo = num(req.body?.reply_to) || null;
@@ -65,8 +96,8 @@ export function registerChat(api, { bad, shownOnline }) {
       if (!same) replyTo = null;
     }
     const info = run(
-      'INSERT INTO messages (sender_id, receiver_id, chat_id, content, image, audio, duration, type, reply_to_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      req.user.id, to, chatId, content, image, audio, duration, audio ? 'voice' : 'text', replyTo,
+      'INSERT INTO messages (sender_id, receiver_id, chat_id, content, image, audio, duration, type, reply_to_id, post_id, listing_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      req.user.id, to, chatId, content, image, audio, duration, audio ? 'voice' : 'text', replyTo, postId, listingId,
     );
     const raw = one('SELECT * FROM messages WHERE id = ?', info.lastInsertRowid);
     if (chatId) run('UPDATE chat_members SET last_read_id = ? WHERE chat_id = ? AND user_id = ?', raw.id, chatId, req.user.id);
@@ -84,8 +115,26 @@ export function registerChat(api, { bad, shownOnline }) {
         body: pushPreview(raw, lang),
       });
     }
-    res.json(hydrateMessages([raw], req.user.id)[0]);
+    return raw;
   }
+
+  // Send a post to friends / group chats ("Send in Messenger").
+  api.post('/posts/:id/send', auth, (req, res) => {
+    const post = one('SELECT * FROM posts WHERE id = ?', num(req.params.id));
+    if (!post || !canSeePost(post, req.user.id)) return bad(res, 'პოსტი ვერ მოიძებნა', 404);
+    const content = String(req.body?.content || '').trim().slice(0, 2000);
+    const original = post.shared_post_id || post.id;
+    const hidden = new Set(blockedIds(req.user.id));
+    const friends = new Set(friendIds(req.user.id));
+    const people = [...new Set((req.body?.users || []).map(num))].filter((id) => !hidden.has(id) && (friends.has(id)
+      || one('SELECT 1 FROM messages WHERE chat_id IS NULL AND ((sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?))', req.user.id, id, id, req.user.id)));
+    const chats = [...new Set((req.body?.chats || []).map(num))].filter((id) => isMember(id, req.user.id));
+    if (!people.length && !chats.length) return bad(res, 'აირჩიეთ ვისთვის გაგზავნოთ');
+    if (people.length + chats.length > 30) return bad(res, 'ძალიან ბევრი მიმღები');
+    for (const to of people) saveMessage(req.user, { to, content, postId: original });
+    for (const chatId of chats) saveMessage(req.user, { chatId, content, postId: original });
+    res.json({ ok: true, sent: people.length + chats.length });
+  });
 
   const files = upload.fields([{ name: 'image', maxCount: 1 }, { name: 'audio', maxCount: 1 }]);
 

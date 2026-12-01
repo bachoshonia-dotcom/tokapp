@@ -134,5 +134,7 @@ export function messagePreview(m) {
     let i = {}; try { i = JSON.parse(m.content); } catch { /* ignore */ }
     return i.status === 'completed' ? (i.video ? t('🎥 ვიდეოზარი') : t('📞 ზარი')) : t('📞 გამოტოვებული ზარი');
   }
+  if (m.post_id && !m.content) return t('↗️ გააზიარა პოსტი');
+  if (m.listing_id && !m.content) return t('🛍️ განცხადება');
   return m.content || t('📷 ფოტო');
 }
