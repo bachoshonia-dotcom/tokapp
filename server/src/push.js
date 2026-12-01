@@ -57,3 +57,5 @@ export function sendPush(userId, payload, { ttl = 60 * 60 * 24, urgency = 'norma
       });
   }
 }
+
+export const hasSubscriptions = (userId) => !!one('SELECT 1 FROM push_subscriptions WHERE user_id = ? LIMIT 1', userId);

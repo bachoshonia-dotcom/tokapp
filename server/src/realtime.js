@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { Server } from 'socket.io';
 import { verifyToken, brief } from './util.js';
 import { one, run } from './db.js';
-import { sendPush } from './push.js';
+import { hasSubscriptions, sendPush } from './push.js';
 
 const NOTIF_TEXT = {
   friend_request: 'გამოგიგზავნათ მეგობრობის მოთხოვნა',
@@ -44,6 +44,7 @@ export function notify(userId, actorId, type, { postId = null, groupId = null } 
 
 // ---------- Calls (WebRTC signaling) ----------
 const RING_TIMEOUT_MS = 35_000;
+const RING_REPEAT_MS = 4_000;
 const calls = new Map(); // callId -> { id, from, to, video, acceptedAt, timer }
 const userCall = new Map(); // userId -> callId
 
@@ -51,6 +52,7 @@ function finishCall(call, status) {
   if (!calls.has(call.id)) return;
   calls.delete(call.id);
   clearTimeout(call.timer);
+  clearInterval(call.ringTimer);
   userCall.delete(call.from);
   userCall.delete(call.to);
   const duration = call.acceptedAt ? Math.round((Date.now() - call.acceptedAt) / 1000) : 0;
@@ -103,10 +105,11 @@ export function initRealtime(httpServer) {
       const reply = (r) => typeof ack === 'function' && ack(r);
       if (!target || target === id || !one('SELECT 1 FROM users WHERE id = ?', target)) return reply({ error: 'invalid' });
       if (userCall.has(id)) return reply({ error: 'busy_self' });
-      const call = { id: crypto.randomUUID(), from: id, to: target, video: !!video, acceptedAt: null, timer: null };
+      const call = { id: crypto.randomUUID(), from: id, to: target, video: !!video, acceptedAt: null, timer: null, ringTimer: null, startedAt: Date.now() };
       calls.set(call.id, call);
       userCall.set(id, call.id);
-      if (!isOnline(target) || userCall.has(target)) {
+      // Offline but with notifications on (app closed): still ring through push.
+      if ((!isOnline(target) && !hasSubscriptions(target)) || userCall.has(target)) {
         // nobody can pick up: log it as missed right away
         reply({ callId: call.id, error: userCall.has(target) ? 'busy' : 'offline' });
         finishCall(call, 'missed');
@@ -117,10 +120,20 @@ export function initRealtime(httpServer) {
       const caller = brief(one('SELECT id, name, avatar FROM users WHERE id = ?', id));
       emitTo(target, 'call:incoming', { callId: call.id, from: caller, video: call.video });
       // wakes the phone when the app is minimized or closed
-      sendPush(target, {
-        kind: 'call', title: caller.name, body: call.video ? '🎥 შემომავალი ვიდეოზარი…' : '📞 შემომავალი ზარი…',
-        icon: caller.avatar || null, url: `/messages/${id}`, tag: `call-${call.id}`, requireInteraction: true, renotify: true,
-      }, { ttl: Math.ceil(RING_TIMEOUT_MS / 1000), urgency: 'high' });
+      // Wakes the phone while the app is minimized or closed, and keeps "ringing"
+      // (a fresh alert every few seconds) until the call is answered or ends.
+      const ring = () => {
+        const left = Math.ceil((RING_TIMEOUT_MS - (Date.now() - call.startedAt)) / 1000);
+        if (left <= 1) return;
+        sendPush(target, {
+          kind: 'call', title: caller.name, body: call.video ? '🎥 შემომავალი ვიდეოზარი…' : '📞 შემომავალი ზარი…',
+          icon: caller.avatar || null, url: `/messages/${id}`, answerUrl: `/messages/${id}?answer=${call.id}`,
+          tag: `call-${call.id}`, requireInteraction: true, renotify: true,
+        }, { ttl: left, urgency: 'high' });
+      };
+      call.startedAt = Date.now();
+      ring();
+      call.ringTimer = setInterval(ring, RING_REPEAT_MS);
       reply({ callId: call.id });
     });
 
@@ -129,6 +142,8 @@ export function initRealtime(httpServer) {
       if (!call || call.to !== id || call.acceptedAt) return;
       call.acceptedAt = Date.now();
       clearTimeout(call.timer);
+      clearInterval(call.ringTimer);
+      sendPush(call.to, { kind: 'call-ended', tag: `call-${call.id}`, close: true });
       emitTo(call.from, 'call:accepted', { callId });
       // other devices of the callee stop ringing
       socket.to(`user:${id}`).emit('call:answered-elsewhere', { callId });
@@ -163,7 +178,15 @@ export function initRealtime(httpServer) {
       if (!isOnline(id)) {
         io.emit('presence', { userId: id, online: false });
         const callId = userCall.get(id);
-        if (callId && calls.has(callId)) finishCall(calls.get(callId), 'missed');
+        const call = callId && calls.get(callId);
+        if (call) {
+          const ringingCallee = call.to === id && !call.acceptedAt && hasSubscriptions(id);
+          // A callee who minimized the app keeps ringing (push); everyone else gets a
+          // short grace period to reconnect before the call is ended.
+          if (!ringingCallee) {
+            setTimeout(() => { if (!isOnline(id) && calls.get(callId) === call) finishCall(call, 'missed'); }, 15_000);
+          }
+        }
       }
     });
   });

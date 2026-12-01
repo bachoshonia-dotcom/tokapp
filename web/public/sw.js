@@ -1,6 +1,6 @@
 // Minimal service worker: makes TokApp installable and keeps the app shell
 // available offline. API calls, uploads and sockets always go to the network.
-const CACHE = 'tokapp-shell-v2';
+const CACHE = 'tokapp-shell-v3';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/manifest.webmanifest', '/icon-192.png'])).catch(() => {}));
@@ -54,8 +54,8 @@ self.addEventListener('push', (e) => {
       tag: d.tag,
       renotify: !!d.renotify,
       requireInteraction: !!d.requireInteraction,
-      vibrate: isCall ? [600, 300, 600, 300, 600, 300, 600] : [200, 100, 200],
-      data: { url: d.url || '/' },
+      vibrate: isCall ? [800, 400, 800, 400, 800, 400, 800] : [200, 100, 200],
+      data: { url: d.url || '/', answerUrl: d.answerUrl },
       actions: isCall ? [{ action: 'answer', title: '📞 პასუხი' }, { action: 'open', title: 'გახსნა' }] : [],
     });
   })());
@@ -63,7 +63,9 @@ self.addEventListener('push', (e) => {
 
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  const url = abs(e.notification.data?.url || '/');
+  // "Answer" (or tapping a call notification) opens the app and picks up right away.
+  const d = e.notification.data || {};
+  const url = abs((e.action === 'answer' || (d.answerUrl && e.action !== 'open') ? d.answerUrl : d.url) || '/');
   e.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const win = wins.find((w) => new URL(w.url).origin === self.location.origin);

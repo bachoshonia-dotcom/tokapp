@@ -14,28 +14,54 @@ export const fmtDuration = (s) => {
   return h ? `${h}:${pad(m % 60)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`;
 };
 
-// Simple ring tones made with the Web Audio API, so no sound files are needed.
+// Ring tones made with the Web Audio API, so no sound files are needed.
+// Incoming: a bright repeating melody like a phone ringtone. Outgoing: the classic ringback tone.
+let sharedCtx = null;
+const audioCtx = () => {
+  try { sharedCtx = sharedCtx || new (window.AudioContext || window.webkitAudioContext)(); } catch { return null; }
+  if (sharedCtx.state === 'suspended') sharedCtx.resume().catch(() => {});
+  return sharedCtx;
+};
+// Unlock audio on the first tap anywhere, so a later incoming call can ring out loud.
+if (typeof window !== 'undefined') {
+  const unlock = () => { audioCtx(); window.removeEventListener('pointerdown', unlock); };
+  window.addEventListener('pointerdown', unlock);
+}
+
 function makeTone(kind) {
-  let ctx; let timer;
-  const beep = () => {
-    if (!ctx) return;
-    const freqs = kind === 'incoming' ? [660, 880] : [440];
-    freqs.forEach((f, i) => {
-      const o = ctx.createOscillator(); const g = ctx.createGain();
-      o.frequency.value = f; o.connect(g); g.connect(ctx.destination);
-      const t = ctx.currentTime + i * 0.18;
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.15, t + 0.03);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + (kind === 'incoming' ? 0.35 : 1.2));
-      o.start(t); o.stop(t + 1.3);
-    });
+  let timer; let ctx; let master;
+  const note = (freq, at, len, vol) => {
+    const o = ctx.createOscillator(); const o2 = ctx.createOscillator(); const g = ctx.createGain();
+    o.type = 'sine'; o2.type = 'triangle';
+    o.frequency.value = freq; o2.frequency.value = freq * 2;
+    o.connect(g); o2.connect(g); g.connect(master);
+    const t = ctx.currentTime + at;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.start(t); o2.start(t); o.stop(t + len + 0.05); o2.stop(t + len + 0.05);
   };
+  const incoming = () => {
+    // "ti-ri-ri-ring" x2, then a pause
+    const seq = [988, 1319, 1568, 1319, 988, 1319, 1568, 1319];
+    seq.forEach((f, i) => note(f, i * 0.13 + (i >= 4 ? 0.25 : 0), 0.16, 0.35));
+    navigator.vibrate?.([700, 300, 700]);
+  };
+  const outgoing = () => { note(440, 0, 1.6, 0.12); note(480, 0, 1.6, 0.12); };
   return {
     start() {
-      try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
-      beep(); timer = setInterval(beep, kind === 'incoming' ? 1500 : 3000);
-      if (kind === 'incoming') navigator.vibrate?.([400, 200, 400]);
+      ctx = audioCtx();
+      if (!ctx) return;
+      master = ctx.createGain(); master.gain.value = 1; master.connect(ctx.destination);
+      const play = kind === 'incoming' ? incoming : outgoing;
+      play();
+      timer = setInterval(play, kind === 'incoming' ? 2600 : 4000);
     },
-    stop() { clearInterval(timer); ctx?.close().catch(() => {}); ctx = null; navigator.vibrate?.(0); },
+    stop() {
+      clearInterval(timer);
+      if (master) { try { master.gain.setValueAtTime(0, ctx.currentTime); master.disconnect(); } catch { /* ignore */ } }
+      master = null; navigator.vibrate?.(0);
+    },
   };
 }
 
@@ -149,6 +175,15 @@ export function CallProvider({ children }) {
     const onIncoming = ({ callId, from, video }) => {
       if (callRef.current) return; // server already prevents this; just in case
       setCall({ callId, peer: from, video, isCaller: false, phase: 'incoming', status: 'ringing' });
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('answer') === callId) {
+        // opened by tapping "Answer" on the notification: pick up straight away
+        params.delete('answer');
+        window.history.replaceState(null, '', window.location.pathname + (params.toString() ? `?${params}` : ''));
+        callRef.current = { callId, peer: from, video, isCaller: false, phase: 'incoming' };
+        setTimeout(() => accept(), 0);
+        return;
+      }
       playTone('incoming');
     };
     const onAccepted = async ({ callId }) => {
