@@ -12,6 +12,9 @@ import Friends from './pages/Friends';
 import Messages from './pages/Messages';
 import { Group, Groups, Notifications, PostPage, Saved, Search } from './pages/Misc';
 import Settings from './pages/Settings';
+import Legal from './pages/Legal';
+import ResetPassword from './pages/ResetPassword';
+import { useLocation } from 'react-router-dom';
 import { useLang } from './i18n';
 import { applyTheme } from './theme';
 import './styles.css';
@@ -24,6 +27,11 @@ window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change',
 function Routed() {
   const { user, loading } = useApp();
   useLang(); // re-render everything when the interface language changes
+  const { pathname } = useLocation();
+  // pages anyone can open, logged in or not
+  if (pathname === '/privacy') return <Legal doc="privacy" />;
+  if (pathname === '/terms') return <Legal doc="terms" />;
+  if (pathname === '/reset') return <ResetPassword />;
   if (loading) return <div className="boot"><Spinner /></div>;
   if (!user) return <Login />;
   return (

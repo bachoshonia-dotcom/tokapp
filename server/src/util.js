@@ -10,7 +10,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const UPLOAD_DIR = process.env.UPLOAD_DIR || path.join(__dirname, '..', 'uploads');
 export const JWT_SECRET = process.env.JWT_SECRET || 'tokapp-dev-secret-change-me';
 
-export const signToken = (user) => jwt.sign({ id: user.id }, JWT_SECRET, { expiresIn: '30d' });
+export const signToken = (user) => jwt.sign({ id: user.id, v: user.token_version || 0 }, JWT_SECRET, { expiresIn: '30d' });
 
 export function auth(req, res, next) {
   const header = req.headers.authorization || '';
@@ -18,9 +18,10 @@ export function auth(req, res, next) {
   const lang = req.lang || 'ka';
   if (!token) return res.status(401).json({ error: tr(lang, 'ავტორიზაცია საჭიროა') });
   try {
-    const { id } = jwt.verify(token, JWT_SECRET);
+    const { id, v = 0 } = jwt.verify(token, JWT_SECRET);
     const user = one('SELECT * FROM users WHERE id = ?', id);
     if (!user) return res.status(401).json({ error: tr(lang, 'მომხმარებელი ვერ მოიძებნა') });
+    if ((user.token_version || 0) !== v) return res.status(401).json({ error: tr(lang, 'არასწორი ტოკენი') });
     req.user = user;
     if (!req.headers['x-lang']) req.lang = normLang(user.language);
     next();
@@ -30,7 +31,11 @@ export function auth(req, res, next) {
 }
 
 export const verifyToken = (token) => {
-  try { return jwt.verify(token, JWT_SECRET).id; } catch { return null; }
+  try {
+    const { id, v = 0 } = jwt.verify(token, JWT_SECRET);
+    const user = one('SELECT token_version FROM users WHERE id = ?', id);
+    return user && (user.token_version || 0) === v ? id : null;
+  } catch { return null; }
 };
 
 const storage = multer.diskStorage({
@@ -54,7 +59,7 @@ export const fileUrl = (file) => (file ? `/uploads/${file.filename}` : null);
 
 export function publicUser(u) {
   if (!u) return null;
-  const { password_hash, ...rest } = u;
+  const { password_hash, token_version, ...rest } = u;
   return rest;
 }
 export const brief = (u) => (u ? { id: u.id, name: u.name, avatar: u.avatar } : null);

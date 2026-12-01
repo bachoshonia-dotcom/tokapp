@@ -14,11 +14,14 @@ import { initRealtime, notify, emitTo, isOnline, onlineIds, refreshPresence } fr
 import { removeSubscription, saveSubscription, sendPush, VAPID_PUBLIC_KEY } from './push.js';
 import { LANGS, normLang, tr } from './i18n.js';
 import { registerChat } from './chat.js';
+import crypto from 'node:crypto';
+import { sendMail } from './mail.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
 const app = express();
+app.set('trust proxy', 1); // Render and other hosts sit behind a proxy (correct https links and client IPs)
 app.use(cors());
 app.use(express.json({ limit: '2mb' }));
 // UI language chosen by the client (falls back to the user's saved language in auth)
@@ -37,14 +40,23 @@ const shownOnline = (id) => isOnline(id) && !!one('SELECT show_online FROM users
 api.get('/health', (_req, res) => res.json({ ok: true }));
 
 // ---------- Auth ----------
+const loginTries = new Map();
+function tooManyLogins(ip) {
+  const now = Date.now();
+  const list = (loginTries.get(ip) || []).filter((t) => now - t < 10 * 60 * 1000);
+  list.push(now); loginTries.set(ip, list);
+  return list.length > 30;
+}
 api.post('/auth/register', (req, res) => {
-  const { name, email, password, language } = req.body || {};
+  const { name, email, password, language, accept_terms: acceptTerms } = req.body || {};
   if (!name?.trim() || !email?.trim() || !password) return bad(res, 'შეავსეთ ყველა ველი');
+  if (!acceptTerms) return bad(res, 'დაეთანხმეთ წესებს და კონფიდენციალურობის პოლიტიკას');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return bad(res, 'არასწორი ელ-ფოსტა');
   if (password.length < 6) return bad(res, 'პაროლი მინიმუმ 6 სიმბოლო უნდა იყოს');
   const normalized = email.trim().toLowerCase();
   if (one('SELECT 1 FROM users WHERE email = ?', normalized)) return bad(res, 'ეს ელ-ფოსტა უკვე დარეგისტრირებულია');
   const info = run(
-    'INSERT INTO users (name, email, password_hash, language) VALUES (?, ?, ?, ?)',
+    `INSERT INTO users (name, email, password_hash, language, terms_accepted_at) VALUES (?, ?, ?, ?, datetime('now'))`,
     name.trim(), normalized, bcrypt.hashSync(password, 10), normLang(language || req.lang),
   );
   const user = one('SELECT * FROM users WHERE id = ?', info.lastInsertRowid);
@@ -53,12 +65,61 @@ api.post('/auth/register', (req, res) => {
 
 api.post('/auth/login', (req, res) => {
   const { email, password } = req.body || {};
+  if (tooManyLogins(req.ip)) return bad(res, 'ძალიან ბევრი მცდელობა. სცადეთ რამდენიმე წუთში.', 429);
   const user = one('SELECT * FROM users WHERE email = ?', (email || '').trim().toLowerCase());
   if (!user || !bcrypt.compareSync(password || '', user.password_hash)) return bad(res, 'არასწორი ელ-ფოსტა ან პაროლი', 401);
   res.json({ token: signToken(user), user: publicUser(user) });
 });
 
 api.get('/auth/me', auth, (req, res) => res.json(publicUser(req.user)));
+
+// ---------- Password reset by email ----------
+const RESET_TTL_MS = 60 * 60 * 1000; // links work for 1 hour, once
+const hashToken = (t) => crypto.createHash('sha256').update(t).digest('hex');
+const attempts = new Map(); // key -> timestamps, simple in-memory rate limit
+function tooMany(key, max, windowMs) {
+  const now = Date.now();
+  const list = (attempts.get(key) || []).filter((t) => now - t < windowMs);
+  list.push(now); attempts.set(key, list);
+  return list.length > max;
+}
+const publicUrl = (req) => (process.env.PUBLIC_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
+
+api.post('/auth/forgot', async (req, res) => {
+  const email = (req.body?.email || '').trim().toLowerCase();
+  // Same answer whether or not the email exists, so nobody can probe for accounts.
+  const done = () => res.json({ ok: true });
+  if (!email || tooMany(`ip:${req.ip}`, 10, 15 * 60 * 1000) || tooMany(`mail:${email}`, 3, 60 * 60 * 1000)) return done();
+  const user = one('SELECT * FROM users WHERE email = ?', email);
+  if (!user) return done();
+  const token = crypto.randomBytes(32).toString('base64url');
+  run('DELETE FROM password_resets WHERE user_id = ?', user.id);
+  run('INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES (?, ?, ?)', hashToken(token), user.id, Date.now() + RESET_TTL_MS);
+  const lang = normLang(user.language);
+  const link = `${publicUrl(req)}/reset?token=${token}`;
+  const hello = tr(lang, 'გამარჯობა');
+  const text = `${hello}, ${user.name}!\n\n${tr(lang, 'პაროლის აღსადგენად გახსენით ეს ბმული (მოქმედებს 1 საათი):')}\n${link}\n\n${tr(lang, 'თუ ეს თქვენ არ მოგითხოვიათ, უბრალოდ დააიგნორეთ ეს წერილი — პაროლი არ შეიცვლება.')}\n\nTokApp`;
+  const html = `<div style="font-family:system-ui,sans-serif;max-width:480px;margin:auto;padding:24px;color:#1c1a24">
+    <h2 style="color:#6d28d9;margin:0 0 16px">TokApp</h2>
+    <p>${hello}, ${user.name.replace(/[<>&]/g, '')}!</p>
+    <p>${tr(lang, 'პაროლის აღსადგენად გახსენით ეს ბმული (მოქმედებს 1 საათი):')}</p>
+    <p><a href="${link}" style="display:inline-block;background:#6d28d9;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:700">${tr(lang, 'ახალი პაროლის დაყენება')}</a></p>
+    <p style="color:#6b6878;font-size:13px">${tr(lang, 'თუ ეს თქვენ არ მოგითხოვიათ, უბრალოდ დააიგნორეთ ეს წერილი — პაროლი არ შეიცვლება.')}</p></div>`;
+  try { await sendMail({ to: user.email, subject: `TokApp — ${tr(lang, 'პაროლის აღდგენა')}`, text, html }); } catch (e) { console.error('reset mail failed', e.message); }
+  done();
+});
+
+api.post('/auth/reset', (req, res) => {
+  const { token, password } = req.body || {};
+  if (!token || tooMany(`reset:${req.ip}`, 20, 15 * 60 * 1000)) return bad(res, 'ბმული არასწორია ან ვადა გაუვიდა');
+  const row = one('SELECT * FROM password_resets WHERE token_hash = ?', hashToken(String(token)));
+  if (!row || row.used || row.expires_at < Date.now()) return bad(res, 'ბმული არასწორია ან ვადა გაუვიდა');
+  if (!password || password.length < 6) return bad(res, 'პაროლი მინიმუმ 6 სიმბოლო უნდა იყოს');
+  run('UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?', bcrypt.hashSync(password, 10), row.user_id);
+  run('DELETE FROM password_resets WHERE user_id = ?', row.user_id);
+  const user = one('SELECT * FROM users WHERE id = ?', row.user_id);
+  res.json({ token: signToken(user), user: publicUser(user) });
+});
 
 // ---------- Users / profile ----------
 api.put('/users/me', auth, (req, res) => {
@@ -86,13 +147,29 @@ api.put('/users/me/password', auth, (req, res) => {
   const { current, next } = req.body || {};
   if (!bcrypt.compareSync(current || '', req.user.password_hash)) return bad(res, 'არასწორი პაროლი', 403);
   if (!next || next.length < 6) return bad(res, 'პაროლი მინიმუმ 6 სიმბოლო უნდა იყოს');
-  run('UPDATE users SET password_hash = ? WHERE id = ?', bcrypt.hashSync(next, 10), req.user.id);
-  res.json({ ok: true });
+  run('UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?', bcrypt.hashSync(next, 10), req.user.id);
+  // other devices are signed out; this one gets a fresh token
+  res.json({ ok: true, token: signToken(one('SELECT * FROM users WHERE id = ?', req.user.id)) });
 });
 
 api.delete('/users/me', auth, (req, res) => {
   if (!bcrypt.compareSync(req.body?.password || '', req.user.password_hash)) return bad(res, 'არასწორი პაროლი', 403);
-  run('DELETE FROM users WHERE id = ?', req.user.id); // posts, messages, friendships etc. go with it (ON DELETE CASCADE)
+  const me = req.user.id;
+  // collect the user's uploaded files before the rows disappear
+  const files = [
+    req.user.avatar, req.user.cover,
+    ...all('SELECT image, video FROM posts WHERE user_id = ?', me).flatMap((p) => [p.image, p.video]),
+    ...all('SELECT image FROM stories WHERE user_id = ?', me).map((s) => s.image),
+    ...all('SELECT image, audio FROM messages WHERE sender_id = ?', me).flatMap((m) => [m.image, m.audio]),
+    ...all('SELECT cover FROM groups WHERE owner_id = ?', me).map((g) => g.cover),
+  ].filter((u) => typeof u === 'string' && u.startsWith('/uploads/'));
+  run('DELETE FROM users WHERE id = ?', me); // posts, messages, friendships etc. go with it (ON DELETE CASCADE)
+  for (const u of new Set(files)) {
+    const file = path.join(UPLOAD_DIR, path.basename(u));
+    // a shared post may point at the same file; keep files still referenced elsewhere
+    const used = one('SELECT 1 FROM posts WHERE image = ? OR video = ? UNION SELECT 1 FROM users WHERE avatar = ? OR cover = ? LIMIT 1', u, u, u, u);
+    if (!used) fs.rm(file, { force: true }, () => {});
+  }
   res.json({ ok: true });
 });
 

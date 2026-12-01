@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useApp } from '../auth';
+import { Link } from 'react-router-dom';
 import { Modal } from '../components/ui';
+import { api } from '../api';
 import { LANGUAGES, setLang, t, useLang } from '../i18n';
 
 export default function Login() {
@@ -12,6 +14,14 @@ export default function Login() {
   const [signup, setSignup] = useState(false);
   const [form, setForm] = useState({ first: '', last: '', email: '', password: '' });
   const [busy, setBusy] = useState(false);
+  const [agree, setAgree] = useState(false);
+  const [forgot, setForgot] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotSent, setForgotSent] = useState(false);
+  const sendReset = async (e) => {
+    e.preventDefault(); setBusy(true);
+    try { await api('/auth/forgot', { method: 'POST', body: { email: forgotEmail } }); setForgotSent(true); } catch (err) { setError(err.message); } finally { setBusy(false); }
+  };
 
   const doLogin = async (e) => {
     e.preventDefault(); setBusy(true); setError('');
@@ -19,7 +29,7 @@ export default function Login() {
   };
   const doRegister = async (e) => {
     e.preventDefault(); setBusy(true); setError('');
-    try { await register(`${form.first} ${form.last}`.trim(), form.email, form.password); } catch (err) { setError(err.message); } finally { setBusy(false); }
+    try { await register(`${form.first} ${form.last}`.trim(), form.email, form.password, agree); } catch (err) { setError(err.message); } finally { setBusy(false); }
   };
 
   return (
@@ -34,9 +44,11 @@ export default function Login() {
           <input type="password" placeholder={t('პაროლი')} value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
           {error && !signup && <p className="error">{error}</p>}
           <button className="btn primary block big" disabled={busy}>{t('შესვლა')}</button>
+          <button type="button" className="linkish center forgot-link" onClick={() => { setForgot(true); setForgotSent(false); setForgotEmail(email); setError(''); }}>{t('პაროლი დაგავიწყდათ?')}</button>
           <hr />
           <button type="button" className="btn success big" onClick={() => { setSignup(true); setError(''); }}>{t('ახალი ანგარიშის შექმნა')}</button>
         </form>
+        <p className="login-legal small muted center"><Link to="/privacy">{t('კონფიდენციალურობა')}</Link> · <Link to="/terms">{t('წესები')}</Link></p>
         <div className="login-langs" role="group" aria-label="Language">
           {LANGUAGES.map((l) => (
             <button key={l.code} type="button" className={lang === l.code ? 'active' : ''} onClick={() => setLang(l.code)}>{l.flag} {l.name}</button>
@@ -53,9 +65,29 @@ export default function Login() {
             </div>
             <input type="email" placeholder={t('ელ-ფოსტა')} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
             <input type="password" placeholder={t('ახალი პაროლი (მინ. 6)')} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required minLength={6} />
+            <label className="agree">
+              <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} required />
+              <span>{t('ვარ 16 წლის ან უფროსი და ვეთანხმები')} <Link to="/terms" target="_blank">{t('გამოყენების წესებს')}</Link> {t('და')} <Link to="/privacy" target="_blank">{t('კონფიდენციალურობის პოლიტიკას')}</Link></span>
+            </label>
             {error && <p className="error">{error}</p>}
-            <button className="btn success big block" disabled={busy}>{t('რეგისტრაცია')}</button>
+            <button className="btn success big block" disabled={busy || !agree}>{t('რეგისტრაცია')}</button>
           </form>
+        </Modal>
+      )}
+      {forgot && (
+        <Modal title={t('პაროლის აღდგენა')} onClose={() => setForgot(false)}>
+          {forgotSent ? (
+            <div className="col gap">
+              <p>📧 {t('თუ ამ ელ-ფოსტით ანგარიში არსებობს, გამოგიგზავნეთ ბმული ახალი პაროლის დასაყენებლად. შეამოწმეთ ფოსტა (და სპამის საქაღალდეც).')}</p>
+              <button className="btn primary block" onClick={() => setForgot(false)}>{t('კარგი')}</button>
+            </div>
+          ) : (
+            <form className="signup" onSubmit={sendReset}>
+              <p className="muted">{t('შეიყვანეთ ელ-ფოსტა — გამოგიგზავნით ბმულს ახალი პაროლის დასაყენებლად.')}</p>
+              <input type="email" placeholder={t('ელ-ფოსტა')} value={forgotEmail} onChange={(e) => setForgotEmail(e.target.value)} required autoFocus autoComplete="email" />
+              <button className="btn primary block big" disabled={busy}>{t('ბმულის გაგზავნა')}</button>
+            </form>
+          )}
         </Modal>
       )}
     </div>

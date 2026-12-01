@@ -24,6 +24,12 @@ export function AppProvider({ children }) {
   }, []);
 
   useEffect(() => {
+    const onLogout = () => { setToken(null); setUser(null); };
+    window.addEventListener('tokapp:logout', onLogout);
+    return () => window.removeEventListener('tokapp:logout', onLogout);
+  }, []);
+
+  useEffect(() => {
     if (!getToken()) return;
     api('/auth/me').then(setUser).catch(() => setToken(null)).finally(() => setLoading(false));
   }, []);
@@ -58,8 +64,8 @@ export function AppProvider({ children }) {
     setToken(r.token); setUser(r.user);
     if (r.user.language) setLang(r.user.language); // same language as on the user's other devices
   };
-  const register = async (name, email, password) => {
-    const r = await api('/auth/register', { method: 'POST', body: { name, email, password, language: getLang() } });
+  const register = async (name, email, password, acceptTerms) => {
+    const r = await api('/auth/register', { method: 'POST', body: { name, email, password, language: getLang(), accept_terms: acceptTerms } });
     setToken(r.token); setUser(r.user);
   };
   const logout = async () => { await disablePush({ remember: false }).catch(() => {}); setToken(null); setUser(null); };

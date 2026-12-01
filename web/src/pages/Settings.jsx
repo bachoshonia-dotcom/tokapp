@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../api';
+import { api, setToken } from '../api';
 import { useApp } from '../auth';
 import { LANGUAGES, setLang, t, useLang } from '../i18n';
 import { canPrompt, isStandalone, promptInstall } from '../install';
@@ -38,7 +38,8 @@ function PasswordForm() {
     e.preventDefault(); setError('');
     if (f.next !== f.repeat) { setError(t('ახალი პაროლები არ ემთხვევა')); return; }
     try {
-      await api('/users/me/password', { method: 'PUT', body: { current: f.current, next: f.next } });
+      const r = await api('/users/me/password', { method: 'PUT', body: { current: f.current, next: f.next } });
+      if (r.token) setToken(r.token); // other devices are signed out
       setF({ current: '', next: '', repeat: '' }); showToast(t('პაროლი შეიცვალა'));
     } catch (err) { setError(err.message); }
   };
@@ -182,7 +183,8 @@ export default function Settings() {
           }}>📲 {t('დაყენება')}</button>
         </Section>
       )}
-      <p className="muted small center">TokApp · {t('ვერსია')} 1.1</p>
+      <p className="muted small center"><Link to="/privacy">{t('კონფიდენციალურობის პოლიტიკა')}</Link> · <Link to="/terms">{t('გამოყენების წესები')}</Link></p>
+      <p className="muted small center">TokApp · {t('ვერსია')} 1.2</p>
     </div>
   );
 }

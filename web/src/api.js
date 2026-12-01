@@ -27,6 +27,7 @@ export async function api(path, { method = 'GET', body, form } = {}) {
   }
   const res = await fetch(`${BASE}/api${path}`, { method, headers, body: payload });
   const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && token && !path.startsWith('/auth/')) window.dispatchEvent(new Event('tokapp:logout'));
   if (!res.ok) throw new Error(data.error || t('შეცდომა'));
   return data;
 }

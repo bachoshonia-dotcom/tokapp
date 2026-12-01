@@ -76,7 +76,7 @@ export function LeftNav() {
         <NavLink key={to} to={to} className="side-item"><span className="side-icon">{icon}</span><span>{label}</span></NavLink>
       ))}
       <div className="pad"><InviteButton className="btn primary block" /></div>
-      <p className="footer-note">{t('TokApp © 2026 · კონფიდენციალურობა · პირობები')}</p>
+      <p className="footer-note">TokApp © 2026 · <Link to="/privacy">{t('კონფიდენციალურობა')}</Link> · <Link to="/terms">{t('წესები')}</Link></p>
     </aside>
   );
 }
