@@ -12,3 +12,5 @@ server/uploads/*
 mobile/ios/
 mobile/android/
 *.zip
+/tokapp-*.png
+/og-image.png
