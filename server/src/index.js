@@ -37,6 +37,13 @@ const PAGE = 10;
 const num = (v) => Number.parseInt(v, 10);
 const bad = (res, msg, code = 400) => res.status(code).json({ error: tr(res.req.lang, msg) });
 // "online" as other people see it: hidden when the user turned off activity status
+// People you can reach through a friend (not yourself, not your friends).
+function friendsOfFriends(me) {
+  const mine = friendIds(me);
+  const out = new Map(); // id -> number of mutual friends
+  for (const f of mine) for (const ff of friendIds(f)) if (ff !== me && !mine.includes(ff)) out.set(ff, (out.get(ff) || 0) + 1);
+  return out;
+}
 const shownOnline = (id) => isOnline(id) && !!one('SELECT show_online FROM users WHERE id = ?', id)?.show_online;
 
 api.get('/health', (_req, res) => res.json({ ok: true }));
@@ -219,7 +226,7 @@ api.get('/users/:id/posts', auth, (req, res) => {
   if (uid !== req.user.id && isBlocked(uid, req.user.id)) return res.json([]);
   const before = num(req.query.before) || Number.MAX_SAFE_INTEGER;
   const status = friendshipStatus(req.user.id, uid);
-  const privacies = status === 'self' ? ['public', 'friends', 'only_me'] : status === 'friends' ? ['public', 'friends'] : ['public'];
+  const privacies = status === 'self' || isAdmin(req.user) ? ['public', 'friends', 'only_me'] : status === 'friends' ? ['public', 'friends'] : ['public'];
   const rows = all(
     `SELECT * FROM posts WHERE user_id = ? AND group_id IS NULL AND id < ?
      AND privacy IN (${privacies.map(() => '?').join(',')}) ORDER BY id DESC LIMIT ?`,
@@ -239,7 +246,7 @@ api.get('/users/:id/photos', auth, (req, res) => {
   const uid = num(req.params.id);
   if (uid !== req.user.id && isBlocked(uid, req.user.id)) return res.json([]);
   const status = friendshipStatus(req.user.id, uid);
-  const privacies = status === 'self' ? ['public', 'friends', 'only_me'] : status === 'friends' ? ['public', 'friends'] : ['public'];
+  const privacies = status === 'self' || isAdmin(req.user) ? ['public', 'friends', 'only_me'] : status === 'friends' ? ['public', 'friends'] : ['public'];
   res.json(all(
     `SELECT id, image FROM posts WHERE user_id = ? AND image IS NOT NULL
      AND privacy IN (${privacies.map(() => '?').join(',')}) ORDER BY id DESC LIMIT 60`,
@@ -249,8 +256,10 @@ api.get('/users/:id/photos', auth, (req, res) => {
 
 // ---------- Search ----------
 api.get('/search', auth, (req, res) => {
-  const q = `%${(req.query.q || '').trim()}%`;
-  if (q === '%%') return res.json({ users: [], groups: [], posts: [] });
+  const term = (req.query.q || '').trim();
+  // at least 2 characters, so nobody can list every member with a single letter
+  if (term.length < 2) return res.json({ users: [], groups: [], posts: [] });
+  const q = `%${term}%`;
   const hidden = new Set(blockedIds(req.user.id));
   const users = all('SELECT * FROM users WHERE name LIKE ? LIMIT 40', q).filter((u) => !hidden.has(u.id)).slice(0, 20).map((u) => ({
     ...brief(u), city: u.city, friendship: friendshipStatus(req.user.id, u.id),
@@ -286,19 +295,19 @@ api.get('/friends/requests', auth, (req, res) => {
   })));
 });
 
+// "People you may know": only friends of friends, never the whole member list.
 api.get('/friends/suggestions', auth, (req, res) => {
   const me = req.user.id;
-  const mine = new Set(friendIds(me));
-  const rows = all(
-    `SELECT * FROM users WHERE id != ? AND id NOT IN (
-       SELECT addressee_id FROM friendships WHERE requester_id = ?
-       UNION SELECT requester_id FROM friendships WHERE addressee_id = ?)
-     LIMIT 200`, me, me, me,
-  );
   const hidden = new Set(blockedIds(me));
-  const scored = rows.filter((u) => !hidden.has(u.id)).map((u) => ({ ...brief(u), mutualCount: friendIds(u.id).filter((i) => mine.has(i)).length }));
-  scored.sort((a, b) => b.mutualCount - a.mutualCount);
-  res.json(scored.slice(0, 20));
+  const pending = new Set(all(
+    'SELECT addressee_id AS id FROM friendships WHERE requester_id = ? UNION SELECT requester_id AS id FROM friendships WHERE addressee_id = ?', me, me,
+  ).map((r) => r.id));
+  const list = [...friendsOfFriends(me)]
+    .filter(([id]) => !hidden.has(id) && !pending.has(id))
+    .map(([id, mutualCount]) => ({ ...brief(one('SELECT * FROM users WHERE id = ?', id)), mutualCount }))
+    .filter((u) => u.id);
+  list.sort((a, b) => b.mutualCount - a.mutualCount);
+  res.json(list.slice(0, 20));
 });
 
 api.post('/friends/:id/request', auth, (req, res) => {
@@ -347,13 +356,15 @@ api.get('/feed', auth, (req, res) => {
      ) ORDER BY id DESC LIMIT ?`,
     before, me, ...friends, ...groupIds, PAGE,
   );
-  // If the network is still small, top up with public posts so the feed is never empty.
+  // If there's little to show, top up with public posts of friends of friends (never strangers).
   if (rows.length < PAGE) {
     const seen = new Set(rows.map((r) => r.id));
-    const extra = all(
-      `SELECT * FROM posts WHERE id < ? AND group_id IS NULL AND privacy = 'public' ORDER BY id DESC LIMIT ?`,
-      before, PAGE * 3,
-    ).filter((p) => !seen.has(p.id));
+    const fof = [...friendsOfFriends(me).keys()];
+    const extra = fof.length ? all(
+      `SELECT * FROM posts WHERE id < ? AND group_id IS NULL AND privacy = 'public'
+       AND user_id IN (${fof.map(() => '?').join(',')}) ORDER BY id DESC LIMIT ?`,
+      before, ...fof, PAGE * 3,
+    ).filter((p) => !seen.has(p.id)) : [];
     rows.push(...extra.slice(0, PAGE - rows.length));
     rows.sort((a, b) => b.id - a.id);
   }
@@ -630,7 +641,7 @@ api.get('/groups/:id/posts', auth, (req, res) => {
   const g = one('SELECT * FROM groups WHERE id = ?', num(req.params.id));
   if (!g) return bad(res, 'ჯგუფი ვერ მოიძებნა', 404);
   const member = one('SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?', g.id, req.user.id);
-  if (g.privacy === 'private' && !member) return res.json([]);
+  if (g.privacy === 'private' && !member && !isAdmin(req.user)) return res.json([]);
   const before = num(req.query.before) || Number.MAX_SAFE_INTEGER;
   res.json(hydratePosts(all('SELECT * FROM posts WHERE group_id = ? AND id < ? ORDER BY id DESC LIMIT ?', g.id, before, PAGE), req.user.id));
 });

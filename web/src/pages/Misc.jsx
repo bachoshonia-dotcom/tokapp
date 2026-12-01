@@ -55,13 +55,14 @@ export function Search() {
   const [input, setInput] = useState(q);
   const [res, setRes] = useState(null);
   const [tab, setTab] = useState('all');
-  useEffect(() => { setInput(q); if (q) api(`/search?q=${encodeURIComponent(q)}`).then(setRes); else setRes(null); }, [q]);
+  useEffect(() => { setInput(q); if (q.trim().length >= 2) api(`/search?q=${encodeURIComponent(q)}`).then(setRes); else setRes(null); }, [q]);
   return (
     <div className="page narrow">
       <form className="card pad row gap" onSubmit={(e) => { e.preventDefault(); setParams({ q: input }); }}>
         <input className="search-input grow" value={input} onChange={(e) => setInput(e.target.value)} placeholder={t('ადამიანები, ჯგუფები, პოსტები…')} autoFocus aria-label={t('ძებნა')} />
         <button className="btn primary">{t('ძებნა')}</button>
       </form>
+      {q && q.trim().length < 2 && <p className="muted pad">{t('ჩაწერეთ მინიმუმ 2 სიმბოლო')}</p>}
       {res && (
         <>
           <div className="tabs card pad">

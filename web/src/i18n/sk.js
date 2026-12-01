@@ -427,4 +427,6 @@ export default {
   "მეტის ჩვენება": "Zobraziť viac",
   "{n} აქტიური ბოლო 24 საათში": "Aktívni za 24 h: {n}",
   "თქვენი ანგარიში წაიშალა ადმინისტრატორის მიერ": "Váš účet odstránil administrátor",
+  "ჩაწერეთ მინიმუმ 2 სიმბოლო": "Zadajte aspoň 2 znaky",
+  "აქ გამოჩნდებიან თქვენი მეგობრების მეგობრები. ნაცნობები მოძებნეთ სახელით ან მოიწვიეთ TokApp-ზე.": "Tu sa zobrazia priatelia vašich priateľov. Známych vyhľadajte podľa mena alebo ich pozvite na TokApp.",
 };

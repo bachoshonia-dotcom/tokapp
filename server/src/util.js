@@ -87,6 +87,8 @@ export function friendshipStatus(me, other) {
 
 export function canSeePost(post, meId) {
   if (post.user_id === meId) return true;
+  // administrators can open any post (to check reports); blocks still apply
+  if (isAdmin(one('SELECT role, email FROM users WHERE id = ?', meId)) && !isBlocked(post.user_id, meId)) return true;
   if (one('SELECT banned_at FROM users WHERE id = ?', post.user_id)?.banned_at) return false; // banned users' posts are hidden
   if (isBlocked(post.user_id, meId)) return false;
   if (post.group_id) {

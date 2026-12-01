@@ -56,7 +56,7 @@ export default function Friends() {
       )}
       {tab === 'suggestions' && (
         <div className="tile-grid">
-          {suggestions.length === 0 && <div className="card pad invite-card"><p>{t('ჯერ ცოტა ადამიანია TokApp-ზე. მოიწვიე მეგობრები!')}</p><InviteButton /></div>}
+          {suggestions.length === 0 && <div className="card pad invite-card"><p>{t('აქ გამოჩნდებიან თქვენი მეგობრების მეგობრები. ნაცნობები მოძებნეთ სახელით ან მოიწვიეთ TokApp-ზე.')}</p><div className="row gap wrap"><Link to="/search" className="btn">🔍 {t('ძებნა')}</Link><InviteButton /></div></div>}
           {suggestions.map((s) => <Tile key={s.id} person={s} status="none" sub={mutual(s.mutualCount)} />)}
         </div>
       )}

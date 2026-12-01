@@ -26,8 +26,8 @@ export const LEGAL = {
           'ჩვენ არ ვყიდით თქვენს მონაცემებს, არ ვიყენებთ სარეკლამო თვალთვალს და არ ვაზიარებთ მას რეკლამის მიზნით.',
         ]],
         ['ვინ ხედავს თქვენს ინფორმაციას', [
-          'თქვენს სახელს და პროფილის ფოტოს ხედავს TokApp-ის ყველა მომხმარებელი. პოსტებს ხედავს ის აუდიტორია, რომელსაც აირჩევთ (საჯარო / მეგობრები / მხოლოდ მე).',
-          'მესიჯებს ხედავენ ჩატის მონაწილეები. სერვისის ადმინისტრატორს ტექნიკურად აქვს წვდომა სერვერზე შენახულ მონაცემებზე და იყენებს მას მხოლოდ სერვისის მუშაობის, უსაფრთხოების ან კანონის მოთხოვნის შემთხვევაში.',
+          'წევრების სრული სია არავისთვის ჩანს. თქვენი სახელი და პროფილის ფოტო ჩანს მას, ვინც სახელით მოგძებნით, ან თქვენი მეგობრების მეგობრებს „შეიძლება იცნობდეთ“-ში. პოსტებს ხედავს ის აუდიტორია, რომელსაც აირჩევთ (საჯარო / მეგობრები / მხოლოდ მე); საჯარო პოსტები ფიდში ჩნდება თქვენი მეგობრების მეგობრებთანაც.',
+          'მესიჯებს ხედავენ ჩატის მონაწილეები. ადმინისტრატორები ხედავენ ყველა მომხმარებელს, მათ აქტიურობას და ყველა პოსტს (მათ შორის „მეგობრები“ და „მხოლოდ მე“) და ამას იყენებენ მხოლოდ სერვისის მუშაობის, უსაფრთხოების, რეპორტების განხილვის ან კანონის მოთხოვნის შემთხვევაში.',
           'დაბლოკილი ადამიანი ვეღარ ხედავს თქვენს პროფილს და ვერ გიკავშირდებათ.',
           'რეპორტები: როცა რამეს არეპორტებთ, მიზეზს, კომენტარს და იმას, ვინ დაარეპორტა, ხედავენ მხოლოდ ადმინისტრატორები — დარეპორტებული ადამიანი ამას ვერ გაიგებს.',
         ]],
@@ -108,8 +108,8 @@ export const LEGAL = {
           'We do not sell your data, we do not use advertising trackers and we do not share your data for advertising.',
         ]],
         ['Who can see your information', [
-          'Your name and profile picture are visible to all TokApp users. Posts are visible to the audience you choose (Public / Friends / Only me).',
-          'Messages are visible to the people in the chat. The service administrator technically has access to data stored on the server and uses it only to operate the service, for security, or when required by law.',
+          'Nobody can see the full list of members. Your name and profile picture are visible to people who search for you by name, and to friends of your friends in “People you may know”. Posts are visible to the audience you choose (Public / Friends / Only me); public posts can also appear in the feed of your friends’ friends.',
+          'Messages are visible to the people in the chat. Administrators can see all members, their activity and all posts (including “Friends” and “Only me”) and use this only to operate the service, for security, to review reports, or when required by law.',
           'People you block can no longer see your profile or contact you.',
           'Reports: when you report something, the reason, your comment and who reported it are visible only to administrators — the reported person is not told who reported them.',
         ]],
