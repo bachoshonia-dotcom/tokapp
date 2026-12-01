@@ -4,7 +4,7 @@ import { api, media } from '../api';
 import { useApp } from '../auth';
 import { t } from '../i18n';
 import { timeAgo } from '../util';
-import { Avatar, Empty, Spinner } from '../components/ui';
+import { Avatar, Empty, Modal, Spinner } from '../components/ui';
 import { reasonLabel } from '../components/Report';
 
 function Stat({ icon, label, value, sub }) {
@@ -77,6 +77,92 @@ function Backup({ storage }) {
   );
 }
 
+// Restore a backup: choose file → confirm with the admin password → upload.
+function Restore() {
+  const { showToast } = useApp();
+  const [file, setFile] = useState(null);
+  const [points, setPoints] = useState([]);
+  const [confirm, setConfirm] = useState(null); // { kind: 'file' } | { kind: 'point', point }
+  const [password, setPassword] = useState('');
+  const [agree, setAgree] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [result, setResult] = useState(null);
+  const loadPoints = useCallback(() => { api('/admin/restore/points').then(setPoints).catch(() => {}); }, []);
+  useEffect(loadPoints, [loadPoints]);
+
+  const pick = (e) => {
+    const f = e.target.files?.[0]; e.target.value = '';
+    if (!f) return;
+    if (!/\.(gz|db)$/i.test(f.name)) { showToast(t('აირჩიეთ TokApp-ის სარეზერვო ფაილი (.gz ან .db)')); return; }
+    setFile(f); setResult(null);
+  };
+  const open = (c) => { setConfirm(c); setPassword(''); setAgree(false); setError(''); };
+  const submit = async (e) => {
+    e.preventDefault(); setError(''); setBusy(true);
+    try { sessionStorage.setItem('tokapp:restoring', '1'); } catch { /* ignore */ }
+    try {
+      const r = confirm.kind === 'file'
+        ? await api('/admin/restore', { method: 'POST', form: { password, backup: file } })
+        : await api('/admin/restore/point', { method: 'POST', body: { password, point: confirm.point.id } });
+      setResult(r); setConfirm(null); setFile(null); loadPoints();
+      showToast(t('მონაცემები აღდგა'));
+    } catch (err) { setError(err.message); }
+    setBusy(false);
+    try { sessionStorage.removeItem('tokapp:restoring'); } catch { /* ignore */ }
+  };
+
+  return (
+    <div className="card pad backup-card">
+      <h3>♻️ {t('ასლიდან აღდგენა')}</h3>
+      <p className="muted small">{t('ატვირთეთ ადრე ჩამოტვირთული სარეზერვო ფაილი. საიტის ამჟამინდელი მონაცემები შეიცვლება ფაილში არსებულით.')}</p>
+      {result ? (
+        <div className="restore-result">
+          <b>✅ {t('მონაცემები აღდგა')}</b>
+          <span className="small">{t('{u} მომხმარებელი · {p} პოსტი · {m} მესიჯი', { u: result.users, p: result.posts, m: result.messages })}{result.files ? ` · ${t('{n} ფაილი', { n: result.files })}` : ''}</span>
+          <button className="btn primary" onClick={() => window.location.reload()}>🔄 {t('გვერდის განახლება')}</button>
+        </div>
+      ) : (
+        <div className="row gap wrap">
+          <label className="btn">
+            📂 {file ? t('სხვა ფაილის არჩევა') : t('ფაილის არჩევა')}
+            <input type="file" accept=".gz,.db,application/gzip" hidden onChange={pick} />
+          </label>
+          {file && <span className="restore-file">📄 {file.name} <span className="muted small">({fmtBytes(file.size)})</span></span>}
+          {file && <button className="btn danger-btn" onClick={() => open({ kind: 'file' })}>♻️ {t('აღდგენა')}</button>}
+        </div>
+      )}
+      {points.length > 0 && (
+        <div className="restore-points">
+          <span className="muted small">↩️ {t('ავტომატური ასლები აღდგენამდე (გაუქმებისთვის):')}</span>
+          {points.map((p) => (
+            <div key={p.id} className="restore-point">
+              <span className="small">{new Date(p.created_at).toLocaleString()} <span className="muted">· {p.kind === 'undo' ? t('დაბრუნებამდე') : t('აღდგენამდე')} ({fmtBytes(p.size)})</span></span>
+              <button className="btn small-btn" onClick={() => open({ kind: 'point', point: p })}>{t('დაბრუნება')}</button>
+            </div>
+          ))}
+        </div>
+      )}
+      {confirm && (
+        <Modal title={t('აღდგენის დადასტურება')} onClose={() => !busy && setConfirm(null)}>
+          <form className="col gap" onSubmit={submit}>
+            <p className="restore-warn">⚠️ {confirm.kind === 'file'
+              ? t('საიტის ყველა ამჟამინდელი მონაცემი შეიცვლება ფაილიდან „{name}“. ამ ასლის შემდეგ შექმნილი ანგარიშები, პოსტები და მესიჯები გაქრება.', { name: file?.name })
+              : t('საიტი დაბრუნდება მდგომარეობაში {date}.', { date: new Date(confirm.point.created_at).toLocaleString() })}</p>
+            <p className="muted small">🛟 {t('მანამდე ამჟამინდელი მდგომარეობის ასლი ავტომატურად შეინახება — საჭიროების შემთხვევაში შეძლებთ დაბრუნებას.')}</p>
+            <input type="password" placeholder={t('შეიყვანეთ თქვენი პაროლი დასადასტურებლად')} value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" autoFocus disabled={busy} />
+            <label className="restore-agree small"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} disabled={busy} /> {t('ვხვდები, რომ მონაცემები შეიცვლება')}</label>
+            {error && <p className="error">{error}</p>}
+            <button className="btn danger-btn block" disabled={!agree || !password || busy}>
+              {busy ? (confirm.kind === 'file' ? t('იტვირთება... არ დახუროთ გვერდი') : t('მიმდინარეობს...')) : `♻️ ${t('დადასტურება და აღდგენა')}`}
+            </button>
+          </form>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
 function Overview({ goReports, goOnline }) {
   const [s, setS] = useState(null);
   useEffect(() => { api('/admin/stats').then(setS).catch(() => {}); }, []);
@@ -99,6 +185,7 @@ function Overview({ goReports, goOnline }) {
       </div>
       <Storage s={s.storage} />
       <Backup storage={s.storage} />
+      <Restore />
     </>
   );
 }

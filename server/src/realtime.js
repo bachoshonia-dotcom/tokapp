@@ -213,3 +213,6 @@ export function initRealtime(httpServer) {
   });
   return io;
 }
+
+// Sends an event to every connected client (e.g. after an admin restores a backup).
+export function broadcastAll(event, payload) { io?.emit(event, payload); }

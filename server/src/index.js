@@ -15,6 +15,7 @@ import { removeSubscription, saveSubscription, sendPush, VAPID_PUBLIC_KEY } from
 import { LANGS, normLang, tr } from './i18n.js';
 import { registerChat } from './chat.js';
 import { registerAdmin } from './admin.js';
+import { registerRestore } from './restore.js';
 import { deleteAccount } from './account.js';
 import { aboutFor, registerProfile } from './profile.js';
 import crypto from 'node:crypto';
@@ -562,6 +563,7 @@ registerProfile(api, { bad });
 
 // ---------- Reports and admin panel ----------
 registerAdmin(api, { bad });
+registerRestore(api, { bad });
 
 // ---------- Messenger (1:1 and group chats) ----------
 registerChat(api, { bad, shownOnline });

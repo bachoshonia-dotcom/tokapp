@@ -714,3 +714,13 @@ h2 { font-size: 22px; } h3 { font-size: 18px; } h4 { color: var(--muted); font-s
 .backup-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
 .backup-options .btn { flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px 14px; white-space: normal; text-align: left; }
 .backup-options .btn .small { font-weight: 500; opacity: .85; }
+.restore-file { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; word-break: break-all; }
+.restore-result { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px; border-radius: 12px; background: var(--input); }
+.restore-points { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); padding-top: 10px; }
+.restore-point { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.restore-warn { margin: 0; padding: 10px 12px; border-radius: 10px; background: #fef3c7; color: #92400e; }
+:root[data-theme="dark"] .restore-warn { background: #3a2e0b; color: #fcd34d; }
+.restore-point .small-btn { width: auto; }
+.restore-agree { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.restore-agree input { width: 18px; height: 18px; flex: none; margin: 0; }
+.restore-point .small-btn { border: 1px solid var(--line); }
