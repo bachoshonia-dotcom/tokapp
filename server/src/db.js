@@ -214,6 +214,23 @@ db.exec(`CREATE TABLE IF NOT EXISTS password_resets (
   expires_at INTEGER NOT NULL,
   used INTEGER NOT NULL DEFAULT 0
 )`);
+if (!userCols.includes('role')) db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'");
+if (!userCols.includes('banned_at')) db.exec('ALTER TABLE users ADD COLUMN banned_at TEXT');
+if (!userCols.includes('ban_reason')) db.exec('ALTER TABLE users ADD COLUMN ban_reason TEXT');
+db.exec(`CREATE TABLE IF NOT EXISTS reports (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  reporter_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  target_type TEXT NOT NULL,           -- 'post' | 'comment' | 'user'
+  target_id INTEGER NOT NULL,
+  target_user_id INTEGER,              -- author / reported person
+  reason TEXT NOT NULL,
+  details TEXT DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'open', -- 'open' | 'removed' | 'banned' | 'dismissed'
+  resolved_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  resolved_at TEXT,
+  created_at TEXT DEFAULT (datetime('now'))
+)`);
+db.exec('CREATE INDEX IF NOT EXISTS idx_reports_open ON reports(status, target_type, target_id)');
 if (!userCols.includes('default_privacy')) db.exec("ALTER TABLE users ADD COLUMN default_privacy TEXT NOT NULL DEFAULT 'public'");
 db.exec(`CREATE TABLE IF NOT EXISTS blocks (
   blocker_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

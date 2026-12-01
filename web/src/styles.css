@@ -645,3 +645,29 @@ h2 { font-size: 22px; } h3 { font-size: 18px; } h4 { color: var(--muted); font-s
 .agree a { color: var(--accent); text-decoration: underline; }
 .reset-card { width: min(420px, 100%); align-items: stretch; }
 .reset-card h2 { margin: 8px 0 0; }
+
+/* reports */
+.report-reasons { display: flex; flex-direction: column; gap: 6px; }
+.report-reason { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 2px solid var(--line); border-radius: 10px; cursor: pointer; font-weight: 600; }
+.report-reason input { display: none; }
+.report-reason.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+
+/* admin panel */
+.admin-page { max-width: 900px; }
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.stat { padding: 16px; display: flex; flex-direction: column; gap: 2px; }
+.stat-icon { font-size: 22px; }
+.stat-value { font-size: 28px; font-weight: 800; }
+.admin-alert { width: 100%; text-align: left; font-weight: 700; color: var(--danger); border-left: 4px solid var(--danger); }
+.report-card { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.reason-chip { background: var(--input); padding: 3px 10px; border-radius: 99px; font-size: 13px; font-weight: 600; }
+.report-target { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.report-target p { margin: 0; white-space: pre-wrap; word-break: break-word; }
+.report-target img, .report-target video { max-width: 100%; max-height: 260px; border-radius: 8px; object-fit: contain; background: #000; align-self: flex-start; }
+.report-notes { margin: 0; padding-left: 18px; color: var(--muted); }
+.danger-pill { background: #fee2e2; color: #b91c1c; }
+.admin-users { padding: 4px 8px; }
+.admin-user { display: flex; align-items: center; gap: 12px; padding: 10px 6px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.admin-user:last-child { border-bottom: 0; }
+.admin-user-actions .btn { padding: 6px 10px; font-size: 13px; }
+@media (max-width: 700px) { .admin-page .page-head, .admin-page .stat-grid, .admin-page .tabs { padding-left: 12px; padding-right: 12px; } .admin-user-actions { width: 100%; } }

@@ -50,6 +50,7 @@ function TopBar() {
               {pushState() === 'default' && <button className="dropdown-item" onClick={() => enablePush().then((r) => showToast(r === 'granted' ? t('შეტყობინებები ჩართულია 🔔') : t('შეტყობინებები არ ჩაირთო'))).catch(() => {})}>{t('🔔 შეტყობინებების ჩართვა')}</button>}
               <Link to={`/profile/${user.id}?edit=1`} className="dropdown-item">✏️ {t('პროფილის რედაქტირება')}</Link>
               <Link to="/settings" className="dropdown-item">⚙️ {t('პარამეტრები')}</Link>
+              {user.role === 'admin' && <Link to="/admin" className="dropdown-item">🛡️ {t('ადმინისტრატორის პანელი')}</Link>}
               <button className="dropdown-item" onClick={logout}>{t('🚪 გასვლა')}</button>
             </div>
           )}
@@ -68,6 +69,7 @@ export function LeftNav() {
     ['/notifications', '🔔', t('შეტყობინებები')],
     ['/saved', '🔖', t('შენახული')],
     ['/settings', '⚙️', t('პარამეტრები')],
+    ...(user.role === 'admin' ? [['/admin', '🛡️', t('ადმინისტრატორის პანელი')]] : []),
   ];
   return (
     <aside className="leftnav">

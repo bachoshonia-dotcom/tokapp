@@ -22,6 +22,7 @@ export function auth(req, res, next) {
     const user = one('SELECT * FROM users WHERE id = ?', id);
     if (!user) return res.status(401).json({ error: tr(lang, 'მომხმარებელი ვერ მოიძებნა') });
     if ((user.token_version || 0) !== v) return res.status(401).json({ error: tr(lang, 'არასწორი ტოკენი') });
+    if (user.banned_at) return res.status(403).json({ error: tr(lang, 'ანგარიში დაბლოკილია ადმინისტრატორის მიერ'), banned: true, reason: user.ban_reason || '' });
     req.user = user;
     if (!req.headers['x-lang']) req.lang = normLang(user.language);
     next();
@@ -33,8 +34,8 @@ export function auth(req, res, next) {
 export const verifyToken = (token) => {
   try {
     const { id, v = 0 } = jwt.verify(token, JWT_SECRET);
-    const user = one('SELECT token_version FROM users WHERE id = ?', id);
-    return user && (user.token_version || 0) === v ? id : null;
+    const user = one('SELECT token_version, banned_at FROM users WHERE id = ?', id);
+    return user && !user.banned_at && (user.token_version || 0) === v ? id : null;
   } catch { return null; }
 };
 
@@ -60,6 +61,7 @@ export const fileUrl = (file) => (file ? `/uploads/${file.filename}` : null);
 export function publicUser(u) {
   if (!u) return null;
   const { password_hash, token_version, ...rest } = u;
+  if (isAdmin(u)) rest.role = 'admin';
   return rest;
 }
 export const brief = (u) => (u ? { id: u.id, name: u.name, avatar: u.avatar } : null);
@@ -85,6 +87,7 @@ export function friendshipStatus(me, other) {
 
 export function canSeePost(post, meId) {
   if (post.user_id === meId) return true;
+  if (one('SELECT banned_at FROM users WHERE id = ?', post.user_id)?.banned_at) return false; // banned users' posts are hidden
   if (isBlocked(post.user_id, meId)) return false;
   if (post.group_id) {
     const g = one('SELECT privacy FROM groups WHERE id = ?', post.group_id);
@@ -140,6 +143,16 @@ export function hydrateComments(rows, meId) {
 export const isBlocked = (a, b) => !!one(
   'SELECT 1 FROM blocks WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?)', a, b, b, a,
 );
+// people hidden from me: blocked either way, or banned by an admin
 export const blockedIds = (me) => all(
-  'SELECT blocked_id AS id FROM blocks WHERE blocker_id = ? UNION SELECT blocker_id AS id FROM blocks WHERE blocked_id = ?', me, me,
+  `SELECT blocked_id AS id FROM blocks WHERE blocker_id = ? UNION SELECT blocker_id AS id FROM blocks WHERE blocked_id = ?
+   UNION SELECT id FROM users WHERE banned_at IS NOT NULL`, me, me,
 ).map((r) => r.id);
+
+// Admins: anyone listed in ADMIN_EMAILS (comma separated) plus users given the role in the admin panel.
+const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
+export const isAdmin = (user) => !!user && (user.role === 'admin' || ADMIN_EMAILS.includes(user.email));
+export function adminOnly(req, res, next) {
+  if (!isAdmin(req.user)) return res.status(403).json({ error: tr(req.lang, 'არ გაქვთ უფლება') });
+  next();
+}

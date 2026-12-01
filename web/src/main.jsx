@@ -12,6 +12,7 @@ import Friends from './pages/Friends';
 import Messages from './pages/Messages';
 import { Group, Groups, Notifications, PostPage, Saved, Search } from './pages/Misc';
 import Settings from './pages/Settings';
+import Admin from './pages/Admin';
 import Legal from './pages/Legal';
 import ResetPassword from './pages/ResetPassword';
 import { useLocation } from 'react-router-dom';
@@ -51,6 +52,7 @@ function Routed() {
         <Route path="saved" element={<Saved />} />
         <Route path="post/:id" element={<PostPage />} />
         <Route path="settings" element={<Settings />} />
+        <Route path="admin" element={<Admin />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

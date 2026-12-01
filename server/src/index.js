@@ -8,12 +8,13 @@ import bcrypt from 'bcryptjs';
 import { one, all, run } from './db.js';
 import {
   auth, upload, fileUrl, signToken, publicUser, brief, friendIds, friendshipStatus,
-  canSeePost, hydratePosts, hydrateComments, UPLOAD_DIR, isBlocked, blockedIds,
+  canSeePost, hydratePosts, hydrateComments, UPLOAD_DIR, isBlocked, blockedIds, isAdmin,
 } from './util.js';
 import { initRealtime, notify, emitTo, isOnline, onlineIds, refreshPresence } from './realtime.js';
 import { removeSubscription, saveSubscription, sendPush, VAPID_PUBLIC_KEY } from './push.js';
 import { LANGS, normLang, tr } from './i18n.js';
 import { registerChat } from './chat.js';
+import { registerAdmin } from './admin.js';
 import crypto from 'node:crypto';
 import { sendMail } from './mail.js';
 
@@ -68,6 +69,9 @@ api.post('/auth/login', (req, res) => {
   if (tooManyLogins(req.ip)) return bad(res, 'ძალიან ბევრი მცდელობა. სცადეთ რამდენიმე წუთში.', 429);
   const user = one('SELECT * FROM users WHERE email = ?', (email || '').trim().toLowerCase());
   if (!user || !bcrypt.compareSync(password || '', user.password_hash)) return bad(res, 'არასწორი ელ-ფოსტა ან პაროლი', 401);
+  if (user.banned_at) {
+    return res.status(403).json({ error: tr(req.lang, 'ანგარიში დაბლოკილია ადმინისტრატორის მიერ') + (user.ban_reason ? `: ${user.ban_reason}` : ''), banned: true });
+  }
   res.json({ token: signToken(user), user: publicUser(user) });
 });
 
@@ -204,6 +208,7 @@ for (const kind of ['avatar', 'cover']) {
 api.get('/users/:id', auth, (req, res) => {
   const u = one('SELECT * FROM users WHERE id = ?', num(req.params.id));
   if (!u) return bad(res, 'მომხმარებელი ვერ მოიძებნა', 404);
+  if (u.banned_at && u.id !== req.user.id && !isAdmin(req.user)) return bad(res, 'მომხმარებელი ვერ მოიძებნა', 404);
   if (u.id !== req.user.id && isBlocked(u.id, req.user.id)) {
     const iBlocked = !!one('SELECT 1 FROM blocks WHERE blocker_id = ? AND blocked_id = ?', req.user.id, u.id);
     if (!iBlocked) return bad(res, 'მომხმარებელი ვერ მოიძებნა', 404);
@@ -444,7 +449,7 @@ api.get('/posts/:id/reactions', auth, (req, res) => {
 api.get('/posts/:id/comments', auth, (req, res) => {
   const post = loadPost(req, res);
   if (!post) return;
-  res.json(hydrateComments(all('SELECT * FROM comments WHERE post_id = ? ORDER BY id ASC', post.id), req.user.id));
+  res.json(hydrateComments(all('SELECT * FROM comments WHERE post_id = ? AND user_id NOT IN (SELECT id FROM users WHERE banned_at IS NOT NULL) ORDER BY id ASC', post.id), req.user.id));
 });
 
 api.post('/posts/:id/comments', auth, (req, res) => {
@@ -540,6 +545,9 @@ api.delete('/stories/:id', auth, (req, res) => {
   run('DELETE FROM stories WHERE id = ? AND user_id = ?', num(req.params.id), req.user.id);
   res.json({ ok: true });
 });
+
+// ---------- Reports and admin panel ----------
+registerAdmin(api, { bad });
 
 // ---------- Messenger (1:1 and group chats) ----------
 registerChat(api, { bad, shownOnline });

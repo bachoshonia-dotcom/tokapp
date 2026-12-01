@@ -5,6 +5,7 @@ import { useApp } from '../auth';
 import { FEELINGS, PRIVACY, REACTIONS, timeAgo } from '../util';
 import { Avatar, Icon, Modal } from './ui';
 import { t } from '../i18n';
+import ReportDialog from './Report';
 
 // Posts the server writes itself (stored in Georgian) are shown in the reader's language.
 const AUTO_POSTS = ['განაახლა პროფილის სურათი', 'განაახლა ქავერ ფოტო'];
@@ -110,6 +111,8 @@ function ReactionSummary({ post, onClick }) {
 }
 
 function Comment({ c, onReply, onChange, onDelete, canDelete }) {
+  const { user } = useApp();
+  const [reporting, setReporting] = useState(false);
   const like = async () => onChange(await api(`/comments/${c.id}/like`, { method: 'POST' }));
   return (
     <div className="comment">
@@ -124,8 +127,10 @@ function Comment({ c, onReply, onChange, onDelete, canDelete }) {
           <button className={c.liked ? 'active' : ''} onClick={like}>{t('მოწონება')}</button>
           {onReply && <button onClick={() => onReply(c)}>{t('პასუხი')}</button>}
           {canDelete && <button onClick={() => onDelete(c)}>{t('წაშლა')}</button>}
+          {c.user_id !== user.id && <button onClick={() => setReporting(true)}>{t('დარეპორტება')}</button>}
           <span className="muted">{timeAgo(c.created_at)}</span>
         </div>
+        {reporting && <ReportDialog type="comment" id={c.id} onClose={() => setReporting(false)} />}
       </div>
     </div>
   );
@@ -249,6 +254,7 @@ export function PostCard({ post: initial, onDelete, onShared, expanded }) {
   const [editText, setEditText] = useState(post.content);
   const [sharing, setSharing] = useState(false);
   const [showReactions, setShowReactions] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const hoverTimer = useRef();
   useEffect(() => setPost(initial), [initial]);
 
@@ -267,6 +273,13 @@ export function PostCard({ post: initial, onDelete, onShared, expanded }) {
     if (!confirm(t('წავშალოთ პოსტი?'))) return;
     await api(`/posts/${post.id}`, { method: 'DELETE' });
     onDelete?.(post.id);
+  };
+  // admins can take down any post straight from the feed
+  const adminRemove = async () => {
+    setMenu(false);
+    if (!confirm(t('წავშალოთ ეს პოსტი, როგორც ადმინისტრატორმა?'))) return;
+    await api('/admin/reports/resolve', { method: 'POST', body: { type: 'post', id: post.id, action: 'remove' } });
+    showToast(t('პოსტი წაიშალა')); onDelete?.(post.id);
   };
   const saveEdit = async () => { setPost(await api(`/posts/${post.id}`, { method: 'PUT', body: { content: editText } })); setEditing(false); };
   const changePrivacy = async (privacy) => { setMenu(false); setPost(await api(`/posts/${post.id}`, { method: 'PUT', body: { privacy } })); };
@@ -298,6 +311,8 @@ export function PostCard({ post: initial, onDelete, onShared, expanded }) {
                 <button key={k} className="dropdown-item" onClick={() => changePrivacy(k)}>{v.icon} {v.label}{post.privacy === k ? ' ✓' : ''}</button>
               ))}
               {(mine || onDelete) && mine && <button className="dropdown-item danger" onClick={del}>{t('🗑️ წაშლა')}</button>}
+              {!mine && <button className="dropdown-item" onClick={() => { setMenu(false); setReporting(true); }}>🚩 {t('პოსტის დარეპორტება')}</button>}
+              {!mine && user.role === 'admin' && <button className="dropdown-item danger" onClick={adminRemove}>🛡️ {t('წაშლა (ადმინი)')}</button>}
             </div>
           )}
         </div>
@@ -335,6 +350,7 @@ export function PostCard({ post: initial, onDelete, onShared, expanded }) {
       {showComments && <Comments post={post} onCount={(d) => setPost((p) => ({ ...p, commentCount: p.commentCount + d }))} />}
       {sharing && <ShareDialog post={post} onClose={() => setSharing(false)} onShared={onShared} />}
       {showReactions && <ReactionsList post={post} onClose={() => setShowReactions(false)} />}
+      {reporting && <ReportDialog type="post" id={post.id} onClose={() => setReporting(false)} />}
     </article>
   );
 }

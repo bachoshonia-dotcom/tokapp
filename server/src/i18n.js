@@ -38,6 +38,11 @@ const D = {
   'თუ ეს თქვენ არ მოგითხოვიათ, უბრალოდ დააიგნორეთ ეს წერილი — პაროლი არ შეიცვლება.': { en: "If you didn't request this, just ignore this email — your password won't change.", ru: 'Если вы этого не запрашивали, просто проигнорируйте письмо — пароль не изменится.', fr: "Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail : votre mot de passe ne changera pas.", sk: 'Ak ste o to nežiadali, tento e-mail ignorujte — heslo sa nezmení.' },
   'ახალი პაროლის დაყენება': { en: 'Set a new password', ru: 'Задать новый пароль', fr: 'Choisir un nouveau mot de passe', sk: 'Nastaviť nové heslo' },
   'პაროლის აღდგენა': { en: 'Password reset', ru: 'Восстановление пароля', fr: 'Réinitialisation du mot de passe', sk: 'Obnovenie hesla' },
+  'ანგარიში დაბლოკილია ადმინისტრატორის მიერ': { en: 'This account has been suspended by an administrator', ru: 'Аккаунт заблокирован администратором', fr: 'Ce compte a été suspendu par un administrateur', sk: 'Tento účet bol zablokovaný administrátorom' },
+  'საკუთარი თავის დარეპორტება შეუძლებელია': { en: "You can't report yourself", ru: 'Нельзя пожаловаться на себя', fr: 'Vous ne pouvez pas vous signaler vous-même', sk: 'Nemôžete nahlásiť sám seba' },
+  'ადმინისტრატორის დაბლოკვა შეუძლებელია': { en: "Administrators can't be banned", ru: 'Нельзя заблокировать администратора', fr: 'Impossible de suspendre un administrateur', sk: 'Administrátora nie je možné zablokovať' },
+  'საკუთარი უფლებების მოხსნა შეუძლებელია': { en: "You can't remove your own admin rights", ru: 'Нельзя снять права администратора с себя', fr: 'Vous ne pouvez pas retirer vos propres droits', sk: 'Nemôžete si odobrať vlastné práva' },
+  'ჯერ განბლოკეთ მომხმარებელი': { en: 'Unban the user first', ru: 'Сначала разблокируйте пользователя', fr: "Réactivez d'abord l'utilisateur", sk: 'Najprv používateľa odblokujte' },
   // push notifications
   'გამოგიგზავნათ მეგობრობის მოთხოვნა': { en: 'sent you a friend request', ru: 'отправил(а) вам запрос в друзья', fr: "vous a envoyé une demande d'ami", sk: 'vám poslal(a) žiadosť o priateľstvo' },
   'დაეთანხმა თქვენს მეგობრობის მოთხოვნას': { en: 'accepted your friend request', ru: 'принял(а) ваш запрос в друзья', fr: "a accepté votre demande d'ami", sk: 'prijal(a) vašu žiadosť o priateľstvo' },

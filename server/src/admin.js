@@ -1,0 +1,179 @@
+// Reporting content and people, and the admin panel API.
+import fs from 'node:fs';
+import path from 'node:path';
+import { one, all, run } from './db.js';
+import { auth, adminOnly, brief, hydratePosts, UPLOAD_DIR, isAdmin } from './util.js';
+import { emitTo } from './realtime.js';
+
+const num = (v) => Number.parseInt(v, 10);
+export const REPORT_REASONS = ['spam', 'harassment', 'hate', 'nudity', 'violence', 'fake', 'other'];
+const TYPES = ['post', 'comment', 'user'];
+
+// who wrote / who is being reported
+function targetOwner(type, id) {
+  if (type === 'post') return one('SELECT user_id AS id FROM posts WHERE id = ?', id)?.id;
+  if (type === 'comment') return one('SELECT user_id AS id FROM comments WHERE id = ?', id)?.id;
+  return one('SELECT id FROM users WHERE id = ?', id)?.id;
+}
+
+function removeFiles(urls) {
+  for (const u of urls) {
+    if (typeof u !== 'string' || !u.startsWith('/uploads/')) continue;
+    const used = one('SELECT 1 FROM posts WHERE image = ? OR video = ? UNION SELECT 1 FROM users WHERE avatar = ? OR cover = ? LIMIT 1', u, u, u, u);
+    if (!used) fs.rm(path.join(UPLOAD_DIR, path.basename(u)), { force: true }, () => {});
+  }
+}
+
+function removeTarget(type, id) {
+  if (type === 'post') {
+    const p = one('SELECT image, video FROM posts WHERE id = ?', id);
+    run('DELETE FROM posts WHERE id = ?', id);
+    if (p) removeFiles([p.image, p.video]);
+  } else if (type === 'comment') {
+    run('DELETE FROM comments WHERE id = ?', id);
+  }
+}
+
+function banUser(userId, reason, adminId) {
+  run(`UPDATE users SET banned_at = datetime('now'), ban_reason = ?, token_version = token_version + 1 WHERE id = ?`, reason || '', userId);
+  run('DELETE FROM push_subscriptions WHERE user_id = ?', userId);
+  emitTo(userId, 'force_logout', { banned: true }); // open apps sign out right away
+  // everything still open against this person counts as handled
+  run(`UPDATE reports SET status = 'banned', resolved_by = ?, resolved_at = datetime('now') WHERE status = 'open' AND target_user_id = ?`, adminId, userId);
+}
+
+// what the admin sees about a reported thing
+function targetPreview(type, id, adminId) {
+  if (type === 'post') {
+    const p = one('SELECT * FROM posts WHERE id = ?', id);
+    return p ? { exists: true, post: hydratePosts([p], adminId)[0] } : { exists: false };
+  }
+  if (type === 'comment') {
+    const c = one('SELECT * FROM comments WHERE id = ?', id);
+    return c ? { exists: true, comment: { ...c, author: brief(one('SELECT * FROM users WHERE id = ?', c.user_id)) } } : { exists: false };
+  }
+  const u = one('SELECT * FROM users WHERE id = ?', id);
+  return u ? { exists: true, user: { ...brief(u), email: u.email, created_at: u.created_at, banned_at: u.banned_at, bio: u.bio } } : { exists: false };
+}
+
+export function registerAdmin(api, { bad }) {
+  // ----- anyone: report something -----
+  api.post('/reports', auth, (req, res) => {
+    const type = req.body?.type;
+    const id = num(req.body?.id);
+    const reason = REPORT_REASONS.includes(req.body?.reason) ? req.body.reason : null;
+    if (!TYPES.includes(type) || !id || !reason) return bad(res, 'შეავსეთ ყველა ველი');
+    const owner = targetOwner(type, id);
+    if (!owner) return bad(res, 'ვერ მოიძებნა', 404);
+    if (owner === req.user.id) return bad(res, 'საკუთარი თავის დარეპორტება შეუძლებელია');
+    const details = String(req.body?.details || '').trim().slice(0, 1000);
+    // one open report per person per target: a repeat just updates it
+    const existing = one(`SELECT id FROM reports WHERE status = 'open' AND reporter_id = ? AND target_type = ? AND target_id = ?`, req.user.id, type, id);
+    if (existing) run('UPDATE reports SET reason = ?, details = ? WHERE id = ?', reason, details, existing.id);
+    else run('INSERT INTO reports (reporter_id, target_type, target_id, target_user_id, reason, details) VALUES (?, ?, ?, ?, ?, ?)', req.user.id, type, id, owner, reason, details);
+    res.json({ ok: true });
+  });
+
+  // ----- admin panel -----
+  api.get('/admin/stats', auth, adminOnly, (_req, res) => {
+    const c = (sql) => one(sql).c;
+    res.json({
+      users: c('SELECT COUNT(*) AS c FROM users'),
+      newUsers7d: c(`SELECT COUNT(*) AS c FROM users WHERE created_at > datetime('now', '-7 days')`),
+      newUsers1d: c(`SELECT COUNT(*) AS c FROM users WHERE created_at > datetime('now', '-1 day')`),
+      banned: c('SELECT COUNT(*) AS c FROM users WHERE banned_at IS NOT NULL'),
+      posts: c('SELECT COUNT(*) AS c FROM posts'),
+      posts7d: c(`SELECT COUNT(*) AS c FROM posts WHERE created_at > datetime('now', '-7 days')`),
+      messages: c('SELECT COUNT(*) AS c FROM messages'),
+      groups: c('SELECT COUNT(*) AS c FROM groups'),
+      chats: c('SELECT COUNT(*) AS c FROM chats'),
+      openReports: c(`SELECT COUNT(DISTINCT target_type || ':' || target_id) AS c FROM reports WHERE status = 'open'`),
+    });
+  });
+
+  // reports grouped by what was reported
+  api.get('/admin/reports', auth, adminOnly, (req, res) => {
+    const status = req.query.status === 'closed' ? 'closed' : 'open';
+    const rows = status === 'open'
+      ? all(`SELECT target_type, target_id, target_user_id, COUNT(*) AS count, MAX(created_at) AS last_at
+             FROM reports WHERE status = 'open' GROUP BY target_type, target_id ORDER BY count DESC, last_at DESC LIMIT 100`)
+      : all(`SELECT target_type, target_id, target_user_id, COUNT(*) AS count, MAX(resolved_at) AS last_at, MAX(status) AS status,
+             MAX(resolved_by) AS resolved_by
+             FROM reports WHERE status != 'open' GROUP BY target_type, target_id ORDER BY last_at DESC LIMIT 100`);
+    res.json(rows.map((r) => {
+      const reports = all(
+        `SELECT r.id, r.reason, r.details, r.created_at, u.id AS reporter_id, u.name AS reporter_name
+         FROM reports r LEFT JOIN users u ON u.id = r.reporter_id
+         WHERE r.target_type = ? AND r.target_id = ? AND ${status === 'open' ? "r.status = 'open'" : "r.status != 'open'"}
+         ORDER BY r.created_at DESC`, r.target_type, r.target_id,
+      );
+      const reasons = reports.reduce((acc, x) => { acc[x.reason] = (acc[x.reason] || 0) + 1; return acc; }, {});
+      const owner = r.target_user_id && one('SELECT id, name, avatar, banned_at FROM users WHERE id = ?', r.target_user_id);
+      return {
+        ...r, reasons, reports,
+        owner: owner ? { ...brief(owner), banned: !!owner.banned_at } : null,
+        resolvedBy: r.resolved_by ? brief(one('SELECT * FROM users WHERE id = ?', r.resolved_by)) : null,
+        target: targetPreview(r.target_type, r.target_id, req.user.id),
+      };
+    }));
+  });
+
+  // action: 'remove' (delete the post/comment), 'ban' (ban the author), 'remove_ban' (both), 'dismiss'
+  api.post('/admin/reports/resolve', auth, adminOnly, (req, res) => {
+    const { type, id, action, reason } = req.body || {};
+    const tid = num(id);
+    if (!TYPES.includes(type) || !tid || !['remove', 'ban', 'remove_ban', 'dismiss'].includes(action)) return bad(res, 'შეავსეთ ყველა ველი');
+    const owner = targetOwner(type, tid) || one(`SELECT target_user_id AS id FROM reports WHERE target_type = ? AND target_id = ? LIMIT 1`, type, tid)?.id;
+    if ((action === 'ban' || action === 'remove_ban') && owner) {
+      if (owner === req.user.id) return bad(res, 'საკუთარი თავის დარეპორტება შეუძლებელია');
+      banUser(owner, reason, req.user.id);
+    }
+    if (action === 'remove' || action === 'remove_ban') removeTarget(type, tid);
+    const status = action === 'dismiss' ? 'dismissed' : action === 'remove' ? 'removed' : 'banned';
+    run(`UPDATE reports SET status = ?, resolved_by = ?, resolved_at = datetime('now') WHERE status = 'open' AND target_type = ? AND target_id = ?`,
+      status, req.user.id, type, tid);
+    res.json({ ok: true });
+  });
+
+  api.get('/admin/users', auth, adminOnly, (req, res) => {
+    const q = `%${String(req.query.q || '').trim()}%`;
+    const filter = req.query.filter;
+    const where = filter === 'banned' ? 'AND banned_at IS NOT NULL' : filter === 'admins' ? "AND role = 'admin'" : '';
+    const rows = all(
+      `SELECT id, name, email, avatar, role, created_at, banned_at, ban_reason FROM users
+       WHERE (name LIKE ? OR email LIKE ?) ${where} ORDER BY id DESC LIMIT 100`, q, q,
+    );
+    res.json(rows.map((u) => ({
+      ...u,
+      role: isAdmin(u) ? 'admin' : 'user',
+      fromEnv: isAdmin({ email: u.email }) , // admin through ADMIN_EMAILS (can't be removed in the panel)
+      posts: one('SELECT COUNT(*) AS c FROM posts WHERE user_id = ?', u.id).c,
+      reports: one(`SELECT COUNT(*) AS c FROM reports WHERE target_user_id = ?`, u.id).c,
+    })));
+  });
+
+  api.post('/admin/users/:id/ban', auth, adminOnly, (req, res) => {
+    const id = num(req.params.id);
+    const u = one('SELECT * FROM users WHERE id = ?', id);
+    if (!u) return bad(res, 'მომხმარებელი ვერ მოიძებნა', 404);
+    if (id === req.user.id || isAdmin(u)) return bad(res, 'ადმინისტრატორის დაბლოკვა შეუძლებელია');
+    banUser(id, String(req.body?.reason || '').trim().slice(0, 300), req.user.id);
+    res.json({ ok: true });
+  });
+
+  api.post('/admin/users/:id/unban', auth, adminOnly, (req, res) => {
+    run('UPDATE users SET banned_at = NULL, ban_reason = NULL WHERE id = ?', num(req.params.id));
+    res.json({ ok: true });
+  });
+
+  api.post('/admin/users/:id/role', auth, adminOnly, (req, res) => {
+    const id = num(req.params.id);
+    const role = req.body?.role === 'admin' ? 'admin' : 'user';
+    if (id === req.user.id && role !== 'admin') return bad(res, 'საკუთარი უფლებების მოხსნა შეუძლებელია');
+    const u = one('SELECT * FROM users WHERE id = ?', id);
+    if (!u) return bad(res, 'მომხმარებელი ვერ მოიძებნა', 404);
+    if (u.banned_at && role === 'admin') return bad(res, 'ჯერ განბლოკეთ მომხმარებელი');
+    run('UPDATE users SET role = ? WHERE id = ?', role, id);
+    res.json({ ok: true });
+  });
+}

@@ -27,7 +27,9 @@ export async function api(path, { method = 'GET', body, form } = {}) {
   }
   const res = await fetch(`${BASE}/api${path}`, { method, headers, body: payload });
   const data = await res.json().catch(() => ({}));
-  if (res.status === 401 && token && !path.startsWith('/auth/')) window.dispatchEvent(new Event('tokapp:logout'));
+  if ((res.status === 401 || (res.status === 403 && data.banned)) && token && !path.startsWith('/auth/login')) {
+    window.dispatchEvent(new CustomEvent('tokapp:logout', { detail: data.banned ? data.error : null }));
+  }
   if (!res.ok) throw new Error(data.error || t('შეცდომა'));
   return data;
 }

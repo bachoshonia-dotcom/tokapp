@@ -6,6 +6,7 @@ import { useCalls } from '../calls';
 import { Composer, PostList } from '../components/Post';
 import { Avatar, Modal, Spinner } from '../components/ui';
 import { t } from '../i18n';
+import ReportDialog from '../components/Report';
 
 export function FriendButton({ userId, status, onChange }) {
   const set = (p) => p.then((r) => onChange(r.friendship));
@@ -45,6 +46,7 @@ export default function Profile() {
   const [params, setParams] = useSearchParams();
   const { user, setUser, online, showToast } = useApp();
   const [moreOpen, setMoreOpen] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const { startCall } = useCalls();
   const nav = useNavigate();
   const [profile, setProfile] = useState(null);
@@ -165,6 +167,7 @@ export default function Profile() {
                   <button className="btn" onClick={() => setMoreOpen((o) => !o)} aria-label={t('მეტი')}>⋯</button>
                   {moreOpen && (
                     <div className="dropdown card right" onMouseLeave={() => setMoreOpen(false)}>
+                      <button className="dropdown-item" onClick={() => { setMoreOpen(false); setReporting(true); }}>🚩 {t('დარეპორტება')}</button>
                       <button className="dropdown-item danger" onClick={block}>🚫 {t('დაბლოკვა')}</button>
                     </div>
                   )}
@@ -196,6 +199,7 @@ export default function Profile() {
         {tab === 'friends' && <main className="wide-col"><Friends /></main>}
         {tab === 'photos' && <main className="wide-col"><Photos /></main>}
       </div>
+      {reporting && <ReportDialog type="user" id={profile.id} onClose={() => setReporting(false)} />}
       {editing && isMe && <EditProfile profile={profile} onClose={() => setParams({})} onSaved={(u) => { setUser(u); setProfile((p) => ({ ...p, ...u })); }} />}
     </div>
   );

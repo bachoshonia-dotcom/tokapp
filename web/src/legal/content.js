@@ -29,6 +29,7 @@ export const LEGAL = {
           'თქვენს სახელს და პროფილის ფოტოს ხედავს TokApp-ის ყველა მომხმარებელი. პოსტებს ხედავს ის აუდიტორია, რომელსაც აირჩევთ (საჯარო / მეგობრები / მხოლოდ მე).',
           'მესიჯებს ხედავენ ჩატის მონაწილეები. სერვისის ადმინისტრატორს ტექნიკურად აქვს წვდომა სერვერზე შენახულ მონაცემებზე და იყენებს მას მხოლოდ სერვისის მუშაობის, უსაფრთხოების ან კანონის მოთხოვნის შემთხვევაში.',
           'დაბლოკილი ადამიანი ვეღარ ხედავს თქვენს პროფილს და ვერ გიკავშირდებათ.',
+          'რეპორტები: როცა რამეს არეპორტებთ, მიზეზს, კომენტარს და იმას, ვინ დაარეპორტა, ხედავენ მხოლოდ ადმინისტრატორები — დარეპორტებული ადამიანი ამას ვერ გაიგებს.',
         ]],
         ['მესამე მხარის სერვისები', [
           'ჰოსტინგი: Render.com — სერვერი და ფაილები შეიძლება მდებარეობდეს საქართველოს ფარგლებს გარეთ.',
@@ -73,6 +74,7 @@ export const LEGAL = {
         ]],
         ['მოდერაცია', [
           'შეგვიძლია წავშალოთ წესების დამრღვევი კონტენტი და შევზღუდოთ ან დავბლოკოთ ანგარიში.',
+          'წესების დარღვევა შეგიძლიათ დაარეპორტოთ პოსტის, კომენტარის ან პროფილის მენიუდან (🚩).',
           'დარღვევის შემთხვევაში დაბლოკეთ ადამიანი და შეგვატყობინეთ: ' + contact,
         ]],
         ['სერვისი', [
@@ -109,6 +111,7 @@ export const LEGAL = {
           'Your name and profile picture are visible to all TokApp users. Posts are visible to the audience you choose (Public / Friends / Only me).',
           'Messages are visible to the people in the chat. The service administrator technically has access to data stored on the server and uses it only to operate the service, for security, or when required by law.',
           'People you block can no longer see your profile or contact you.',
+          'Reports: when you report something, the reason, your comment and who reported it are visible only to administrators — the reported person is not told who reported them.',
         ]],
         ['Third-party services', [
           'Hosting: Render.com — servers and files may be located outside Georgia.',
@@ -153,6 +156,7 @@ export const LEGAL = {
         ]],
         ['Moderation', [
           'We may remove content that breaks these rules and restrict or suspend accounts.',
+          'You can report rule-breaking from the menu of any post, comment or profile (🚩).',
           'If someone breaks the rules, block them and tell us: ' + contact,
         ]],
         ['The service', [
