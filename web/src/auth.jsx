@@ -50,7 +50,7 @@ export function AppProvider({ children }) {
       showToast(`${n.actor?.name} ${notifText(n.type)}`);
     });
     s.on('message', (m) => { if (m.sender_id !== user.id) refreshCounts(); });
-    s.on('force_logout', () => window.dispatchEvent(new CustomEvent('tokapp:logout', { detail: t('ანგარიში დაბლოკილია ადმინისტრატორის მიერ') })));
+    s.on('force_logout', (e) => window.dispatchEvent(new CustomEvent('tokapp:logout', { detail: e?.deleted ? t('თქვენი ანგარიში წაიშალა ადმინისტრატორის მიერ') : t('ანგარიში დაბლოკილია ადმინისტრატორის მიერ') })));
     s.on('presence', ({ userId, online: on }) => setOnline((prev) => {
       const next = new Set(prev);
       on ? next.add(userId) : next.delete(userId);

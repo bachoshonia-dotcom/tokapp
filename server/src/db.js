@@ -214,6 +214,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS password_resets (
   expires_at INTEGER NOT NULL,
   used INTEGER NOT NULL DEFAULT 0
 )`);
+if (!userCols.includes('last_seen_at')) db.exec('ALTER TABLE users ADD COLUMN last_seen_at TEXT');
 if (!userCols.includes('role')) db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'");
 if (!userCols.includes('banned_at')) db.exec('ALTER TABLE users ADD COLUMN banned_at TEXT');
 if (!userCols.includes('ban_reason')) db.exec('ALTER TABLE users ADD COLUMN ban_reason TEXT');

@@ -43,6 +43,7 @@ const D = {
   'ადმინისტრატორის დაბლოკვა შეუძლებელია': { en: "Administrators can't be banned", ru: 'Нельзя заблокировать администратора', fr: 'Impossible de suspendre un administrateur', sk: 'Administrátora nie je možné zablokovať' },
   'საკუთარი უფლებების მოხსნა შეუძლებელია': { en: "You can't remove your own admin rights", ru: 'Нельзя снять права администратора с себя', fr: 'Vous ne pouvez pas retirer vos propres droits', sk: 'Nemôžete si odobrať vlastné práva' },
   'ჯერ განბლოკეთ მომხმარებელი': { en: 'Unban the user first', ru: 'Сначала разблокируйте пользователя', fr: "Réactivez d'abord l'utilisateur", sk: 'Najprv používateľa odblokujte' },
+  'ადმინისტრატორის წაშლა შეუძლებელია': { en: "Administrators can't be deleted", ru: 'Нельзя удалить администратора', fr: 'Impossible de supprimer un administrateur', sk: 'Administrátora nie je možné odstrániť' },
   // push notifications
   'გამოგიგზავნათ მეგობრობის მოთხოვნა': { en: 'sent you a friend request', ru: 'отправил(а) вам запрос в друзья', fr: "vous a envoyé une demande d'ami", sk: 'vám poslal(a) žiadosť o priateľstvo' },
   'დაეთანხმა თქვენს მეგობრობის მოთხოვნას': { en: 'accepted your friend request', ru: 'принял(а) ваш запрос в друзья', fr: "a accepté votre demande d'ami", sk: 'prijal(a) vašu žiadosť o priateľstvo' },

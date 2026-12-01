@@ -97,6 +97,7 @@ export function initRealtime(httpServer) {
     const id = socket.userId;
     socket.join(`user:${id}`);
     online.set(id, (online.get(id) || 0) + 1);
+    run(`UPDATE users SET last_seen_at = datetime('now') WHERE id = ?`, id);
     if (showsOnline(id)) io.emit('presence', { userId: id, online: true });
 
     // The app was opened from a call notification: show the call that is still ringing.
@@ -192,6 +193,7 @@ export function initRealtime(httpServer) {
 
     socket.on('disconnect', () => {
       online.set(id, (online.get(id) || 1) - 1);
+      run(`UPDATE users SET last_seen_at = datetime('now') WHERE id = ?`, id);
       if (!isOnline(id)) {
         io.emit('presence', { userId: id, online: false });
         const callId = userCall.get(id);

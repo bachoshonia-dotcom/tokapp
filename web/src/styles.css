@@ -671,3 +671,7 @@ h2 { font-size: 22px; } h3 { font-size: 18px; } h4 { color: var(--muted); font-s
 .admin-user:last-child { border-bottom: 0; }
 .admin-user-actions .btn { padding: 6px 10px; font-size: 13px; }
 @media (max-width: 700px) { .admin-page .page-head, .admin-page .stat-grid, .admin-page .tabs { padding-left: 12px; padding-right: 12px; } .admin-user-actions { width: 100%; } }
+.online-label { color: #16a34a; font-weight: 600; }
+.stat-btn { text-align: left; display: block; }
+.stat-btn .stat { height: 100%; border: 2px solid #22c55e33; }
+.stat-btn:hover .stat { border-color: #22c55e; }

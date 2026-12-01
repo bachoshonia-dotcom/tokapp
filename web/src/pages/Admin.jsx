@@ -18,7 +18,7 @@ function Stat({ icon, label, value, sub }) {
   );
 }
 
-function Overview({ goReports }) {
+function Overview({ goReports, goOnline }) {
   const [s, setS] = useState(null);
   useEffect(() => { api('/admin/stats').then(setS).catch(() => {}); }, []);
   if (!s) return <Spinner />;
@@ -28,6 +28,7 @@ function Overview({ goReports }) {
         <button className="card pad admin-alert" onClick={goReports}>🚩 {t('{n} განსახილველი რეპორტი', { n: s.openReports })} →</button>
       )}
       <div className="stat-grid">
+        <button className="stat-btn" onClick={goOnline}><Stat icon="🟢" label={t('ონლაინ ახლა')} value={s.online} sub={t('{n} აქტიური ბოლო 24 საათში', { n: s.active24h })} /></button>
         <Stat icon="👥" label={t('მომხმარებლები')} value={s.users} sub={t('+{n} ბოლო 7 დღეში', { n: s.newUsers7d })} />
         <Stat icon="🆕" label={t('ახალი დღეს')} value={s.newUsers1d} />
         <Stat icon="📝" label={t('პოსტები')} value={s.posts} sub={t('+{n} ბოლო 7 დღეში', { n: s.posts7d })} />
@@ -133,44 +134,66 @@ function Reports() {
   );
 }
 
-function Users() {
+function lastSeen(u) {
+  if (u.online) return <span className="online-label">🟢 {t('ონლაინ ახლა')}</span>;
+  if (!u.last_seen_at) return <span className="muted">{t('ბოლო აქტივობა უცნობია')}</span>;
+  return <span className="muted">{t('ბოლოს აქტიური: {time}', { time: timeAgo(u.last_seen_at) })}</span>;
+}
+
+function Users({ initialFilter = 'all' }) {
   const { user, showToast } = useApp();
   const [q, setQ] = useState('');
-  const [filter, setFilter] = useState('all');
-  const [list, setList] = useState(null);
-  const load = useCallback(() => {
-    api(`/admin/users?q=${encodeURIComponent(q)}&filter=${filter}`).then(setList).catch(() => setList([]));
+  const [filter, setFilter] = useState(initialFilter);
+  const [data, setData] = useState(null); // { total, online, users, nextOffset }
+  const [loadingMore, setLoadingMore] = useState(false);
+  const load = useCallback((silent) => {
+    if (!silent) setData(null);
+    api(`/admin/users?q=${encodeURIComponent(q)}&filter=${filter}`).then(setData).catch(() => setData({ total: 0, users: [], nextOffset: null }));
   }, [q, filter]);
-  useEffect(() => { const tm = setTimeout(load, 250); return () => clearTimeout(tm); }, [load]);
-  const run = async (path, body, msg) => {
-    try { await api(path, { method: 'POST', body }); showToast(msg); load(); } catch (e) { showToast(e.message); }
+  useEffect(() => { const tm = setTimeout(() => load(false), 250); return () => clearTimeout(tm); }, [load]);
+  // keep online status fresh while the list is open
+  useEffect(() => { const iv = setInterval(() => load(true), 20000); return () => clearInterval(iv); }, [load]);
+  const more = async () => {
+    setLoadingMore(true);
+    const next = await api(`/admin/users?q=${encodeURIComponent(q)}&filter=${filter}&offset=${data.nextOffset}`).catch(() => null);
+    if (next) setData((d) => ({ ...next, users: [...d.users, ...next.users] }));
+    setLoadingMore(false);
+  };
+  const run = async (path, body, msg, method = 'POST') => {
+    try { await api(path, { method, body }); showToast(msg); load(true); } catch (e) { showToast(e.message); }
   };
   const ban = (u) => {
     const reason = prompt(t('დაბლოკვის მიზეზი (მომხმარებელი დაინახავს):'), '');
     if (reason !== null) run(`/admin/users/${u.id}/ban`, { reason }, t('{name} დაიბლოკა', { name: u.name }));
+  };
+  const remove = (u) => {
+    if (!confirm(t('წავშალოთ {name}-ის ანგარიში სამუდამოდ? წაიშლება პოსტები, ფოტოები, ვიდეოები და მესიჯები. ამის გაუქმება შეუძლებელია.', { name: u.name }))) return;
+    run(`/admin/users/${u.id}`, undefined, t('{name}-ის ანგარიში წაიშალა', { name: u.name }), 'DELETE');
   };
   return (
     <>
       <div className="card pad col gap">
         <input className="search-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('სახელი ან ელ-ფოსტა')} aria-label={t('ძებნა')} />
         <div className="tabs">
-          {[['all', t('ყველა')], ['banned', t('დაბლოკილი')], ['admins', t('ადმინისტრატორები')]].map(([k, l]) => (
+          {[['all', t('ყველა')], ['online', `🟢 ${t('ონლაინ')}`], ['banned', t('დაბლოკილი')], ['admins', t('ადმინისტრატორები')]].map(([k, l]) => (
             <button key={k} className={filter === k ? 'active' : ''} onClick={() => setFilter(k)}>{l}</button>
           ))}
         </div>
+        {data && <div className="muted small">{t('ნაპოვნია: {n}', { n: data.total })} · 🟢 {t('ონლაინ ახლა: {n}', { n: data.online })}</div>}
       </div>
-      {!list ? <Spinner /> : list.length === 0 ? <Empty icon="🔍">{t('ვერაფერი მოიძებნა')}</Empty> : (
+      {!data ? <Spinner /> : data.users.length === 0 ? <Empty icon="🔍">{filter === 'online' ? t('ახლა ონლაინ არავინაა') : t('ვერაფერი მოიძებნა')}</Empty> : (
         <div className="card admin-users">
-          {list.map((u) => (
+          {data.users.map((u) => (
             <div key={u.id} className="admin-user">
-              <Avatar user={u} size={44} />
+              <Avatar user={u} size={44} online={u.online} />
               <div className="grow ellipsis">
                 <div className="row gap wrap">
                   <Link to={`/profile/${u.id}`} className="strong">{u.name}</Link>
                   {u.role === 'admin' && <span className="pill">🛡️ {t('ადმინი')}</span>}
                   {u.banned_at && <span className="pill danger-pill">⛔ {t('დაბლოკილი')}</span>}
                 </div>
-                <div className="muted small ellipsis">{u.email} · {t('{n} პოსტი', { n: u.posts })} · {t('{n} რეპორტი', { n: u.reports })} · {timeAgo(u.created_at)}</div>
+                <div className="small">{lastSeen(u)}</div>
+                <div className="muted small ellipsis">{u.email} · {t('{n} პოსტი', { n: u.posts })} · {t('{n} რეპორტი', { n: u.reports })} · {t('რეგისტრაცია: {time}', { time: timeAgo(u.created_at) })}</div>
                 {u.banned_at && u.ban_reason && <div className="small">⛔ {u.ban_reason}</div>}
               </div>
               {u.id !== user.id && (
@@ -181,10 +204,14 @@ function Users() {
                   {!u.banned_at && !u.fromEnv && (u.role === 'admin'
                     ? <button className="btn" onClick={() => confirm(t('მოვუხსნათ ადმინის უფლებები?')) && run(`/admin/users/${u.id}/role`, { role: 'user' }, t('შესრულდა'))}>{t('ადმინის მოხსნა')}</button>
                     : <button className="btn" onClick={() => confirm(t('მივცეთ ადმინის უფლებები {name}-ს?', { name: u.name })) && run(`/admin/users/${u.id}/role`, { role: 'admin' }, t('შესრულდა'))}>🛡️ {t('ადმინად დანიშვნა')}</button>)}
+                  {u.role !== 'admin' && <button className="btn danger-btn" onClick={() => remove(u)}>🗑️ {t('წაშლა')}</button>}
                 </div>
               )}
             </div>
           ))}
+          {data.nextOffset !== null && (
+            <div className="pad center"><button className="btn" disabled={loadingMore} onClick={more}>{loadingMore ? t('იტვირთება…') : t('მეტის ჩვენება')}</button></div>
+          )}
         </div>
       )}
     </>
@@ -194,6 +221,7 @@ function Users() {
 export default function Admin() {
   const { user } = useApp();
   const [tab, setTab] = useState('overview');
+  const [userFilter, setUserFilter] = useState('all');
   if (user.role !== 'admin') return <Navigate to="/" replace />;
   return (
     <div className="page admin-page">
@@ -201,13 +229,13 @@ export default function Admin() {
         <h2>🛡️ {t('ადმინისტრატორის პანელი')}</h2>
         <div className="tabs">
           {[['overview', t('მიმოხილვა')], ['reports', t('რეპორტები')], ['users', t('მომხმარებლები')]].map(([k, l]) => (
-            <button key={k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>{l}</button>
+            <button key={k} className={tab === k ? 'active' : ''} onClick={() => { if (k === 'users') setUserFilter('all'); setTab(k); }}>{l}</button>
           ))}
         </div>
       </div>
-      {tab === 'overview' && <Overview goReports={() => setTab('reports')} />}
+      {tab === 'overview' && <Overview goReports={() => setTab('reports')} goOnline={() => { setUserFilter('online'); setTab('users'); }} />}
       {tab === 'reports' && <Reports />}
-      {tab === 'users' && <Users />}
+      {tab === 'users' && <Users key={userFilter} initialFilter={userFilter} />}
     </div>
   );
 }

@@ -15,6 +15,7 @@ import { removeSubscription, saveSubscription, sendPush, VAPID_PUBLIC_KEY } from
 import { LANGS, normLang, tr } from './i18n.js';
 import { registerChat } from './chat.js';
 import { registerAdmin } from './admin.js';
+import { deleteAccount } from './account.js';
 import crypto from 'node:crypto';
 import { sendMail } from './mail.js';
 
@@ -158,22 +159,7 @@ api.put('/users/me/password', auth, (req, res) => {
 
 api.delete('/users/me', auth, (req, res) => {
   if (!bcrypt.compareSync(req.body?.password || '', req.user.password_hash)) return bad(res, 'არასწორი პაროლი', 403);
-  const me = req.user.id;
-  // collect the user's uploaded files before the rows disappear
-  const files = [
-    req.user.avatar, req.user.cover,
-    ...all('SELECT image, video FROM posts WHERE user_id = ?', me).flatMap((p) => [p.image, p.video]),
-    ...all('SELECT image FROM stories WHERE user_id = ?', me).map((s) => s.image),
-    ...all('SELECT image, audio FROM messages WHERE sender_id = ?', me).flatMap((m) => [m.image, m.audio]),
-    ...all('SELECT cover FROM groups WHERE owner_id = ?', me).map((g) => g.cover),
-  ].filter((u) => typeof u === 'string' && u.startsWith('/uploads/'));
-  run('DELETE FROM users WHERE id = ?', me); // posts, messages, friendships etc. go with it (ON DELETE CASCADE)
-  for (const u of new Set(files)) {
-    const file = path.join(UPLOAD_DIR, path.basename(u));
-    // a shared post may point at the same file; keep files still referenced elsewhere
-    const used = one('SELECT 1 FROM posts WHERE image = ? OR video = ? UNION SELECT 1 FROM users WHERE avatar = ? OR cover = ? LIMIT 1', u, u, u, u);
-    if (!used) fs.rm(file, { force: true }, () => {});
-  }
+  deleteAccount(req.user.id);
   res.json({ ok: true });
 });
 

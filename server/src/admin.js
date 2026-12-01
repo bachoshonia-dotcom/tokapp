@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { one, all, run } from './db.js';
 import { auth, adminOnly, brief, hydratePosts, UPLOAD_DIR, isAdmin } from './util.js';
-import { emitTo } from './realtime.js';
+import { emitTo, isOnline, onlineIds } from './realtime.js';
+import { deleteAccount } from './account.js';
 
 const num = (v) => Number.parseInt(v, 10);
 export const REPORT_REASONS = ['spam', 'harassment', 'hate', 'nudity', 'violence', 'fake', 'other'];
@@ -88,6 +89,8 @@ export function registerAdmin(api, { bad }) {
       groups: c('SELECT COUNT(*) AS c FROM groups'),
       chats: c('SELECT COUNT(*) AS c FROM chats'),
       openReports: c(`SELECT COUNT(DISTINCT target_type || ':' || target_id) AS c FROM reports WHERE status = 'open'`),
+      online: onlineIds().length,
+      active24h: c(`SELECT COUNT(*) AS c FROM users WHERE last_seen_at > datetime('now', '-1 day')`),
     });
   });
 
@@ -135,21 +138,53 @@ export function registerAdmin(api, { bad }) {
     res.json({ ok: true });
   });
 
+  // filter: all | online | banned | admins ; paginated with offset
   api.get('/admin/users', auth, adminOnly, (req, res) => {
     const q = `%${String(req.query.q || '').trim()}%`;
     const filter = req.query.filter;
-    const where = filter === 'banned' ? 'AND banned_at IS NOT NULL' : filter === 'admins' ? "AND role = 'admin'" : '';
+    const offset = Math.max(0, num(req.query.offset) || 0);
+    const PAGE = 50;
+    const params = [q, q];
+    let where = '(name LIKE ? OR email LIKE ?)';
+    if (filter === 'banned') where += ' AND banned_at IS NOT NULL';
+    if (filter === 'admins') where += " AND role = 'admin'";
+    if (filter === 'online') {
+      const ids = onlineIds();
+      where += ` AND id IN (${ids.map(() => '?').join(',') || 'NULL'})`;
+      params.push(...ids);
+    }
+    const total = one(`SELECT COUNT(*) AS c FROM users WHERE ${where}`, ...params).c;
+    // online people first, then newest
     const rows = all(
-      `SELECT id, name, email, avatar, role, created_at, banned_at, ban_reason FROM users
-       WHERE (name LIKE ? OR email LIKE ?) ${where} ORDER BY id DESC LIMIT 100`, q, q,
+      `SELECT id, name, email, avatar, role, created_at, banned_at, ban_reason, last_seen_at FROM users WHERE ${where} ORDER BY id DESC`, ...params,
     );
-    res.json(rows.map((u) => ({
-      ...u,
-      role: isAdmin(u) ? 'admin' : 'user',
-      fromEnv: isAdmin({ email: u.email }) , // admin through ADMIN_EMAILS (can't be removed in the panel)
-      posts: one('SELECT COUNT(*) AS c FROM posts WHERE user_id = ?', u.id).c,
-      reports: one(`SELECT COUNT(*) AS c FROM reports WHERE target_user_id = ?`, u.id).c,
-    })));
+    rows.sort((a, b) => isOnline(b.id) - isOnline(a.id));
+    const page = rows.slice(offset, offset + PAGE);
+    res.json({
+      total,
+      online: onlineIds().length,
+      nextOffset: offset + PAGE < rows.length ? offset + PAGE : null,
+      users: page.map((u) => ({
+        ...u,
+        online: isOnline(u.id),
+        role: isAdmin(u) ? 'admin' : 'user',
+        fromEnv: isAdmin({ email: u.email }), // admin through ADMIN_EMAILS (can't be changed in the panel)
+        posts: one('SELECT COUNT(*) AS c FROM posts WHERE user_id = ?', u.id).c,
+        reports: one('SELECT COUNT(*) AS c FROM reports WHERE target_user_id = ?', u.id).c,
+      })),
+    });
+  });
+
+  // delete an account for good (posts, photos, videos, messages…)
+  api.delete('/admin/users/:id', auth, adminOnly, (req, res) => {
+    const id = num(req.params.id);
+    const u = one('SELECT * FROM users WHERE id = ?', id);
+    if (!u) return bad(res, 'მომხმარებელი ვერ მოიძებნა', 404);
+    if (id === req.user.id || isAdmin(u)) return bad(res, 'ადმინისტრატორის წაშლა შეუძლებელია');
+    emitTo(id, 'force_logout', { deleted: true });
+    run('UPDATE users SET token_version = token_version + 1 WHERE id = ?', id);
+    deleteAccount(id);
+    res.json({ ok: true });
   });
 
   api.post('/admin/users/:id/ban', auth, adminOnly, (req, res) => {
