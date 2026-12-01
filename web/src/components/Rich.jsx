@@ -29,7 +29,69 @@ export function encodeMentions(text = '', mentions = []) {
   return out;
 }
 
-export function RichText({ text, className, as: Tag = 'p' }) {
+// YouTube / TikTok links that can play inside the app (same rules as the server).
+export function parseEmbed(raw) {
+  let u;
+  try { u = new URL(raw); } catch { return null; }
+  const host = u.hostname.toLowerCase().replace(/^(www|m|music)\./, '');
+  const yt = /^[A-Za-z0-9_-]{11}$/;
+  const tv = u.searchParams.get('t') || u.searchParams.get('start') || '';
+  const tm = tv.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/);
+  const start = tm ? (Number(tm[1] || 0) * 3600) + (Number(tm[2] || 0) * 60) + Number(tm[3] || 0) : 0;
+  if (host === 'youtu.be') { const id = u.pathname.slice(1).split('/')[0]; return yt.test(id) ? { provider: 'youtube', id, vertical: false, start } : null; }
+  if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+    const v = u.searchParams.get('v');
+    if (u.pathname === '/watch' && yt.test(v || '')) return { provider: 'youtube', id: v, vertical: false, start };
+    const m = u.pathname.match(/^\/(shorts|embed|live|v)\/([A-Za-z0-9_-]{11})/);
+    return m ? { provider: 'youtube', id: m[2], vertical: m[1] === 'shorts', start } : null;
+  }
+  if (host === 'tiktok.com') { const m = u.pathname.match(/\/(?:video|v)\/(\d{8,25})/); if (m) return { provider: 'tiktok', id: m[1], vertical: true, start: 0 }; }
+  return null;
+}
+const URL_ONE = /https?:\/\/[^\s<>"'()]+[^\s<>"'().,!?;:]/i;
+export const firstUrlIn = (text = '') => (String(text).replace(MENTION, '').match(URL_ONE) || [])[0] || null;
+
+// The video to play for a post: from the server's preview, or straight from the link (older posts).
+export function postEmbed(post) {
+  if (post.image || post.video || post.shared) return null;
+  const lp = post.link_preview;
+  if (lp?.embed) return { ...lp.embed, url: lp.url, title: lp.title, author: lp.description, thumb: lp.image };
+  const url = firstUrlIn(post.content);
+  const e = url && parseEmbed(url);
+  return e ? { ...e, url, thumb: e.provider === 'youtube' ? `https://i.ytimg.com/vi/${e.id}/hqdefault.jpg` : null } : null;
+}
+
+// Plays YouTube / TikTok right in the post. Nothing loads from those sites until play is pressed.
+export function VideoEmbed({ e }) {
+  const [playing, setPlaying] = useState(false);
+  const src = e.provider === 'youtube'
+    ? `https://www.youtube-nocookie.com/embed/${e.id}?autoplay=1&playsinline=1&rel=0&modestbranding=1${e.start ? `&start=${e.start}` : ''}`
+    : `https://www.tiktok.com/player/v1/${e.id}?autoplay=1&music_info=1&description=1&rel=0&native_context_menu=0`;
+  return (
+    <div className={`video-embed ${e.vertical ? 'vertical' : ''} ${e.provider}`}>
+      <div className="ve-frame">
+        {playing
+          ? <iframe src={src} title={e.title || e.provider} allow="autoplay; encrypted-media; picture-in-picture; fullscreen; clipboard-write" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+          : (
+            <button className="ve-poster" onClick={() => setPlaying(true)} aria-label={`▶ ${e.title || e.provider}`}>
+              {e.thumb && <img src={e.thumb} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(ev) => { ev.currentTarget.style.display = 'none'; }} />}
+              <span className="ve-play" aria-hidden="true">▶</span>
+              <span className="ve-badge">{e.provider === 'youtube' ? 'YouTube' : 'TikTok'}</span>
+            </button>
+          )}
+      </div>
+      {(e.title || e.author) && (
+        <a className="ve-caption" href={e.url} target="_blank" rel="noopener noreferrer nofollow">
+          {e.title && <strong>{e.title}</strong>}
+          {e.author && <span className="muted small">{e.author}</span>}
+        </a>
+      )}
+    </div>
+  );
+}
+
+export function RichText({ text, className, as: Tag = 'p', hideUrl }) {
+  if (hideUrl) text = String(text || '').split(hideUrl).join('').replace(/[ \t]+\n/g, '\n').trim();
   if (!text) return null;
   const parts = [];
   let last = 0; let k = 0;

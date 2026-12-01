@@ -724,4 +724,5 @@ export default {
   "ფოტოები: {d}/{n}": "Photos : {d}/{n}",
   "ვიდეოები რიგში: {n}": "Vidéos en file d'attente : {n}",
   "დაზოგილია: {size}": "Économisé : {size}",
+  "ვიდეო ჩაიტვირთება პოსტშივე": "La vidéo sera lue directement dans la publication",
 };

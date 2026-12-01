@@ -6,7 +6,7 @@ import { FEELINGS, PRIVACY, REACTIONS, timeAgo } from '../util';
 import { Avatar, Icon, Modal } from './ui';
 import { t } from '../i18n';
 import ReportDialog from './Report';
-import { decodeMentions, encodeMentions, LinkPreview, MentionInput, RichText } from './Rich';
+import { decodeMentions, encodeMentions, LinkPreview, MentionInput, postEmbed, RichText, VideoEmbed } from './Rich';
 import PhotoViewer from './PhotoViewer';
 
 const URL_RE = /\bhttps?:\/\/[^\s<>"'()]+[^\s<>"'().,!?;:]/i;
@@ -90,7 +90,10 @@ export function Composer({ onPost, groupId, page, placeholder }) {
   const fileRef = useRef();
   const [preview, setPreview] = useState(null);
   const isVideo = !!file?.type.startsWith('video/');
-  const linkPrev = useLinkPreview(content, !!file);
+  const fetchedPrev = useLinkPreview(content, !!file);
+  // a YouTube/TikTok link shows right away, even before the preview arrives
+  const typedEmbed = !file ? postEmbed({ content }) : null;
+  const linkPrev = fetchedPrev || (typedEmbed && { url: typedEmbed.url, site: typedEmbed.provider === 'youtube' ? 'YouTube' : 'TikTok', title: `▶ ${t('ვიდეო ჩაიტვირთება პოსტშივე')}`, image: typedEmbed.thumb });
   const pollOk = !poll || poll.filter((o) => o.trim()).length >= 2;
   useEffect(() => {
     if (!file) { setPreview(null); return undefined; }
@@ -363,9 +366,9 @@ function SharedInner({ shared }) {
           <div><AuthorName post={shared} />
             <div className="muted small"><Link to={`/post/${shared.id}`}>{timeAgo(shared.created_at)}</Link></div></div>
         </div>
-        <RichText text={shared.content} className="post-text" />
+        <RichText text={shared.content} className="post-text" hideUrl={postEmbed(shared)?.url} />
         {shared.poll && <p className="muted small">📊 {t('გამოკითხვა')} · {t('{n} ხმა', { n: shared.poll.total })}</p>}
-        {!shared.image && !shared.video && <LinkPreview p={shared.link_preview} compact />}
+        {postEmbed(shared) ? <VideoEmbed e={postEmbed(shared)} /> : !shared.image && !shared.video && <LinkPreview p={shared.link_preview} compact />}
       </div>
     </div>
   );
@@ -415,6 +418,7 @@ export function PostCard({ post: initial, onDelete, onShared, expanded }) {
   const changePrivacy = async (privacy) => { setMenu(false); setPost(await api(`/posts/${post.id}`, { method: 'PUT', body: { privacy } })); };
   const mine = post.user_id === user.id;
   const r = post.myReaction ? REACTIONS[post.myReaction] : null;
+  const embed = postEmbed(post);
 
   return (
     <article className="card post">
@@ -454,11 +458,11 @@ export function PostCard({ post: initial, onDelete, onShared, expanded }) {
         </div>
       ) : post.content && (AUTO_POSTS.includes(post.content)
         ? <p className="post-text">{t(post.content)}</p>
-        : <RichText text={post.content} className={`post-text ${!post.image && !post.shared && !post.poll && !post.link_preview && post.content.length < 90 ? 'big' : ''}`} />)}
+        : <RichText text={post.content} hideUrl={embed?.url} className={`post-text ${!post.image && !post.shared && !post.poll && !post.link_preview && !embed && post.content.length < 90 ? 'big' : ''}`} />)}
       <Poll post={post} onChange={setPost} />
       {post.image && <img className="post-image clickable" src={media(post.image)} alt="" loading="lazy" onClick={() => setViewer(true)} />}
       {post.video && <video className="post-video" src={media(post.video)} controls playsInline preload="metadata" />}
-      {!post.image && !post.video && !post.shared && <LinkPreview p={post.link_preview} />}
+      {embed ? <VideoEmbed e={embed} /> : !post.image && !post.video && !post.shared && <LinkPreview p={post.link_preview} />}
       {viewer && <PhotoViewer src={post.image} post={post} onClose={() => { setViewer(false); api(`/posts/${post.id}`).then(setPost).catch(() => {}); }} />}
       <SharedInner shared={post.shared} />
       <ReactionSummary post={post} onClick={() => setShowReactions(true)} />

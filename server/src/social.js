@@ -46,7 +46,87 @@ function safeLookup(hostname, options, cb) {
   });
 }
 
-function fetchHtml(url, redirects = 3) {
+// ---------- video links that play inside the app (YouTube, TikTok) ----------
+// Returns { provider, id, vertical, start } or null. Short TikTok links are resolved by the caller.
+export function parseEmbed(raw) {
+  let u;
+  try { u = new URL(raw); } catch { return null; }
+  const host = u.hostname.toLowerCase().replace(/^(www|m|music)\./, '');
+  const yt = /^[A-Za-z0-9_-]{11}$/;
+  const start = (() => {
+    const v = u.searchParams.get('t') || u.searchParams.get('start') || '';
+    const m = v.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/);
+    if (!m) return 0;
+    return (Number(m[1] || 0) * 3600) + (Number(m[2] || 0) * 60) + Number(m[3] || 0);
+  })();
+  if (host === 'youtu.be') {
+    const id = u.pathname.slice(1).split('/')[0];
+    return yt.test(id) ? { provider: 'youtube', id, vertical: false, start } : null;
+  }
+  if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+    const v = u.searchParams.get('v');
+    if (u.pathname === '/watch' && yt.test(v || '')) return { provider: 'youtube', id: v, vertical: false, start };
+    const m = u.pathname.match(/^\/(shorts|embed|live|v)\/([A-Za-z0-9_-]{11})/);
+    if (m) return { provider: 'youtube', id: m[2], vertical: m[1] === 'shorts', start };
+    return null;
+  }
+  if (host === 'tiktok.com') {
+    const m = u.pathname.match(/\/(?:video|v)\/(\d{8,25})/);
+    if (m) return { provider: 'tiktok', id: m[1], vertical: true, start: 0 };
+  }
+  return null;
+}
+const isShortTikTok = (raw) => { try { const u = new URL(raw); return /^(vm|vt)\.tiktok\.com$/i.test(u.hostname) || (/tiktok\.com$/i.test(u.hostname) && u.pathname.startsWith('/t/')); } catch { return false; } };
+
+// Follows redirects without reading pages (for vm.tiktok.com/… short links).
+function resolveRedirects(url, hops = 5) {
+  return new Promise((resolve) => {
+    let u;
+    try { u = new URL(url); } catch { return resolve(url); }
+    if (!['http:', 'https:'].includes(u.protocol)) return resolve(url);
+    const lib = u.protocol === 'https:' ? https : http;
+    const req = lib.request(u, { method: 'GET', lookup: safeLookup, timeout: 5000, headers: { 'User-Agent': 'Mozilla/5.0 (compatible; TokAppBot/1.0)' } }, (res) => {
+      res.resume();
+      if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && hops > 0) {
+        resolve(resolveRedirects(new URL(res.headers.location, u).toString(), hops - 1));
+      } else resolve(u.toString());
+      req.destroy();
+    });
+    req.on('timeout', () => req.destroy());
+    req.on('error', () => resolve(u.toString()));
+    req.end();
+  });
+}
+
+async function fetchJson(url) {
+  const { html } = await fetchHtml(url, 3, /json/i);
+  return JSON.parse(html);
+}
+
+async function embedPreview(url) {
+  let target = url;
+  if (isShortTikTok(url)) target = await resolveRedirects(url);
+  const embed = parseEmbed(target);
+  if (!embed) return null;
+  const data = {
+    url, title: '', description: '', host: embed.provider === 'youtube' ? 'youtube.com' : 'tiktok.com',
+    site: embed.provider === 'youtube' ? 'YouTube' : 'TikTok',
+    image: embed.provider === 'youtube' ? `https://i.ytimg.com/vi/${embed.id}/hqdefault.jpg` : null,
+    embed,
+  };
+  // official oEmbed: title, author and thumbnail
+  try {
+    const o = await fetchJson(embed.provider === 'youtube'
+      ? `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${embed.id}`)}`
+      : `https://www.tiktok.com/oembed?url=${encodeURIComponent(`https://www.tiktok.com/@_/video/${embed.id}`)}`);
+    data.title = String(o.title || '').slice(0, 200);
+    data.description = String(o.author_name || '').slice(0, 120);
+    if (o.thumbnail_url && String(o.thumbnail_url).startsWith('https://')) data.image = o.thumbnail_url;
+  } catch { /* the player works without it */ }
+  return data;
+}
+
+function fetchHtml(url, redirects = 3, typeRe = /text\/html|xhtml/i) {
   return new Promise((resolve, reject) => {
     let u;
     try { u = new URL(url); } catch { return reject(new Error('bad url')); }
@@ -60,9 +140,9 @@ function fetchHtml(url, redirects = 3) {
     }, (res) => {
       if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && redirects > 0) {
         res.resume();
-        return resolve(fetchHtml(new URL(res.headers.location, u).toString(), redirects - 1));
+        return resolve(fetchHtml(new URL(res.headers.location, u).toString(), redirects - 1, typeRe));
       }
-      if (res.statusCode !== 200 || !/text\/html|xhtml/i.test(res.headers['content-type'] || '')) { res.resume(); return reject(new Error('not html')); }
+      if (res.statusCode !== 200 || !typeRe.test(res.headers['content-type'] || '')) { res.resume(); return reject(new Error('not html')); }
       let size = 0; const chunks = [];
       res.on('data', (c) => {
         size += c.length; chunks.push(c);
@@ -113,6 +193,9 @@ export async function linkPreview(url) {
   if (cached && Date.now() - cached.fetched_at < 24 * 3600 * 1000) return cached.data ? JSON.parse(cached.data) : null;
   let data = null;
   try {
+    data = await embedPreview(url);
+  } catch { data = null; }
+  if (!data) try {
     const { html, finalUrl } = await fetchHtml(url);
     data = parseMeta(html, finalUrl);
     if (data) data.url = url; // keep the link the person wrote

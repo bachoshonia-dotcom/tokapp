@@ -906,3 +906,19 @@ span.msg-card { padding: 8px 10px; }
 .optimize { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 .optimize p { margin: 0 0 6px; }
 .accent { color: var(--accent); }
+
+/* ---------- YouTube / TikTok player in posts ---------- */
+.video-embed { margin: 4px 0 6px; }
+.ve-frame { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; }
+.video-embed.vertical .ve-frame { aspect-ratio: 9 / 16; width: min(100%, 360px, calc(70vh * 9 / 16)); margin: 0 auto; border-radius: 12px; overflow: hidden; }
+.video-embed.tiktok.vertical .ve-frame { aspect-ratio: 9 / 16.5; }
+.ve-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.ve-poster { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; display: grid; place-items: center; background: linear-gradient(135deg, #1b1724, #2a1f3d); cursor: pointer; }
+.ve-poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ve-play { position: relative; width: 68px; height: 48px; border-radius: 14px; background: rgba(0,0,0,.72); color: #fff; font-size: 22px; display: grid; place-items: center; transition: transform .15s, background .15s; }
+.youtube .ve-play { background: #ff0033; }
+.ve-poster:hover .ve-play { transform: scale(1.08); }
+.ve-badge { position: absolute; left: 10px; bottom: 10px; background: rgba(0,0,0,.65); color: #fff; font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 6px; }
+.ve-caption { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px 4px; color: inherit; }
+.ve-caption strong { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.shared .video-embed { margin: 0; }

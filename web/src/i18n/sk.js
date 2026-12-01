@@ -724,4 +724,5 @@ export default {
   "ფოტოები: {d}/{n}": "Fotky: {d}/{n}",
   "ვიდეოები რიგში: {n}": "Videá v poradí: {n}",
   "დაზოგილია: {size}": "Ušetrené: {size}",
+  "ვიდეო ჩაიტვირთება პოსტშივე": "Video sa prehrá priamo v príspevku",
 };

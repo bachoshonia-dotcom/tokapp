@@ -724,4 +724,5 @@ export default {
   "ფოტოები: {d}/{n}": "Photos: {d}/{n}",
   "ვიდეოები რიგში: {n}": "Videos in queue: {n}",
   "დაზოგილია: {size}": "Saved: {size}",
+  "ვიდეო ჩაიტვირთება პოსტშივე": "The video will play right in the post",
 };
