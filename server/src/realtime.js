@@ -2,6 +2,20 @@ import crypto from 'node:crypto';
 import { Server } from 'socket.io';
 import { verifyToken, brief } from './util.js';
 import { one, run } from './db.js';
+import { sendPush } from './push.js';
+
+const NOTIF_TEXT = {
+  friend_request: 'გამოგიგზავნათ მეგობრობის მოთხოვნა',
+  friend_accept: 'დაეთანხმა თქვენს მეგობრობის მოთხოვნას',
+  reaction: 'რეაგირება მოახდინა თქვენს პოსტზე',
+  comment: 'დააკომენტარა თქვენი პოსტი',
+  reply: 'გიპასუხათ კომენტარზე',
+  comment_like: 'მოიწონა თქვენი კომენტარი',
+  share: 'გააზიარა თქვენი პოსტი',
+  group_join: 'შეუერთდა თქვენს ჯგუფს',
+  group_invite: 'მოგიწვიათ ჯგუფში',
+};
+const notifUrl = (n) => (n.post_id ? `/post/${n.post_id}` : n.group_id ? `/groups/${n.group_id}` : n.type === 'friend_request' ? '/friends' : `/profile/${n.actor_id}`);
 
 let io = null;
 const online = new Map(); // userId -> number of sockets
@@ -22,6 +36,10 @@ export function notify(userId, actorId, type, { postId = null, groupId = null } 
   const n = one('SELECT * FROM notifications WHERE id = ?', info.lastInsertRowid);
   n.actor = brief(one('SELECT id, name, avatar FROM users WHERE id = ?', actorId));
   emitTo(userId, 'notification', n);
+  sendPush(userId, {
+    kind: 'notification', title: 'TokApp', body: `${n.actor?.name || ''} ${NOTIF_TEXT[type] || ''}`.trim(),
+    icon: n.actor?.avatar || null, url: notifUrl(n), tag: `notif-${n.id}`,
+  });
 }
 
 // ---------- Calls (WebRTC signaling) ----------
@@ -48,6 +66,13 @@ function finishCall(call, status) {
     emitTo(uid, 'call:ended', { callId: call.id, status: final, duration });
     emitTo(uid, 'message', { ...msg, sender });
   }
+  // replace the "incoming call" notification on the callee's phone
+  sendPush(call.to, final === 'completed'
+    ? { kind: 'call-ended', tag: `call-${call.id}`, close: true }
+    : {
+      kind: 'missed-call', title: sender?.name || 'TokApp', body: call.video ? '🎥 გამოტოვებული ვიდეოზარი' : '📞 გამოტოვებული ზარი',
+      icon: sender?.avatar || null, url: `/messages/${call.from}`, tag: `call-${call.id}`,
+    });
 }
 
 export function initRealtime(httpServer) {
@@ -63,6 +88,13 @@ export function initRealtime(httpServer) {
     socket.join(`user:${id}`);
     online.set(id, (online.get(id) || 0) + 1);
     io.emit('presence', { userId: id, online: true });
+
+    // The app was opened from a call notification: show the call that is still ringing.
+    const ringing = calls.get(userCall.get(id));
+    if (ringing && ringing.to === id && !ringing.acceptedAt) {
+      const caller = brief(one('SELECT id, name, avatar FROM users WHERE id = ?', ringing.from));
+      socket.emit('call:incoming', { callId: ringing.id, from: caller, video: ringing.video });
+    }
 
     socket.on('typing', ({ to, typing }) => emitTo(Number(to), 'typing', { from: id, typing: !!typing }));
 
@@ -84,6 +116,11 @@ export function initRealtime(httpServer) {
       call.timer = setTimeout(() => finishCall(call, 'missed'), RING_TIMEOUT_MS);
       const caller = brief(one('SELECT id, name, avatar FROM users WHERE id = ?', id));
       emitTo(target, 'call:incoming', { callId: call.id, from: caller, video: call.video });
+      // wakes the phone when the app is minimized or closed
+      sendPush(target, {
+        kind: 'call', title: caller.name, body: call.video ? '🎥 შემომავალი ვიდეოზარი…' : '📞 შემომავალი ზარი…',
+        icon: caller.avatar || null, url: `/messages/${id}`, tag: `call-${call.id}`, requireInteraction: true, renotify: true,
+      }, { ttl: Math.ceil(RING_TIMEOUT_MS / 1000), urgency: 'high' });
       reply({ callId: call.id });
     });
 

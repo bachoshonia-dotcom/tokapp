@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useApp } from '../auth';
 import { api } from '../api';
+import { enablePush, pushState } from '../push';
 import { Avatar, Icon } from './ui';
 
 function TopBar() {
-  const { user, unreadNotifs, unreadMessages, logout } = useApp();
+  const { user, unreadNotifs, unreadMessages, logout, showToast } = useApp();
   const [q, setQ] = useState('');
   const [menu, setMenu] = useState(false);
   const nav = useNavigate();
@@ -44,6 +45,7 @@ function TopBar() {
               <Link to={`/profile/${user.id}`} className="dropdown-item strong"><Avatar user={user} size={36} link={false} /> {user.name}</Link>
               <hr />
               <Link to="/saved" className="dropdown-item">🔖 შენახული</Link>
+              {pushState() === 'default' && <button className="dropdown-item" onClick={() => enablePush().then((r) => showToast(r === 'granted' ? 'შეტყობინებები ჩართულია 🔔' : 'შეტყობინებები არ ჩაირთო')).catch(() => {})}>🔔 შეტყობინებების ჩართვა</button>}
               <Link to={`/profile/${user.id}?edit=1`} className="dropdown-item">⚙️ პროფილის რედაქტირება</Link>
               <button className="dropdown-item" onClick={logout}>🚪 გასვლა</button>
             </div>

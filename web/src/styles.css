@@ -505,3 +505,8 @@ h2 { font-size: 22px; } h3 { font-size: 18px; } h4 { color: var(--muted); font-s
 .call-log.missed .call-log-icon { background: #fee2e2; }
 .call-log .small { color: var(--muted); }
 .small-btn { padding: 5px 10px; font-size: 13px; background: var(--card); width: 100%; }
+
+/* push prompt */
+.push-prompt { display: flex; gap: 12px; padding: 14px 16px; border-left: 4px solid var(--accent); }
+.push-prompt p { margin: 4px 0 10px; }
+.push-icon { font-size: 28px; }

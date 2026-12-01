@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { api, connectSocket, getToken, setToken } from './api';
 import { NOTIF_TEXT } from './util';
+import { disablePush, syncPush } from './push';
 
 const Ctx = createContext(null);
 export const useApp = () => useContext(Ctx);
@@ -34,6 +35,7 @@ export function AppProvider({ children }) {
   useEffect(() => {
     if (!user) return undefined;
     refreshCounts();
+    syncPush();
     api('/friends/online').then((ids) => setOnline(new Set(ids))).catch(() => {});
     const s = connectSocket();
     s.on('notification', (n) => {
@@ -58,7 +60,7 @@ export function AppProvider({ children }) {
     const r = await api('/auth/register', { method: 'POST', body: { name, email, password } });
     setToken(r.token); setUser(r.user);
   };
-  const logout = () => { setToken(null); setUser(null); };
+  const logout = async () => { await disablePush().catch(() => {}); setToken(null); setUser(null); };
 
   return (
     <Ctx.Provider value={{

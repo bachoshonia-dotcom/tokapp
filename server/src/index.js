@@ -11,6 +11,7 @@ import {
   canSeePost, hydratePosts, hydrateComments, UPLOAD_DIR,
 } from './util.js';
 import { initRealtime, notify, emitTo, isOnline, onlineIds } from './realtime.js';
+import { removeSubscription, saveSubscription, sendPush, VAPID_PUBLIC_KEY } from './push.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
@@ -443,11 +444,26 @@ api.post('/messages/:userId', auth, upload.fields([{ name: 'image', maxCount: 1 
   const msg = one('SELECT * FROM messages WHERE id = ?', info.lastInsertRowid);
   emitTo(other, 'message', { ...msg, sender: brief(req.user) });
   emitTo(req.user.id, 'message', { ...msg, sender: brief(req.user) });
+  sendPush(other, {
+    kind: 'message', title: req.user.name, icon: req.user.avatar || null, url: `/messages/${req.user.id}`, tag: `chat-${req.user.id}`, renotify: true,
+    body: audio ? '🎤 ხმოვანი შეტყობინება' : image && !content ? '📷 ფოტო' : content.slice(0, 160),
+  });
   res.json(msg);
 });
 
 api.get('/messages-unread', auth, (req, res) => {
   res.json({ count: one('SELECT COUNT(DISTINCT sender_id) AS c FROM messages WHERE receiver_id = ? AND read = 0', req.user.id).c });
+});
+
+// ---------- Push notifications ----------
+api.get('/push/key', (_req, res) => res.json({ key: VAPID_PUBLIC_KEY }));
+api.post('/push/subscribe', auth, (req, res) => {
+  if (!saveSubscription(req.user.id, req.body?.subscription)) return bad(res, 'არასწორი გამოწერა');
+  res.json({ ok: true });
+});
+api.post('/push/unsubscribe', auth, (req, res) => {
+  if (req.body?.endpoint) removeSubscription(req.body.endpoint);
+  res.json({ ok: true });
 });
 
 // ---------- Notifications ----------
