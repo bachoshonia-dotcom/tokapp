@@ -26,6 +26,16 @@ fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 const app = express();
 app.set('trust proxy', 1); // Render and other hosts sit behind a proxy (correct https links and client IPs)
 app.use(cors());
+// Send visitors of the old address (e.g. tokapp.onrender.com) to the main domain.
+// Only pages are redirected; API calls, sockets and files keep working on the old
+// address so already-installed apps don't break. Turned on by CANONICAL_HOST=tokapp.ge.
+const CANONICAL_HOST = (process.env.CANONICAL_HOST || '').toLowerCase();
+app.use((req, res, next) => {
+  const host = (req.headers.host || '').toLowerCase().split(':')[0];
+  if (!CANONICAL_HOST || req.method !== 'GET' || host === CANONICAL_HOST || !host.endsWith('.onrender.com')) return next();
+  if (/^\/(api|socket\.io|uploads)\//.test(req.path) || req.path === '/sw.js') return next();
+  res.redirect(301, `https://${CANONICAL_HOST}${req.originalUrl}`);
+});
 app.use(express.json({ limit: '2mb' }));
 // UI language chosen by the client (falls back to the user's saved language in auth)
 app.use((req, _res, next) => { if (req.headers['x-lang']) req.lang = normLang(req.headers['x-lang']); next(); });
