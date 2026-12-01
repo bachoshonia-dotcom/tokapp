@@ -334,4 +334,8 @@ export default {
   "პასუხი: {name}": "Réponse à {name}",
   "საკუთარ თავს": "vous-même",
   "ჯგუფი შეიქმნა": "Groupe créé",
+  "შემოდი TokApp-ზე — ჩატი, ვიდეოზარები და ისტორიები ერთ ადგილას!": "Rejoins-moi sur TokApp — discussions, appels vidéo et stories au même endroit !",
+  "ბმული დაკოპირდა — გაუგზავნეთ მეგობრებს": "Lien copié — envoyez-le à vos amis",
+  "მოიწვიე მეგობრები": "Inviter des amis",
+  "ჯერ ცოტა ადამიანია TokApp-ზე. მოიწვიე მეგობრები!": "TokApp est encore petit. Invitez vos amis !",
 };

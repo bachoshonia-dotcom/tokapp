@@ -334,4 +334,8 @@ export default {
   "პასუხი: {name}": "Odpoveď pre {name}",
   "საკუთარ თავს": "sebe",
   "ჯგუფი შეიქმნა": "Skupina vytvorená",
+  "შემოდი TokApp-ზე — ჩატი, ვიდეოზარები და ისტორიები ერთ ადგილას!": "Pridaj sa na TokApp — chat, videohovory a príbehy na jednom mieste!",
+  "ბმული დაკოპირდა — გაუგზავნეთ მეგობრებს": "Odkaz skopírovaný — pošlite ho priateľom",
+  "მოიწვიე მეგობრები": "Pozvať priateľov",
+  "ჯერ ცოტა ადამიანია TokApp-ზე. მოიწვიე მეგობრები!": "TokApp je zatiaľ malý. Pozvite priateľov!",
 };

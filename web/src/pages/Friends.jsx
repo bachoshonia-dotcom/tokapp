@@ -4,6 +4,7 @@ import { api, media } from '../api';
 import { Avatar } from '../components/ui';
 import { FriendButton } from './Profile';
 import { t } from '../i18n';
+import InviteButton from '../components/InviteButton';
 
 function Tile({ person, status: initial, sub }) {
   const [status, setStatus] = useState(initial);
@@ -40,7 +41,7 @@ export default function Friends() {
   return (
     <div className="page">
       <div className="page-head">
-        <h2>{t('მეგობრები')}</h2>
+        <div className="row between wrap gap"><h2>{t('მეგობრები')}</h2><InviteButton /></div>
         <div className="tabs">
           <button className={tab === 'requests' ? 'active' : ''} onClick={() => setTab('requests')}>{t('მოთხოვნები')} {requests.length > 0 && <b className="badge static">{requests.length}</b>}</button>
           <button className={tab === 'suggestions' ? 'active' : ''} onClick={() => setTab('suggestions')}>{t('შეიძლება იცნობდეთ')}</button>
@@ -55,6 +56,7 @@ export default function Friends() {
       )}
       {tab === 'suggestions' && (
         <div className="tile-grid">
+          {suggestions.length === 0 && <div className="card pad invite-card"><p>{t('ჯერ ცოტა ადამიანია TokApp-ზე. მოიწვიე მეგობრები!')}</p><InviteButton /></div>}
           {suggestions.map((s) => <Tile key={s.id} person={s} status="none" sub={mutual(s.mutualCount)} />)}
         </div>
       )}

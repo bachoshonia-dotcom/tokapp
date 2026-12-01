@@ -5,6 +5,7 @@ import { api } from '../api';
 import { enablePush, pushState } from '../push';
 import { Avatar, Icon } from './ui';
 import { t } from '../i18n';
+import InviteButton from './InviteButton';
 
 function TopBar() {
   const { user, unreadNotifs, unreadMessages, logout, showToast } = useApp();
@@ -74,6 +75,7 @@ export function LeftNav() {
       {items.map(([to, icon, label]) => (
         <NavLink key={to} to={to} className="side-item"><span className="side-icon">{icon}</span><span>{label}</span></NavLink>
       ))}
+      <div className="pad"><InviteButton className="btn primary block" /></div>
       <p className="footer-note">{t('TokApp © 2026 · კონფიდენციალურობა · პირობები')}</p>
     </aside>
   );
