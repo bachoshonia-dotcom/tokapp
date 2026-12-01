@@ -18,6 +18,36 @@ function Stat({ icon, label, value, sub }) {
   );
 }
 
+const fmtBytes = (b) => {
+  if (b === null || b === undefined) return '—';
+  const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; let n = b;
+  while (n >= 1024 && i < u.length - 1) { n /= 1024; i += 1; }
+  return `${n.toFixed(n < 10 && i ? 1 : 0)} ${u[i]}`;
+};
+
+function Storage({ s }) {
+  if (!s) return null;
+  const pct = s.total ? Math.round((s.used / s.total) * 100) : null;
+  const level = pct >= 90 ? 'danger' : pct >= 75 ? 'warn' : 'ok';
+  return (
+    <div className="card pad storage-card">
+      <div className="row between wrap gap">
+        <h3>💾 {t('საცავი (დისკი)')}</h3>
+        {pct !== null && <strong className={`storage-pct ${level}`}>{t('{pct}% დაკავებულია', { pct })}</strong>}
+      </div>
+      {pct !== null && <div className="storage-bar"><i className={level} style={{ width: `${Math.max(2, pct)}%` }} /></div>}
+      <div className="storage-grid small">
+        <div><span className="muted">{t('სულ')}</span><b>{fmtBytes(s.total)}</b></div>
+        <div><span className="muted">{t('დაკავებული')}</span><b>{fmtBytes(s.used)}</b></div>
+        <div><span className="muted">{t('თავისუფალი')}</span><b>{fmtBytes(s.free)}</b></div>
+        <div><span className="muted">{t('ფოტო/ვიდეო/ხმა')}</span><b>{fmtBytes(s.uploads)} · {t('{n} ფაილი', { n: s.files })}</b></div>
+        <div><span className="muted">{t('მონაცემთა ბაზა')}</span><b>{fmtBytes(s.db)}</b></div>
+      </div>
+      {level !== 'ok' && <p className="small storage-warn">⚠️ {t('დისკი ივსება. Render-ში გაზარდეთ დისკის ზომა (tokapp → Disks).')}</p>}
+    </div>
+  );
+}
+
 function Overview({ goReports, goOnline }) {
   const [s, setS] = useState(null);
   useEffect(() => { api('/admin/stats').then(setS).catch(() => {}); }, []);
@@ -38,6 +68,7 @@ function Overview({ goReports, goOnline }) {
         <Stat icon="🚩" label={t('ღია რეპორტები')} value={s.openReports} />
         <Stat icon="⛔" label={t('დაბლოკილი ანგარიშები')} value={s.banned} />
       </div>
+      <Storage s={s.storage} />
     </>
   );
 }

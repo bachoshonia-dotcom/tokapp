@@ -1,7 +1,7 @@
 // Reporting content and people, and the admin panel API.
 import fs from 'node:fs';
 import path from 'node:path';
-import { one, all, run } from './db.js';
+import { one, all, run, DB_PATH } from './db.js';
 import { auth, adminOnly, brief, hydratePosts, UPLOAD_DIR, isAdmin } from './util.js';
 import { emitTo, isOnline, onlineIds } from './realtime.js';
 import { deleteAccount } from './account.js';
@@ -57,6 +57,23 @@ function targetPreview(type, id, adminId) {
   return u ? { exists: true, user: { ...brief(u), email: u.email, created_at: u.created_at, banned_at: u.banned_at, bio: u.bio } } : { exists: false };
 }
 
+// Disk usage: the disk holding the database (on Render: the persistent disk),
+// plus how much uploads and the database take.
+function storageInfo() {
+  const size = (p) => { try { return fs.statSync(p).size; } catch { return 0; } };
+  let uploads = 0; let files = 0;
+  try {
+    for (const f of fs.readdirSync(UPLOAD_DIR)) { uploads += size(path.join(UPLOAD_DIR, f)); files += 1; }
+  } catch { /* no uploads yet */ }
+  const dbBytes = size(DB_PATH) + size(`${DB_PATH}-wal`) + size(`${DB_PATH}-shm`);
+  let total = null; let free = null;
+  try {
+    const s = fs.statfsSync(path.dirname(DB_PATH));
+    total = s.blocks * s.bsize; free = s.bavail * s.bsize;
+  } catch { /* not supported */ }
+  return { total, free, used: total !== null ? total - free : null, uploads, files, db: dbBytes };
+}
+
 export function registerAdmin(api, { bad }) {
   // ----- anyone: report something -----
   api.post('/reports', auth, (req, res) => {
@@ -91,6 +108,7 @@ export function registerAdmin(api, { bad }) {
       openReports: c(`SELECT COUNT(DISTINCT target_type || ':' || target_id) AS c FROM reports WHERE status = 'open'`),
       online: onlineIds().length,
       active24h: c(`SELECT COUNT(*) AS c FROM users WHERE last_seen_at > datetime('now', '-1 day')`),
+      storage: storageInfo(),
     });
   });
 

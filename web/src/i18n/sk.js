@@ -518,4 +518,13 @@ export default {
   "ყველა ინფორმაცია": "Všetky údaje",
   "მოგნიშნათ ნათესავად ან პარტნიორად — დაადასტურეთ": "vás označil(a) ako príbuzného alebo partnera — potvrďte",
   "დაადასტურა კავშირი თქვენთან": "potvrdil(a) váš vzťah",
+  "საცავი (დისკი)": "Úložisko (disk)",
+  "{pct}% დაკავებულია": "Využité {pct} %",
+  "სულ": "Spolu",
+  "დაკავებული": "Využité",
+  "თავისუფალი": "Voľné",
+  "ფოტო/ვიდეო/ხმა": "Fotky/videá/zvuk",
+  "{n} ფაილი": "súbory: {n}",
+  "მონაცემთა ბაზა": "Databáza",
+  "დისკი ივსება. Render-ში გაზარდეთ დისკის ზომა (tokapp → Disks).": "Disk sa zapĺňa. Zväčšite ho v Render (tokapp → Disks).",
 };

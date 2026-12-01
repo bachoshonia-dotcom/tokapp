@@ -699,3 +699,12 @@ h2 { font-size: 22px; } h3 { font-size: 18px; } h4 { color: var(--muted); font-s
 .check input { width: 18px; height: 18px; accent-color: var(--accent); }
 .relation-requests { border-left: 4px solid var(--accent); }
 .relation-requests .list-row { flex-wrap: wrap; }
+.storage-card { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+.storage-card h3 { margin: 0; }
+.storage-bar { height: 14px; border-radius: 99px; background: var(--input); overflow: hidden; }
+.storage-bar i { display: block; height: 100%; border-radius: 99px; background: #22c55e; }
+.storage-bar i.warn { background: #f59e0b; } .storage-bar i.danger { background: #ef4444; }
+.storage-pct.ok { color: #16a34a; } .storage-pct.warn { color: #d97706; } .storage-pct.danger { color: #dc2626; }
+.storage-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.storage-grid > div { display: flex; flex-direction: column; background: var(--bg); border-radius: 10px; padding: 8px 10px; }
+.storage-warn { color: #b45309; margin: 0; }

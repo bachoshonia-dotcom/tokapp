@@ -518,4 +518,13 @@ export default {
   "ყველა ინფორმაცია": "See all details",
   "მოგნიშნათ ნათესავად ან პარტნიორად — დაადასტურეთ": "added you as family or partner — please confirm",
   "დაადასტურა კავშირი თქვენთან": "confirmed your relationship",
+  "საცავი (დისკი)": "Storage (disk)",
+  "{pct}% დაკავებულია": "{pct}% used",
+  "სულ": "Total",
+  "დაკავებული": "Used",
+  "თავისუფალი": "Free",
+  "ფოტო/ვიდეო/ხმა": "Photos/videos/audio",
+  "{n} ფაილი": "{n} files",
+  "მონაცემთა ბაზა": "Database",
+  "დისკი ივსება. Render-ში გაზარდეთ დისკის ზომა (tokapp → Disks).": "The disk is filling up. Increase the disk size in Render (tokapp → Disks).",
 };
