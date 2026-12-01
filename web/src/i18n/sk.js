@@ -527,4 +527,11 @@ export default {
   "{n} ფაილი": "súbory: {n}",
   "მონაცემთა ბაზა": "Databáza",
   "დისკი ივსება. Render-ში გაზარდეთ დისკის ზომა (tokapp → Disks).": "Disk sa zapĺňa. Zväčšite ho v Render (tokapp → Disks).",
+  "ჩამოტვირთვა დაიწყო": "Sťahovanie sa začalo",
+  "სარეზერვო ასლი": "Záloha",
+  "Render ავტომატურად ინახავს დისკის ასლს 7 დღე. დამატებითი უსაფრთხოებისთვის რეგულარულად (მაგ. კვირაში ერთხელ) ჩამოტვირთეთ ასლი და შეინახეთ კომპიუტერში ან ღრუბელში.": "Render uchováva automatické snímky disku 7 dní. Pre istotu si pravidelne (napr. raz týždenne) stiahnite kópiu a uložte ju do počítača alebo cloudu.",
+  "ანგარიშები, პოსტები, მესიჯები — პატარა ფაილი": "Účty, príspevky, správy — malý súbor",
+  "ყველაფერი": "Všetko",
+  "ბაზა + ყველა ფოტო, ვიდეო და ხმა": "Databáza + všetky fotky, videá a zvuk",
+  "ფაილი შეიცავს ყველა მომხმარებლის პირად მონაცემებს და მესიჯებს — შეინახეთ უსაფრთხოდ და არავის გაუზიაროთ.": "Súbor obsahuje osobné údaje a správy všetkých používateľov — uchovajte ho bezpečne a nikomu ho neposielajte.",
 };

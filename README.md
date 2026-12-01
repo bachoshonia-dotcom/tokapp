@@ -107,3 +107,11 @@ npm run build && JWT_SECRET=<გრძელი-საიდუმლო> npm st
 1. Render → **tokapp → Settings → Custom Domains** → დაამატეთ `tokapp.ge` და `www.tokapp.ge`; რეგისტრატორთან ჩაწერეთ Render-ის მიერ ნაჩვენები DNS ჩანაწერები.
 2. როცა Render ორივეზე „Verified“ / სერტიფიკატს აჩვენებს: **Environment** → `CANONICAL_HOST` = `tokapp.ge`.
    ამის შემდეგ tokapp.onrender.com-ის გვერდები გადამისამართდება tokapp.ge-ზე (API და ფაილები ძველ მისამართზეც მუშაობს).
+
+### სარეზერვო ასლები
+
+- ავტომატური: Render დისკის snapshot-ს იღებს ყოველდღე, ინახავს 7 დღე (Render → tokapp → Disks → Snapshots).
+- ხელით: ადმინის პანელი → მიმოხილვა → „სარეზერვო ასლი“:
+  - `tokapp-database-DATE.db.gz` — მხოლოდ ბაზა (gunzip → `tokapp.db`)
+  - `tokapp-full-backup-DATE.tar.gz` — ბაზა + `uploads/` (`tar -xzf …`)
+- აღდგენა: სერვისის გაჩერება, `tokapp.db` → `DB_PATH`-ზე (Render: `/var/data/tokapp.db`) და `uploads/` → `UPLOAD_DIR`-ში (`/var/data/uploads`), შემდეგ გაშვება.

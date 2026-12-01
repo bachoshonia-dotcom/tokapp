@@ -48,6 +48,35 @@ function Storage({ s }) {
   );
 }
 
+function Backup({ storage }) {
+  const { showToast } = useApp();
+  const [busy, setBusy] = useState('');
+  const download = async (kind) => {
+    setBusy(kind);
+    try {
+      const { url } = await api('/admin/backup/token', { method: 'POST', body: { kind } });
+      window.location.href = url; // the browser saves the file
+      showToast(t('ჩამოტვირთვა დაიწყო'));
+    } catch (e) { showToast(e.message); }
+    setTimeout(() => setBusy(''), 3000);
+  };
+  return (
+    <div className="card pad backup-card">
+      <h3>🗄️ {t('სარეზერვო ასლი')}</h3>
+      <p className="muted small">{t('Render ავტომატურად ინახავს დისკის ასლს 7 დღე. დამატებითი უსაფრთხოებისთვის რეგულარულად (მაგ. კვირაში ერთხელ) ჩამოტვირთეთ ასლი და შეინახეთ კომპიუტერში ან ღრუბელში.')}</p>
+      <div className="backup-options">
+        <button className="btn primary" disabled={!!busy} onClick={() => download('db')}>
+          📄 {t('მონაცემთა ბაზა')}<span className="small">{t('ანგარიშები, პოსტები, მესიჯები — პატარა ფაილი')}</span>
+        </button>
+        <button className="btn" disabled={!!busy} onClick={() => download('full')}>
+          📦 {t('ყველაფერი')}<span className="small">{t('ბაზა + ყველა ფოტო, ვიდეო და ხმა')}{storage?.uploads ? ` (~${fmtBytes(storage.uploads + storage.db)})` : ''}</span>
+        </button>
+      </div>
+      <p className="muted small">🔒 {t('ფაილი შეიცავს ყველა მომხმარებლის პირად მონაცემებს და მესიჯებს — შეინახეთ უსაფრთხოდ და არავის გაუზიაროთ.')}</p>
+    </div>
+  );
+}
+
 function Overview({ goReports, goOnline }) {
   const [s, setS] = useState(null);
   useEffect(() => { api('/admin/stats').then(setS).catch(() => {}); }, []);
@@ -69,6 +98,7 @@ function Overview({ goReports, goOnline }) {
         <Stat icon="⛔" label={t('დაბლოკილი ანგარიშები')} value={s.banned} />
       </div>
       <Storage s={s.storage} />
+      <Backup storage={s.storage} />
     </>
   );
 }

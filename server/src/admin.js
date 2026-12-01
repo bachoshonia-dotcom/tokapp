@@ -1,7 +1,10 @@
 // Reporting content and people, and the admin panel API.
 import fs from 'node:fs';
+import os from 'node:os';
+import crypto from 'node:crypto';
+import zlib from 'node:zlib';
 import path from 'node:path';
-import { one, all, run, DB_PATH } from './db.js';
+import { db, one, all, run, DB_PATH } from './db.js';
 import { auth, adminOnly, brief, hydratePosts, UPLOAD_DIR, isAdmin } from './util.js';
 import { emitTo, isOnline, onlineIds } from './realtime.js';
 import { deleteAccount } from './account.js';
@@ -74,6 +77,41 @@ function storageInfo() {
   return { total, free, used: total !== null ? total - free : null, uploads, files, db: dbBytes };
 }
 
+// ---------- Backups ----------
+// A consistent copy of the live database (safe while the site is running).
+function snapshotDb() {
+  const tmp = path.join(os.tmpdir(), `tokapp-backup-${Date.now()}-${crypto.randomBytes(4).toString('hex')}.db`);
+  db.exec(`VACUUM INTO '${tmp.replace(/'/g, "''")}'`);
+  return tmp;
+}
+
+// Minimal streaming .tar writer (no extra packages needed).
+function tarHeader(name, size, mtime) {
+  const h = Buffer.alloc(512, 0);
+  const put = (str, off, len) => h.write(str, off, Math.min(len, Buffer.byteLength(str)), 'utf8');
+  const oct = (n, len) => n.toString(8).padStart(len - 1, '0') + '\0';
+  put(name, 0, 100);
+  put(oct(0o644, 8), 100, 8); put(oct(0, 8), 108, 8); put(oct(0, 8), 116, 8);
+  put(oct(size, 12), 124, 12); put(oct(Math.floor(mtime / 1000), 12), 136, 12);
+  h.fill(' ', 148, 156); put('0', 156, 1); put('ustar\0', 257, 6); put('00', 263, 2);
+  let sum = 0; for (const b of h) sum += b;
+  put(oct(sum, 7) + ' ', 148, 8);
+  return h;
+}
+async function writeTar(out, entries) {
+  const write = (buf) => new Promise((res) => { if (out.write(buf)) res(); else out.once('drain', res); });
+  for (const { name, file } of entries) {
+    let st; try { st = fs.statSync(file); } catch { continue; }
+    await write(tarHeader(name, st.size, st.mtimeMs));
+    for await (const chunk of fs.createReadStream(file)) await write(chunk);
+    const pad = (512 - (st.size % 512)) % 512;
+    if (pad) await write(Buffer.alloc(pad, 0));
+  }
+  await write(Buffer.alloc(1024, 0));
+}
+
+const downloadTokens = new Map(); // token -> { kind, expires }
+
 export function registerAdmin(api, { bad }) {
   // ----- anyone: report something -----
   api.post('/reports', auth, (req, res) => {
@@ -90,6 +128,50 @@ export function registerAdmin(api, { bad }) {
     if (existing) run('UPDATE reports SET reason = ?, details = ? WHERE id = ?', reason, details, existing.id);
     else run('INSERT INTO reports (reporter_id, target_type, target_id, target_user_id, reason, details) VALUES (?, ?, ?, ?, ?, ?)', req.user.id, type, id, owner, reason, details);
     res.json({ ok: true });
+  });
+
+  // ----- backups: a short-lived one-time link, so the browser can download directly -----
+  api.post('/admin/backup/token', auth, adminOnly, (req, res) => {
+    const kind = req.body?.kind === 'full' ? 'full' : 'db';
+    const token = crypto.randomBytes(24).toString('base64url');
+    downloadTokens.set(token, { kind, expires: Date.now() + 60_000 });
+    res.json({ url: `/api/admin/backup?token=${token}` });
+  });
+
+  api.get('/admin/backup', async (req, res) => {
+    const entry = downloadTokens.get(String(req.query.token || ''));
+    downloadTokens.delete(String(req.query.token || '')); // one use only
+    if (!entry || entry.expires < Date.now()) return res.status(403).send('Link expired. Please try again from the admin panel.');
+    const day = new Date().toISOString().slice(0, 10);
+    let tmp;
+    try {
+      tmp = snapshotDb();
+      const gzip = zlib.createGzip({ level: 6 });
+      if (entry.kind === 'db') {
+        res.setHeader('Content-Type', 'application/gzip');
+        res.setHeader('Content-Disposition', `attachment; filename="tokapp-database-${day}.db.gz"`);
+        gzip.pipe(res);
+        fs.createReadStream(tmp).pipe(gzip);
+        await new Promise((r) => res.on('close', r));
+      } else {
+        res.setHeader('Content-Type', 'application/gzip');
+        res.setHeader('Content-Disposition', `attachment; filename="tokapp-full-backup-${day}.tar.gz"`);
+        gzip.pipe(res);
+        let files = [];
+        try { files = fs.readdirSync(UPLOAD_DIR).filter((f) => !f.startsWith('.')); } catch { /* none */ }
+        await writeTar(gzip, [
+          { name: 'tokapp.db', file: tmp },
+          ...files.map((f) => ({ name: `uploads/${f}`, file: path.join(UPLOAD_DIR, f) })),
+        ]);
+        gzip.end();
+        await new Promise((r) => res.on('close', r));
+      }
+    } catch (e) {
+      console.error('backup failed', e);
+      if (!res.headersSent) res.status(500).send('Backup failed');
+    } finally {
+      if (tmp) fs.rm(tmp, { force: true }, () => {});
+    }
   });
 
   // ----- admin panel -----
