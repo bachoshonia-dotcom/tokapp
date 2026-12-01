@@ -5,8 +5,9 @@ import { useApp } from '../auth';
 import { useCalls } from '../calls';
 import { Composer, PostList } from '../components/Post';
 import { Avatar, Modal, Spinner } from '../components/ui';
-import { t } from '../i18n';
+import { locale, t } from '../i18n';
 import ReportDialog from '../components/Report';
+import { AboutView, EditAbout } from '../components/About';
 
 export function FriendButton({ userId, status, onChange }) {
   const set = (p) => p.then((r) => onChange(r.friendship));
@@ -20,25 +21,6 @@ export function FriendButton({ userId, status, onChange }) {
     </>
   );
   return <button className="btn primary" onClick={() => set(api(`/friends/${userId}/request`, { method: 'POST' }))}>{t('➕ მეგობრად დამატება')}</button>;
-}
-
-function EditProfile({ profile, onClose, onSaved }) {
-  const [f, setF] = useState({ name: profile.name, bio: profile.bio || '', city: profile.city || '', work: profile.work || '', education: profile.education || '', birthday: profile.birthday || '' });
-  const field = (k, label, type = 'text') => (
-    <label className="field"><span>{label}</span><input type={type} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></label>
-  );
-  const save = async () => { onSaved(await api('/users/me', { method: 'PUT', body: f })); onClose(); };
-  return (
-    <Modal title={t('პროფილის რედაქტირება')} onClose={onClose}>
-      {field('name', t('სახელი'))}
-      <label className="field"><span>{t('ბიოგრაფია')}</span><textarea rows={2} value={f.bio} onChange={(e) => setF({ ...f, bio: e.target.value })} /></label>
-      {field('city', t('ქალაქი'))}
-      {field('work', t('სამსახური'))}
-      {field('education', t('განათლება'))}
-      {field('birthday', t('დაბადების დღე'), 'date')}
-      <button className="btn primary block" onClick={save}>{t('შენახვა')}</button>
-    </Modal>
-  );
 }
 
 export default function Profile() {
@@ -99,16 +81,13 @@ export default function Profile() {
     api(`/users/${id}/photos`).then(setPhotos);
   };
 
-  const About = () => (
+  const About = ({ full }) => (
     <div className="card pad about">
       <h3>{t('შესახებ')}</h3>
-      {profile.bio && <p className="center">{profile.bio}</p>}
-      {profile.work && <p>{t('💼 მუშაობს:')} <strong>{profile.work}</strong></p>}
-      {profile.education && <p>{t('🎓 სწავლობდა:')} <strong>{profile.education}</strong></p>}
-      {profile.city && <p>{t('🏠 ცხოვრობს:')} <strong>{profile.city}</strong></p>}
-      {profile.birthday && <p>{t('🎂 დაბადების დღე:')} <strong>{profile.birthday}</strong></p>}
-      <p>{t('🕒 შემოგვიერთდა:')} {new Date(profile.created_at.replace(' ', 'T') + 'Z').toLocaleDateString('ka-GE', { year: 'numeric', month: 'long' })}</p>
-      {isMe && <button className="btn block" onClick={() => setParams({ edit: '1' })}>{t('დეტალების რედაქტირება')}</button>}
+      <AboutView profile={profile} compact={!full} />
+      <p className="muted small">{t('🕒 შემოგვიერთდა:')} {new Date(profile.created_at.replace(' ', 'T') + 'Z').toLocaleDateString(locale(), { year: 'numeric', month: 'long' })}</p>
+      {!full && <button className="btn block" onClick={() => setTab('about')}>{t('ყველა ინფორმაცია')}</button>}
+      {isMe && <button className="btn block" onClick={() => setParams({ edit: '1' })}>✏️ {t('დეტალების რედაქტირება')}</button>}
     </div>
   );
   const Photos = ({ limit }) => (
@@ -195,12 +174,12 @@ export default function Profile() {
             </main>
           </>
         )}
-        {tab === 'about' && <main className="wide-col"><About /></main>}
+        {tab === 'about' && <main className="wide-col"><About full /></main>}
         {tab === 'friends' && <main className="wide-col"><Friends /></main>}
         {tab === 'photos' && <main className="wide-col"><Photos /></main>}
       </div>
       {reporting && <ReportDialog type="user" id={profile.id} onClose={() => setReporting(false)} />}
-      {editing && isMe && <EditProfile profile={profile} onClose={() => setParams({})} onSaved={(u) => { setUser(u); setProfile((p) => ({ ...p, ...u })); }} />}
+      {editing && isMe && <EditAbout profile={profile} onClose={() => setParams({})} onSaved={() => { api(`/users/${id}`).then((p) => { setProfile(p); setUser((u) => ({ ...u, name: p.name })); }); }} />}
     </div>
   );
 }

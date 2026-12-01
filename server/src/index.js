@@ -16,6 +16,7 @@ import { LANGS, normLang, tr } from './i18n.js';
 import { registerChat } from './chat.js';
 import { registerAdmin } from './admin.js';
 import { deleteAccount } from './account.js';
+import { aboutFor, registerProfile } from './profile.js';
 import crypto from 'node:crypto';
 import { sendMail } from './mail.js';
 
@@ -209,8 +210,11 @@ api.get('/users/:id', auth, (req, res) => {
   }
   const ids = friendIds(u.id);
   const mine = new Set(friendIds(req.user.id));
+  const about = aboutFor(u, req.user);
   res.json({
     ...publicUser(u),
+    birthday: about.birthday, // hidden unless the owner's audience allows it
+    about,
     email: u.id === req.user.id ? u.email : undefined,
     friendship: friendshipStatus(req.user.id, u.id),
     friendCount: ids.length,
@@ -542,6 +546,9 @@ api.delete('/stories/:id', auth, (req, res) => {
   run('DELETE FROM stories WHERE id = ? AND user_id = ?', num(req.params.id), req.user.id);
   res.json({ ok: true });
 });
+
+// ---------- Extended profile (about, relationship, family) ----------
+registerProfile(api, { bad });
 
 // ---------- Reports and admin panel ----------
 registerAdmin(api, { bad });

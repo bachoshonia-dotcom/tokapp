@@ -15,10 +15,12 @@ const NOTIF_TEXT = {
   share: 'გააზიარა თქვენი პოსტი',
   group_join: 'შეუერთდა თქვენს ჯგუფს',
   group_invite: 'მოგიწვიათ ჯგუფში',
+  relation_request: 'მოგნიშნათ ნათესავად ან პარტნიორად — დაადასტურეთ',
+  relation_accept: 'დაადასტურა კავშირი თქვენთან',
 };
 const langOf = (id) => normLang(one('SELECT language FROM users WHERE id = ?', id)?.language);
 const showsOnline = (id) => !!one('SELECT show_online FROM users WHERE id = ?', id)?.show_online;
-const notifUrl = (n) => (n.post_id ? `/post/${n.post_id}` : n.group_id ? `/groups/${n.group_id}` : n.type === 'friend_request' ? '/friends' : `/profile/${n.actor_id}`);
+const notifUrl = (n) => (n.type === 'relation_request' ? '/notifications' : n.post_id ? `/post/${n.post_id}` : n.group_id ? `/groups/${n.group_id}` : n.type === 'friend_request' ? '/friends' : `/profile/${n.actor_id}`);
 
 let io = null;
 const online = new Map(); // userId -> number of sockets

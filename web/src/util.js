@@ -45,10 +45,14 @@ const NOTIF = {
   share: 'გააზიარა თქვენი პოსტი',
   group_join: 'შეუერთდა თქვენს ჯგუფს',
   group_invite: 'მოგიწვიათ ჯგუფში',
+  relation_request: 'მოგნიშნათ ნათესავად ან პარტნიორად — დაადასტურეთ',
+  relation_accept: 'დაადასტურა კავშირი თქვენთან',
 };
 export const notifText = (type) => (NOTIF[type] ? t(NOTIF[type]) : type);
 
 export function notifLink(n) {
+  if (n.type === 'relation_request') return '/notifications';
+  if (n.type === 'relation_accept') return `/profile/${n.actor_id}`;
   if (n.post_id) return `/post/${n.post_id}`;
   if (n.group_id) return `/groups/${n.group_id}`;
   if (n.type.startsWith('friend')) return n.type === 'friend_request' ? '/friends' : `/profile/${n.actor_id}`;

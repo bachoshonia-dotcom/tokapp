@@ -7,6 +7,7 @@ import { ThreeColumn } from '../components/Layout';
 import { Composer, PostCard, PostList } from '../components/Post';
 import { Avatar, Empty, Modal, Spinner } from '../components/ui';
 import { FriendButton } from './Profile';
+import { RelationRequests } from '../components/About';
 import { t } from '../i18n';
 
 export function Notifications() {
@@ -27,6 +28,7 @@ export function Notifications() {
   const shown = filter === 'unread' ? list.filter((n) => !n.read) : list;
   return (
     <div className="page narrow">
+      <RelationRequests />
       <div className="card pad">
         <div className="row between"><h2>{t('შეტყობინებები')}</h2><button className="linkish" onClick={markAll}>{t('ყველას წაკითხულად მონიშვნა')}</button></div>
         <div className="tabs">

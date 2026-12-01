@@ -48,6 +48,13 @@ export function t(text, vars) {
   return out;
 }
 
+// Same Georgian word, different meaning: tc('conj', 'და') = "and", t('და') = "sister".
+export function tc(ctx, text, vars) {
+  const key = `${ctx}|${text}`;
+  const tr = lang === 'ka' ? undefined : DICTS[lang]?.[key];
+  return tr !== undefined ? (vars ? tr.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? `{${k}}`) : tr) : t(text, vars);
+}
+
 export function useLang() {
   const [l, setL] = useState(lang);
   useEffect(() => { listeners.add(setL); return () => listeners.delete(setL); }, []);

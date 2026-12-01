@@ -13,7 +13,7 @@ export const LEGAL = {
       sections: [
         ['რა ინფორმაციას ვინახავთ', [
           'ანგარიში: სახელი, ელ-ფოსტა და პაროლი. პაროლს ღია სახით არ ვინახავთ — მხოლოდ მის დაშიფრულ ჰეშს (bcrypt).',
-          'პროფილი: ის, რასაც თავად მიუთითებთ — ფოტო, ქავერი, ბიოგრაფია, ქალაქი, სამსახური, განათლება, დაბადების დღე.',
+          'პროფილი: ის, რასაც თავად მიუთითებთ — ფოტო, ქავერი, ბიოგრაფია, ქალაქი, მშობლიური ქალაქი, სქესი, დაბადების დღე, ურთიერთობა, ოჯახის წევრები, სამსახური, განათლება, ბმულები და საკონტაქტო ინფორმაცია. დაბადების დღის, ურთიერთობის, ოჯახის და კონტაქტების ხილვადობას თქვენ ირჩევთ (საჯარო / მეგობრები / მხოლოდ მე). პარტნიორი ან ნათესავი პროფილზე მხოლოდ მისი დადასტურების შემდეგ ჩნდება.',
           'კონტენტი: პოსტები, ფოტოები, ვიდეოები, კომენტარები, რეაქციები, ისტორიები, ჯგუფები, მეგობრობა და დაბლოკვები.',
           'მესიჯები: ტექსტი, ფოტოები და ხმოვანი შეტყობინებები ინახება ჩვენს სერვერზე, რომ მიმღებმა მიიღოს. მესიჯები არ არის დაშიფრული „ბოლოდან ბოლომდე“ (end-to-end).',
           'ზარები: ხმა და ვიდეო პირდაპირ თქვენს მოწყობილობებს შორის გადაიცემა და არ იწერება. ვინახავთ მხოლოდ ზარის ჩანაწერს: ვინ ვის დაურეკა, როდის და რამდენ ხანს.',
@@ -95,7 +95,7 @@ export const LEGAL = {
       sections: [
         ['What we store', [
           'Account: name, email and password. We never store your password in plain text — only a one-way hash (bcrypt).',
-          'Profile: whatever you choose to add — photo, cover, bio, city, work, education, birthday.',
+          'Profile: whatever you choose to add — photo, cover, bio, city, hometown, gender, birthday, relationship, family members, work, education, links and contact info. You choose who sees your birthday, relationship, family and contact info (Public / Friends / Only me). A partner or relative appears on your profile only after they confirm.',
           'Content: posts, photos, videos, comments, reactions, stories, groups, friendships and blocks.',
           'Messages: text, photos and voice messages are stored on our server so they can be delivered. Messages are not end-to-end encrypted.',
           'Calls: audio and video travel directly between your devices and are not recorded. We only keep a call record: who called whom, when and for how long.',

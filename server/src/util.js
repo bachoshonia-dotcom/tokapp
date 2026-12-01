@@ -60,7 +60,7 @@ export const fileUrl = (file) => (file ? `/uploads/${file.filename}` : null);
 
 export function publicUser(u) {
   if (!u) return null;
-  const { password_hash, token_version, ...rest } = u;
+  const { password_hash, token_version, profile, ...rest } = u;
   if (isAdmin(u)) rest.role = 'admin';
   return rest;
 }

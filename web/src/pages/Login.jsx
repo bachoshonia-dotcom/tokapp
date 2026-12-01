@@ -3,7 +3,7 @@ import { useApp } from '../auth';
 import { Link } from 'react-router-dom';
 import { Modal } from '../components/ui';
 import { api } from '../api';
-import { LANGUAGES, setLang, t, useLang } from '../i18n';
+import { LANGUAGES, setLang, t, tc, useLang } from '../i18n';
 
 export default function Login() {
   const { login, register } = useApp();
@@ -67,7 +67,7 @@ export default function Login() {
             <input type="password" placeholder={t('ახალი პაროლი (მინ. 6)')} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required minLength={6} />
             <label className="agree">
               <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} required />
-              <span>{t('ვარ 16 წლის ან უფროსი და ვეთანხმები')} <Link to="/terms" target="_blank">{t('გამოყენების წესებს')}</Link> {t('და')} <Link to="/privacy" target="_blank">{t('კონფიდენციალურობის პოლიტიკას')}</Link></span>
+              <span>{t('ვარ 16 წლის ან უფროსი და ვეთანხმები')} <Link to="/terms" target="_blank">{t('გამოყენების წესებს')}</Link> {tc('conj', 'და')} <Link to="/privacy" target="_blank">{t('კონფიდენციალურობის პოლიტიკას')}</Link></span>
             </label>
             {error && <p className="error">{error}</p>}
             <button className="btn success big block" disabled={busy || !agree}>{t('რეგისტრაცია')}</button>
