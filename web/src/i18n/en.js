@@ -356,4 +356,5 @@ export default {
   "კარგი": "OK",
   "შეიყვანეთ ელ-ფოსტა — გამოგიგზავნით ბმულს ახალი პაროლის დასაყენებლად.": "Enter your email and we'll send you a link to set a new password.",
   "ბმულის გაგზავნა": "Send link",
+  "კამერის შეცვლა ვერ მოხერხდა": "Couldn't switch camera",
 };

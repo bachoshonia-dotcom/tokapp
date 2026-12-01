@@ -87,6 +87,9 @@ export function CallProvider({ children }) {
   const callRef = useRef(null);
   const tone = useRef(null);
   const facing = useRef('user');
+  const flipping = useRef(false);
+  const [facingMode, setFacingMode] = useState('user');
+  const [canFlip, setCanFlip] = useState(false);
   const startedAt = useRef(null);
   callRef.current = call;
 
@@ -113,6 +116,11 @@ export function CallProvider({ children }) {
       video: video ? { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } } : false,
     });
     local.current = stream; force((n) => n + 1);
+    facing.current = 'user'; setFacingMode('user');
+    if (video) {
+      navigator.mediaDevices.enumerateDevices()
+        .then((ds) => setCanFlip(ds.filter((d) => d.kind === 'videoinput').length > 1)).catch(() => setCanFlip(false));
+    }
     return stream;
   };
 
@@ -250,17 +258,55 @@ export function CallProvider({ children }) {
     local.current?.getVideoTracks().forEach((t) => { t.enabled = !next; });
     setCamOff(next); sendMedia(!muted, !next);
   };
+  // Switch between front and back camera. Phones can't open two cameras at once,
+  // so the current camera is released first; if the other one can't be opened,
+  // the previous camera is restored so the call keeps its video.
   const flipCam = async () => {
+    if (flipping.current || !local.current) return;
+    flipping.current = true;
+    const want = facing.current === 'user' ? 'environment' : 'user';
+    const old = local.current.getVideoTracks()[0];
+    const oldId = old?.getSettings?.().deviceId;
+    const sender = pc.current?.getSenders().find((x) => x.track?.kind === 'video');
+    let others = [];
     try {
-      facing.current = facing.current === 'user' ? 'environment' : 'user';
-      const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing.current } });
-      const track = s.getVideoTracks()[0];
-      const sender = pc.current?.getSenders().find((x) => x.track?.kind === 'video');
-      await sender?.replaceTrack(track);
-      const old = local.current.getVideoTracks()[0];
-      local.current.removeTrack(old); old.stop(); local.current.addTrack(track);
-      force((n) => n + 1);
-    } catch { showToast('კამერის შეცვლა ვერ მოხერხდა'); }
+      others = (await navigator.mediaDevices.enumerateDevices())
+        .filter((d) => d.kind === 'videoinput' && d.deviceId && d.deviceId !== oldId).map((d) => d.deviceId);
+    } catch { /* ignore */ }
+    const size = { width: { ideal: 1280 }, height: { ideal: 720 } };
+    const attempts = [{ facingMode: { exact: want } }, ...others.map((id) => ({ deviceId: { exact: id } }))];
+    const open = async () => {
+      for (const c of attempts) {
+        try { return (await navigator.mediaDevices.getUserMedia({ video: { ...c, ...size } })).getVideoTracks()[0]; } catch { /* try the next one */ }
+      }
+      return null;
+    };
+    // First try with the current camera still on (iPhone and many phones allow it: no black flash).
+    // Many Android phones can't open two cameras at once, so if that fails, release the
+    // current camera (detached from the call first) and try again.
+    let track = await open();
+    if (!track) {
+      try { await sender?.replaceTrack(null); } catch { /* ignore */ }
+      old?.stop();
+      track = await open();
+    }
+    if (!track) {
+      // put the previous camera back
+      try { track = (await navigator.mediaDevices.getUserMedia({ video: { ...(oldId ? { deviceId: { exact: oldId } } : { facingMode: facing.current }), ...size } })).getVideoTracks()[0]; } catch { /* no camera */ }
+      showToast(t('კამერის შეცვლა ვერ მოხერხდა'));
+    } else {
+      facing.current = track.getSettings?.().facingMode || (facing.current === 'user' ? 'environment' : 'user');
+    }
+    if (track) {
+      track.enabled = !camOff;
+      try { await sender?.replaceTrack(track); } catch { /* ignore */ }
+      if (old && old !== track) old.stop();
+      // new stream object so the preview <video> picks up the new camera
+      local.current = new MediaStream([...local.current.getAudioTracks(), track]);
+    }
+    setFacingMode(facing.current);
+    force((n) => n + 1);
+    flipping.current = false;
   };
 
   return (
@@ -271,7 +317,7 @@ export function CallProvider({ children }) {
           call={call} me={user} local={local.current} remote={remote.current} elapsed={elapsed}
           muted={muted} camOff={camOff} remoteMedia={remoteMedia}
           onAccept={accept} onDecline={decline} onHangUp={hangUp}
-          onMute={toggleMute} onCam={toggleCam} onFlip={flipCam}
+          onMute={toggleMute} onCam={toggleCam} onFlip={flipCam} canFlip={canFlip} mirrorLocal={facingMode !== 'environment'}
         />
       )}
     </Ctx.Provider>
@@ -301,7 +347,7 @@ const Ico = {
   phone: <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z" /></svg>,
 };
 
-function CallScreen({ call, me, local, remote, elapsed, muted, camOff, remoteMedia, onAccept, onDecline, onHangUp, onMute, onCam, onFlip }) {
+function CallScreen({ call, me, local, remote, elapsed, muted, camOff, remoteMedia, onAccept, onDecline, onHangUp, onMute, onCam, onFlip, canFlip, mirrorLocal }) {
   const { peer, video, phase, status } = call;
   const showRemoteVideo = video && remote && phase === 'active' && remoteMedia.video;
   const subtitle = phase === 'active' && !status ? fmtDuration(elapsed)
@@ -327,7 +373,7 @@ function CallScreen({ call, me, local, remote, elapsed, muted, camOff, remoteMed
       )}
       {video && local && phase !== 'ended' && phase !== 'incoming' && (
         <div className={`call-local ${camOff ? 'off' : ''}`}>
-          {camOff ? <Avatar user={me} size={56} link={false} /> : <Video stream={local} muted mirror />}
+          {camOff ? <Avatar user={me} size={56} link={false} /> : <Video stream={local} muted mirror={mirrorLocal} />}
         </div>
       )}
       {video && local && phase === 'incoming' && <Video stream={local} muted mirror className="call-remote dim" />}
@@ -340,7 +386,7 @@ function CallScreen({ call, me, local, remote, elapsed, muted, camOff, remoteMed
           </>
         ) : phase === 'ended' ? null : (
           <>
-            {video && <RoundBtn label={t('კამერის შეცვლა')} onClick={onFlip}>{Ico.flip}</RoundBtn>}
+            {video && canFlip && !camOff && <RoundBtn label={t('კამერის შეცვლა')} onClick={onFlip}>{Ico.flip}</RoundBtn>}
             {video && <RoundBtn label={camOff ? t('კამერის ჩართვა') : t('კამერის გამორთვა')} onClick={onCam} active={camOff}>{camOff ? Ico.camOff : Ico.cam}</RoundBtn>}
             <RoundBtn label={muted ? t('ხმის ჩართვა') : t('დადუმება')} onClick={onMute} active={muted}>{muted ? Ico.micOff : Ico.mic}</RoundBtn>
             <RoundBtn kind="red" label={t('გათიშვა')} onClick={onHangUp}><span className="rot">{Ico.phone}</span></RoundBtn>
