@@ -212,6 +212,15 @@ for (const kind of ['avatar', 'cover']) {
   });
 }
 
+// The post that came with someone's current profile / cover photo, so it can be liked and commented on.
+api.get('/users/:id/photo-post', auth, (req, res) => {
+  const u = one('SELECT id, avatar, cover FROM users WHERE id = ?', num(req.params.id));
+  const kind = req.query.kind === 'cover' ? 'cover' : 'avatar';
+  if (!u || !u[kind] || (u.id !== req.user.id && isBlocked(u.id, req.user.id))) return res.json(null);
+  const p = one('SELECT * FROM posts WHERE user_id = ? AND image = ? AND group_id IS NULL AND page_id IS NULL ORDER BY id DESC LIMIT 1', u.id, u[kind]);
+  res.json(p && canSeePost(p, req.user.id) ? hydratePosts([p], req.user.id)[0] : null);
+});
+
 api.get('/users/:id', auth, (req, res) => {
   const u = one('SELECT * FROM users WHERE id = ?', num(req.params.id));
   if (!u) return bad(res, 'მომხმარებელი ვერ მოიძებნა', 404);

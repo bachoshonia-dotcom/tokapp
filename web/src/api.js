@@ -13,6 +13,24 @@ export function setToken(t) {
 
 export const media = (url) => (!url ? null : url.startsWith('http') ? url : `${BASE}${url}`);
 
+// Big phone photos are scaled down in the browser before upload (less mobile data, faster).
+// The server compresses again, so this is only a speed-up; any failure keeps the original.
+const SHRINK_OVER = 1.5 * 1024 * 1024;
+async function shrinkImage(file) {
+  if (!(file instanceof File) || !/^image\/(jpeg|webp)$/.test(file.type) || file.size < SHRINK_OVER || typeof createImageBitmap !== 'function') return file;
+  try {
+    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const scale = Math.min(1, 2560 / Math.max(bmp.width, bmp.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bmp.width * scale); canvas.height = Math.round(bmp.height * scale);
+    canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    bmp.close?.();
+    const blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.88));
+    if (!blob || blob.size >= file.size) return file;
+    return new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' });
+  } catch { return file; }
+}
+
 export async function api(path, { method = 'GET', body, form } = {}) {
   const headers = {};
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -21,8 +39,8 @@ export async function api(path, { method = 'GET', body, form } = {}) {
   if (form) {
     payload = new FormData();
     for (const [k, v] of Object.entries(form)) {
-      if (Array.isArray(v)) v.forEach((x) => payload.append(k, x));
-      else if (v !== undefined && v !== null) payload.append(k, v);
+      if (Array.isArray(v)) for (const x of v) payload.append(k, await shrinkImage(x));
+      else if (v !== undefined && v !== null) payload.append(k, await shrinkImage(v));
     }
   } else if (body !== undefined) {
     headers['Content-Type'] = 'application/json';

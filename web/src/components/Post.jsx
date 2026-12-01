@@ -7,6 +7,7 @@ import { Avatar, Icon, Modal } from './ui';
 import { t } from '../i18n';
 import ReportDialog from './Report';
 import { decodeMentions, encodeMentions, LinkPreview, MentionInput, RichText } from './Rich';
+import PhotoViewer from './PhotoViewer';
 
 const URL_RE = /\bhttps?:\/\/[^\s<>"'()]+[^\s<>"'().,!?;:]/i;
 
@@ -383,6 +384,7 @@ export function PostCard({ post: initial, onDelete, onShared, expanded }) {
   const [sharing, setSharing] = useState(false);
   const [showReactions, setShowReactions] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [viewer, setViewer] = useState(false);
   const hoverTimer = useRef();
   useEffect(() => setPost(initial), [initial]);
 
@@ -454,9 +456,10 @@ export function PostCard({ post: initial, onDelete, onShared, expanded }) {
         ? <p className="post-text">{t(post.content)}</p>
         : <RichText text={post.content} className={`post-text ${!post.image && !post.shared && !post.poll && !post.link_preview && post.content.length < 90 ? 'big' : ''}`} />)}
       <Poll post={post} onChange={setPost} />
-      {post.image && <img className="post-image" src={media(post.image)} alt="" loading="lazy" />}
+      {post.image && <img className="post-image clickable" src={media(post.image)} alt="" loading="lazy" onClick={() => setViewer(true)} />}
       {post.video && <video className="post-video" src={media(post.video)} controls playsInline preload="metadata" />}
       {!post.image && !post.video && !post.shared && <LinkPreview p={post.link_preview} />}
+      {viewer && <PhotoViewer src={post.image} post={post} onClose={() => { setViewer(false); api(`/posts/${post.id}`).then(setPost).catch(() => {}); }} />}
       <SharedInner shared={post.shared} />
       <ReactionSummary post={post} onClick={() => setShowReactions(true)} />
       <div className="post-actions">

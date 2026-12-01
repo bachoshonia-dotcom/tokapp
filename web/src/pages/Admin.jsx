@@ -45,6 +45,34 @@ function Storage({ s }) {
         <div><span className="muted">{t('მონაცემთა ბაზა')}</span><b>{fmtBytes(s.db)}</b></div>
       </div>
       {level !== 'ok' && <p className="small storage-warn">⚠️ {t('დისკი ივსება. Render-ში გაზარდეთ დისკის ზომა (tokapp → Disks).')}</p>}
+      <Optimize />
+    </div>
+  );
+}
+
+// Shrink photos/videos uploaded before compression was added.
+function Optimize() {
+  const [st, setSt] = useState(null);
+  const poll = useRef();
+  const load = useCallback(() => api('/admin/media/status').then((x) => {
+    setSt(x);
+    clearTimeout(poll.current);
+    if (x.running || x.videoQueue > 0) poll.current = setTimeout(load, 2000);
+  }).catch(() => {}), []);
+  useEffect(() => { load(); return () => clearTimeout(poll.current); }, [load]);
+  const start = async () => { setSt(await api('/admin/media/optimize', { method: 'POST' })); setTimeout(load, 800); };
+  if (!st) return null;
+  const working = st.running || st.videoQueue > 0;
+  const saved = (st.saved || 0) + (st.stats?.videoBytesSaved || 0) + (st.stats?.imageBytesSaved || 0);
+  return (
+    <div className="optimize">
+      <p className="small muted">🗜️ {t('ახალი ფოტოები და ვიდეოები ავტომატურად იკუმშება. ძველი ფაილების შესამცირებლად:')}</p>
+      <div className="row gap wrap">
+        <button className="btn" disabled={working} onClick={start}>{working ? `⏳ ${t('მიმდინარეობს...')}` : `🗜️ ${t('ძველი ფაილების შეკუმშვა')}`}</button>
+        {st.running && <span className="small">{t('ფოტოები: {d}/{n}', { d: st.done, n: st.total })}</span>}
+        {st.videoQueue > 0 && <span className="small">{t('ვიდეოები რიგში: {n}', { n: st.videoQueue })}</span>}
+        {saved > 0 && <span className="small accent">{t('დაზოგილია: {size}', { size: fmtBytes(saved) })}</span>}
+      </div>
     </div>
   );
 }

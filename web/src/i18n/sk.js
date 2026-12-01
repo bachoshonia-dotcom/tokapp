@@ -717,4 +717,11 @@ export default {
   "შინაური ცხოველები": "Zvieratá",
   "მომსახურება": "Služby",
   "თაღლითობა": "Podvod",
+  "ქავერ ფოტოს ნახვა": "Zobraziť titulnú fotku",
+  "პროფილის ფოტოს ნახვა": "Zobraziť profilovú fotku",
+  "ახალი ფოტოები და ვიდეოები ავტომატურად იკუმშება. ძველი ფაილების შესამცირებლად:": "Nové fotky a videá sa komprimujú automaticky. Na zmenšenie starších súborov:",
+  "ძველი ფაილების შეკუმშვა": "Komprimovať staršie súbory",
+  "ფოტოები: {d}/{n}": "Fotky: {d}/{n}",
+  "ვიდეოები რიგში: {n}": "Videá v poradí: {n}",
+  "დაზოგილია: {size}": "Ušetrené: {size}",
 };

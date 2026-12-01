@@ -8,6 +8,7 @@ import { Avatar, Modal, Spinner } from '../components/ui';
 import { locale, t } from '../i18n';
 import ReportDialog from '../components/Report';
 import { AboutView, EditAbout } from '../components/About';
+import PhotoViewer from '../components/PhotoViewer';
 
 export function FriendButton({ userId, status, onChange }) {
   const set = (p) => p.then((r) => onChange(r.friendship));
@@ -27,6 +28,7 @@ export default function Profile() {
   const { id } = useParams();
   const [params, setParams] = useSearchParams();
   const { user, setUser, online, showToast } = useApp();
+  const [viewing, setViewing] = useState(null); // 'avatar' | 'cover'
   const [moreOpen, setMoreOpen] = useState(false);
   const [reporting, setReporting] = useState(false);
   const { startCall } = useCalls();
@@ -117,12 +119,17 @@ export default function Profile() {
   return (
     <div className="profile-page">
       <section className="profile-header">
-        <div className="cover" style={profile.cover ? { backgroundImage: `url(${media(profile.cover)})` } : undefined}>
+        <div className={`cover ${profile.cover ? 'clickable' : ''}`} style={profile.cover ? { backgroundImage: `url(${media(profile.cover)})` } : undefined}
+          onClick={(e) => { if (profile.cover && e.target === e.currentTarget) setViewing('cover'); }}
+          role={profile.cover ? 'button' : undefined} aria-label={profile.cover ? t('ქავერ ფოტოს ნახვა') : undefined}>
           {isMe && <button className="btn cover-btn" onClick={() => coverRef.current.click()}>{t('📷 ქავერის შეცვლა')}</button>}
         </div>
+        {viewing && <PhotoViewer src={profile[viewing]} loadPost={() => api(`/users/${profile.id}/photo-post?kind=${viewing}`)} onClose={() => setViewing(null)} />}
         <div className="profile-bar">
           <div className="profile-avatar">
-            <Avatar user={profile} size={168} link={false} online={!isMe && online.has(profile.id)} />
+            {profile.avatar
+              ? <button className="avatar-zoom" onClick={() => setViewing('avatar')} aria-label={t('პროფილის ფოტოს ნახვა')}><Avatar user={profile} size={168} link={false} online={!isMe && online.has(profile.id)} /></button>
+              : <Avatar user={profile} size={168} link={false} online={!isMe && online.has(profile.id)} />}
             {isMe && <button className="round-btn cam" onClick={() => avatarRef.current.click()} aria-label={t('პროფილის ფოტოს შეცვლა')}>📷</button>}
           </div>
           <div className="profile-name">

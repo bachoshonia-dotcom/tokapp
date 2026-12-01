@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { one, all } from './db.js';
 import { normLang, tr } from './i18n.js';
+import { compressUploaded, queueVideo, setUploadDir } from './media.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const UPLOAD_DIR = process.env.UPLOAD_DIR || path.join(__dirname, '..', 'uploads');
@@ -47,7 +48,7 @@ const storage = multer.diskStorage({
     cb(null, `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${ext}`);
   },
 });
-export const upload = multer({
+const multerUpload = multer({
   storage,
   limits: { fileSize: 60 * 1024 * 1024 }, // videos can be up to 60 MB
   // images everywhere; audio only for voice messages
@@ -56,6 +57,23 @@ export const upload = multer({
       : file.fieldname === 'video' ? /^video\//.test(file.mimetype)
         : /^image\//.test(file.mimetype)),
 });
+setUploadDir(UPLOAD_DIR);
+// Same API as multer (single / fields / array), but photos are compressed after saving
+// and uploaded videos are queued for background conversion.
+const withCompression = (mw) => (req, res, next) => mw(req, res, (err) => {
+  if (err) return next(err);
+  compressUploaded(req).then(() => {
+    const videos = (req.files && !Array.isArray(req.files) ? req.files.video : null) || [];
+    // converted after the response is sent, so the post appears right away
+    if (videos.length) res.on('finish', () => { for (const v of videos) if (res.statusCode < 400) queueVideo(`/uploads/${v.filename}`); });
+    next();
+  }, next);
+});
+export const upload = {
+  single: (name) => withCompression(multerUpload.single(name)),
+  fields: (list) => withCompression(multerUpload.fields(list)),
+  array: (name, n) => withCompression(multerUpload.array(name, n)),
+};
 export const fileUrl = (file) => (file ? `/uploads/${file.filename}` : null);
 
 export function publicUser(u) {

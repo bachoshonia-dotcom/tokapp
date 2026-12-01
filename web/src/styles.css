@@ -882,3 +882,27 @@ span.msg-card { padding: 8px 10px; }
 .growth-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .growth-table th, .growth-table td { padding: 6px 8px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .growth-table th:first-child, .growth-table td:first-child { text-align: left; }
+
+/* ---------- photo viewer ---------- */
+.viewer { position: fixed; inset: 0; z-index: 300; background: #08060e; display: flex; flex-direction: column; animation: fadeIn .15s ease-out; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+.viewer-close { position: absolute; top: max(12px, env(safe-area-inset-top)); right: 12px; z-index: 2; width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,.14); color: #fff; font-size: 20px; }
+.viewer-close:hover { background: rgba(255,255,255,.25); }
+.viewer-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 56px 12px 12px; overflow: auto; }
+.viewer-stage img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 4px; cursor: zoom-in; user-select: none; }
+.viewer-stage.zoom { align-items: flex-start; justify-content: flex-start; }
+.viewer-stage.zoom img { max-width: none; max-height: none; cursor: zoom-out; }
+.viewer-bar { color: #fff; background: #110e1a; padding: 8px 16px max(12px, env(safe-area-inset-bottom)); border-top: 1px solid rgba(255,255,255,.12); }
+.viewer-stats { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; opacity: .85; min-height: 20px; }
+.viewer-actions { display: flex; gap: 8px; margin-top: 6px; }
+.viewer-react { position: relative; flex: 1; display: flex; }
+.viewer-react .reaction-picker { position: absolute; bottom: calc(100% + 6px); left: 0; }
+.viewer-btn { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px; border-radius: 10px; color: #fff; font-weight: 600; background: rgba(255,255,255,.08); }
+.viewer-btn:hover { background: rgba(255,255,255,.16); }
+.viewer-btn.on { background: rgba(255,255,255,.14); }
+.avatar-zoom { padding: 0; border-radius: 50%; cursor: zoom-in; display: block; }
+.cover.clickable { cursor: zoom-in; }
+.post-image.clickable { cursor: zoom-in; }
+.optimize { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.optimize p { margin: 0 0 6px; }
+.accent { color: var(--accent); }

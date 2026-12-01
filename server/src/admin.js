@@ -9,6 +9,7 @@ import { auth, adminOnly, brief, hydratePosts, UPLOAD_DIR, isAdmin } from './uti
 import { emitTo, isOnline, onlineIds } from './realtime.js';
 import { deleteAccount } from './account.js';
 import { deleteListing, listingPreview } from './pages.js';
+import { optimizeExisting, optimizeStatus } from './media.js';
 
 const num = (v) => Number.parseInt(v, 10);
 export const REPORT_REASONS = ['spam', 'harassment', 'hate', 'nudity', 'violence', 'fake', 'scam', 'other'];
@@ -208,6 +209,14 @@ export function registerAdmin(api, { bad }) {
     }
     res.json({ days: out });
   });
+
+  // Shrink photos and videos uploaded before compression existed (runs in the background).
+  api.post('/admin/media/optimize', auth, adminOnly, (_req, res) => {
+    const st = optimizeStatus();
+    if (!st.running) optimizeExisting().catch((e) => console.error('optimize failed', e));
+    res.json({ ...optimizeStatus(), running: true });
+  });
+  api.get('/admin/media/status', auth, adminOnly, (_req, res) => res.json(optimizeStatus()));
 
   api.get('/admin/stats', auth, adminOnly, (_req, res) => {
     const c = (sql) => one(sql).c;

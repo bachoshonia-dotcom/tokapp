@@ -717,4 +717,11 @@ export default {
   "შინაური ცხოველები": "Animaux",
   "მომსახურება": "Services",
   "თაღლითობა": "Arnaque ou fraude",
+  "ქავერ ფოტოს ნახვა": "Voir la photo de couverture",
+  "პროფილის ფოტოს ნახვა": "Voir la photo de profil",
+  "ახალი ფოტოები და ვიდეოები ავტომატურად იკუმშება. ძველი ფაილების შესამცირებლად:": "Les nouvelles photos et vidéos sont compressées automatiquement. Pour réduire les anciens fichiers :",
+  "ძველი ფაილების შეკუმშვა": "Compresser les anciens fichiers",
+  "ფოტოები: {d}/{n}": "Photos : {d}/{n}",
+  "ვიდეოები რიგში: {n}": "Vidéos en file d'attente : {n}",
+  "დაზოგილია: {size}": "Économisé : {size}",
 };
