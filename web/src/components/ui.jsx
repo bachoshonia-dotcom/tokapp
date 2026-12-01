@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { media } from '../api';
+import { t } from '../i18n';
 
 const COLORS = ['#7c3aed', '#db2777', '#0d9488', '#d97706', '#2563eb', '#16a34a', '#dc2626'];
 
@@ -27,7 +28,7 @@ export function Modal({ title, onClose, children, wide }) {
       <div className={`modal card ${wide ? 'wide' : ''}`} role="dialog" aria-label={title}>
         <header className="modal-head">
           <h3>{title}</h3>
-          <button className="icon-btn" onClick={onClose} aria-label="დახურვა">✕</button>
+          <button className="icon-btn" onClick={onClose} aria-label={t('დახურვა')}>✕</button>
         </header>
         <div className="modal-body">{children}</div>
       </div>
@@ -36,7 +37,7 @@ export function Modal({ title, onClose, children, wide }) {
 }
 
 export function Spinner() {
-  return <div className="spinner" aria-label="იტვირთება" />;
+  return <div className="spinner" aria-label={t('იტვირთება')} />;
 }
 
 export function Empty({ icon = '📭', children }) {

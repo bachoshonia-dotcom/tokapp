@@ -3,6 +3,7 @@ import { api, media } from '../api';
 import { useApp } from '../auth';
 import { timeAgo } from '../util';
 import { Avatar, Modal } from './ui';
+import { t } from '../i18n';
 
 const BACKGROUNDS = ['#6d28d9', '#db2777', '#0f766e', '#b45309', '#1d4ed8', '#111827'];
 
@@ -44,13 +45,13 @@ function StoryViewer({ groups, start, onClose, onDeleted }) {
           <strong>{group.user.name}</strong>
           <span className="small">{timeAgo(story.created_at)}</span>
           <span className="grow" />
-          {group.user.id === user.id && <button className="icon-btn light" onClick={del} aria-label="წაშლა">🗑️</button>}
-          <button className="icon-btn light" onClick={onClose} aria-label="დახურვა">✕</button>
+          {group.user.id === user.id && <button className="icon-btn light" onClick={del} aria-label={t('წაშლა')}>🗑️</button>}
+          <button className="icon-btn light" onClick={onClose} aria-label={t('დახურვა')}>✕</button>
         </div>
         {story.image && <img src={media(story.image)} alt="" className="story-img" />}
         {story.text && <p className={`story-text ${story.image ? 'caption' : ''}`}>{story.text}</p>}
-        <button className="story-nav left" onClick={prev} aria-label="წინა" />
-        <button className="story-nav right" onClick={next} aria-label="შემდეგი" />
+        <button className="story-nav left" onClick={prev} aria-label={t('წინა')} />
+        <button className="story-nav right" onClick={next} aria-label={t('შემდეგი')} />
       </div>
     </div>
   );
@@ -66,20 +67,20 @@ function CreateStory({ onClose, onCreated }) {
     onCreated(); onClose();
   };
   return (
-    <Modal title="ისტორიის შექმნა" onClose={onClose}>
+    <Modal title={t('ისტორიის შექმნა')} onClose={onClose}>
       <div className="story-preview" style={{ background: bg }}>
         {file && <img src={URL.createObjectURL(file)} alt="" />}
-        <p>{text || 'დაიწყეთ წერა'}</p>
+        <p>{text || t('დაიწყეთ წერა')}</p>
       </div>
-      <textarea className="composer-text" rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder="ტექსტი…" />
+      <textarea className="composer-text" rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('ტექსტი…')} />
       <div className="row gap wrap">
         {BACKGROUNDS.map((c) => (
-          <button key={c} className={`swatch ${bg === c ? 'active' : ''}`} style={{ background: c }} onClick={() => setBg(c)} aria-label={`ფონი ${c}`} />
+          <button key={c} className={`swatch ${bg === c ? 'active' : ''}`} style={{ background: c }} onClick={() => setBg(c)} aria-label={t('ფონი')} />
         ))}
-        <button className="btn" onClick={() => fileRef.current.click()}>🖼️ ფოტო</button>
+        <button className="btn" onClick={() => fileRef.current.click()}>{t('🖼️ ფოტო')}</button>
       </div>
       <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => setFile(e.target.files?.[0] || null)} />
-      <button className="btn primary block" disabled={!text.trim() && !file} onClick={submit}>გაზიარება ისტორიაში</button>
+      <button className="btn primary block" disabled={!text.trim() && !file} onClick={submit}>{t('გაზიარება ისტორიაში')}</button>
     </Modal>
   );
 }
@@ -96,7 +97,7 @@ export default function Stories() {
       <button className="story-card create" onClick={() => setCreating(true)}>
         <div className="story-create-top"><Avatar user={user} size={64} link={false} /></div>
         <span className="plus">+</span>
-        <span className="story-name">ისტორიის შექმნა</span>
+        <span className="story-name">{t('ისტორიის შექმნა')}</span>
       </button>
       {groups.map((g, i) => {
         const s = g.stories[g.stories.length - 1];
@@ -105,7 +106,7 @@ export default function Stories() {
             {s.image && <img src={media(s.image)} alt="" />}
             {!s.image && <p className="story-card-text">{s.text}</p>}
             <span className="story-ring"><Avatar user={g.user} size={36} link={false} /></span>
-            <span className="story-name">{g.user.id === user.id ? 'თქვენი ისტორია' : g.user.name}</span>
+            <span className="story-name">{g.user.id === user.id ? t('თქვენი ისტორია') : g.user.name}</span>
           </button>
         );
       })}

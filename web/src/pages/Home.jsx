@@ -4,6 +4,7 @@ import { ThreeColumn } from '../components/Layout';
 import { Composer, PostList } from '../components/Post';
 import Stories from '../components/Stories';
 import PushPrompt from '../components/PushPrompt';
+import { t } from '../i18n';
 
 export default function Home() {
   const load = useCallback((qs) => api(`/feed?${qs}`), []);
@@ -11,7 +12,7 @@ export default function Home() {
     <ThreeColumn>
       <PushPrompt />
       <Stories />
-      <PostList load={load} header={(add) => <Composer onPost={add} />} emptyText="დაამატეთ მეგობრები, რომ მათი პოსტები ნახოთ" />
+      <PostList load={load} header={(add) => <Composer onPost={add} />} emptyText={t('დაამატეთ მეგობრები, რომ მათი პოსტები ნახოთ')} />
     </ThreeColumn>
   );
 }

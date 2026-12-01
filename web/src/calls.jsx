@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useApp } from './auth';
 import { Avatar } from './components/ui';
+import { t } from './i18n';
 
 const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }] };
 
@@ -65,11 +66,11 @@ function makeTone(kind) {
   };
 }
 
-const STATUS_TEXT = {
-  calling: 'ირეკება…', ringing: 'გირეკავთ', connecting: 'უკავშირდება…', reconnecting: 'კავშირი აღდგება…',
-  offline: 'ხაზზე არ არის', busy: 'დაკავებულია', declined: 'ზარი უარყოფილია', missed: 'არ უპასუხა',
-  ended: 'ზარი დასრულდა', failed: 'კავშირი ვერ დამყარდა', media: 'კამერაზე/მიკროფონზე წვდომა ვერ მოხერხდა',
-};
+const STATUS_TEXT = () => ({
+  calling: t('ირეკება…'), ringing: t('გირეკავთ'), connecting: t('უკავშირდება…'), reconnecting: t('კავშირი აღდგება…'),
+  offline: t('ხაზზე არ არის'), busy: t('დაკავებულია'), declined: t('ზარი უარყოფილია'), missed: t('არ უპასუხა'),
+  ended: t('ზარი დასრულდა'), failed: t('კავშირი ვერ დამყარდა'), media: t('კამერაზე/მიკროფონზე წვდომა ვერ მოხერხდა'), blocked: t('ამ ადამიანთან დარეკვა შეუძლებელია'),
+});
 
 export function CallProvider({ children }) {
   const { socket, user, showToast } = useApp();
@@ -150,7 +151,7 @@ export function CallProvider({ children }) {
     setCall({ callId: null, peer, video, isCaller: true, phase: 'outgoing', status: 'calling' });
     try { await getMedia(video); } catch { closeWith('media'); return; }
     socket.emit('call:invite', { to: peer.id, video }, (r) => {
-      if (r?.error) { closeWith(r.error === 'busy' ? 'busy' : r.error === 'offline' ? 'offline' : 'failed'); return; }
+      if (r?.error) { closeWith(['busy', 'offline', 'blocked'].includes(r.error) ? r.error : 'failed'); return; }
       setCall((c) => (c ? { ...c, callId: r.callId } : c));
       playTone('outgoing');
     });
@@ -304,10 +305,10 @@ function CallScreen({ call, me, local, remote, elapsed, muted, camOff, remoteMed
   const { peer, video, phase, status } = call;
   const showRemoteVideo = video && remote && phase === 'active' && remoteMedia.video;
   const subtitle = phase === 'active' && !status ? fmtDuration(elapsed)
-    : phase === 'incoming' ? (video ? 'ვიდეოზარი…' : 'ხმოვანი ზარი…') : STATUS_TEXT[status] || '';
+    : phase === 'incoming' ? (video ? t('ვიდეოზარი…') : t('ხმოვანი ზარი…')) : STATUS_TEXT()[status] || '';
 
   return (
-    <div className={`call-screen ${showRemoteVideo ? 'has-video' : ''}`} role="dialog" aria-label="ზარი">
+    <div className={`call-screen ${showRemoteVideo ? 'has-video' : ''}`} role="dialog" aria-label={t('ზარი')}>
       {showRemoteVideo && <Video stream={remote} className="call-remote" />}
       {!showRemoteVideo && remote && <Video stream={remote} className="call-hidden" />}
       {!showRemoteVideo && (
@@ -315,7 +316,7 @@ function CallScreen({ call, me, local, remote, elapsed, muted, camOff, remoteMed
           <div className={`call-avatar ${phase === 'incoming' || phase === 'outgoing' ? 'pulse' : ''}`}><Avatar user={peer} size={120} link={false} /></div>
           <h2>{peer.name}</h2>
           <p>{subtitle}</p>
-          {phase === 'active' && video && !remoteMedia.video && <p className="small">კამერა გამორთულია</p>}
+          {phase === 'active' && video && !remoteMedia.video && <p className="small">{t('კამერა გამორთულია')}</p>}
         </div>
       )}
       {showRemoteVideo && (
@@ -334,15 +335,15 @@ function CallScreen({ call, me, local, remote, elapsed, muted, camOff, remoteMed
       <div className="call-controls">
         {phase === 'incoming' ? (
           <>
-            <div className="call-action"><RoundBtn kind="red" label="უარყოფა" onClick={onDecline}><span className="rot">{Ico.phone}</span></RoundBtn><span>უარყოფა</span></div>
-            <div className="call-action"><RoundBtn kind="green" label="პასუხი" onClick={onAccept}>{video ? Ico.cam : Ico.phone}</RoundBtn><span>პასუხი</span></div>
+            <div className="call-action"><RoundBtn kind="red" label={t('უარყოფა')} onClick={onDecline}><span className="rot">{Ico.phone}</span></RoundBtn><span>{t('უარყოფა')}</span></div>
+            <div className="call-action"><RoundBtn kind="green" label={t('პასუხი')} onClick={onAccept}>{video ? Ico.cam : Ico.phone}</RoundBtn><span>{t('პასუხი')}</span></div>
           </>
         ) : phase === 'ended' ? null : (
           <>
-            {video && <RoundBtn label="კამერის შეცვლა" onClick={onFlip}>{Ico.flip}</RoundBtn>}
-            {video && <RoundBtn label={camOff ? 'კამერის ჩართვა' : 'კამერის გამორთვა'} onClick={onCam} active={camOff}>{camOff ? Ico.camOff : Ico.cam}</RoundBtn>}
-            <RoundBtn label={muted ? 'ხმის ჩართვა' : 'დადუმება'} onClick={onMute} active={muted}>{muted ? Ico.micOff : Ico.mic}</RoundBtn>
-            <RoundBtn kind="red" label="გათიშვა" onClick={onHangUp}><span className="rot">{Ico.phone}</span></RoundBtn>
+            {video && <RoundBtn label={t('კამერის შეცვლა')} onClick={onFlip}>{Ico.flip}</RoundBtn>}
+            {video && <RoundBtn label={camOff ? t('კამერის ჩართვა') : t('კამერის გამორთვა')} onClick={onCam} active={camOff}>{camOff ? Ico.camOff : Ico.cam}</RoundBtn>}
+            <RoundBtn label={muted ? t('ხმის ჩართვა') : t('დადუმება')} onClick={onMute} active={muted}>{muted ? Ico.micOff : Ico.mic}</RoundBtn>
+            <RoundBtn kind="red" label={t('გათიშვა')} onClick={onHangUp}><span className="rot">{Ico.phone}</span></RoundBtn>
           </>
         )}
       </div>

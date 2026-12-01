@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useApp } from '../auth';
 import { enablePush, pushState } from '../push';
+import { t } from '../i18n';
 
 // Card asking to turn on notifications, so calls and messages arrive while the app is closed.
 export default function PushPrompt() {
@@ -12,7 +13,7 @@ export default function PushPrompt() {
     try {
       const r = await enablePush();
       setState(r);
-      showToast(r === 'granted' ? 'შეტყობინებები ჩართულია 🔔' : 'შეტყობინებები არ ჩაირთო');
+      showToast(r === 'granted' ? t('შეტყობინებები ჩართულია 🔔') : t('შეტყობინებები არ ჩაირთო'));
     } catch { showToast('შეტყობინებების ჩართვა ვერ მოხერხდა'); }
   };
   const later = () => { setHidden(true); try { localStorage.setItem('tokapp_push_dismissed', '1'); } catch { /* ignore */ } };
@@ -20,11 +21,11 @@ export default function PushPrompt() {
     <div className="card push-prompt">
       <div className="push-icon">🔔</div>
       <div className="grow">
-        <strong>ჩართეთ შეტყობინებები</strong>
-        <p className="muted small">რომ ზარები და მესიჯები მოგივიდეთ მაშინაც, როცა აპი ჩაკეცილია ან დახურულია.</p>
+        <strong>{t('ჩართეთ შეტყობინებები')}</strong>
+        <p className="muted small">{t('რომ ზარები და მესიჯები მოგივიდეთ მაშინაც, როცა აპი ჩაკეცილია ან დახურულია.')}</p>
         <div className="row gap">
-          <button className="btn primary" onClick={turnOn}>ჩართვა</button>
-          <button className="btn" onClick={later}>მოგვიანებით</button>
+          <button className="btn primary" onClick={turnOn}>{t('ჩართვა')}</button>
+          <button className="btn" onClick={later}>{t('მოგვიანებით')}</button>
         </div>
       </div>
     </div>

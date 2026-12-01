@@ -4,13 +4,17 @@ import { api, media } from '../api';
 import { useApp } from '../auth';
 import { FEELINGS, PRIVACY, REACTIONS, timeAgo } from '../util';
 import { Avatar, Icon, Modal } from './ui';
+import { t } from '../i18n';
+
+// Posts the server writes itself (stored in Georgian) are shown in the reader's language.
+const AUTO_POSTS = ['განაახლა პროფილის სურათი', 'განაახლა ქავერ ფოტო'];
 
 export function Composer({ onPost, groupId, placeholder }) {
   const { user, showToast } = useApp();
   const [open, setOpen] = useState(false);
   const [content, setContent] = useState('');
   const [file, setFile] = useState(null);
-  const [privacy, setPrivacy] = useState('public');
+  const [privacy, setPrivacy] = useState(user.default_privacy || 'public');
   const [feeling, setFeeling] = useState('');
   const [busy, setBusy] = useState(false);
   const fileRef = useRef();
@@ -30,46 +34,46 @@ export function Composer({ onPost, groupId, placeholder }) {
       <div className="composer-row">
         <Avatar user={user} />
         <button className="composer-fake" onClick={() => setOpen(true)}>
-          {placeholder || `რას ფიქრობ, ${user.name.split(' ')[0]}?`}
+          {placeholder || t('რას ფიქრობ, {name}?', { name: user.name.split(' ')[0] })}
         </button>
       </div>
       <hr />
       <div className="composer-actions">
-        <button onClick={() => { setOpen(true); setTimeout(() => fileRef.current?.click(), 50); }}><span>🖼️</span> ფოტო</button>
-        <button onClick={() => setOpen(true)}><span>😊</span> განწყობა</button>
+        <button onClick={() => { setOpen(true); setTimeout(() => fileRef.current?.click(), 50); }}><span>🖼️</span> {t('ფოტო')}</button>
+        <button onClick={() => setOpen(true)}><span>😊</span> {t('განწყობა')}</button>
       </div>
       {open && (
-        <Modal title="პოსტის შექმნა" onClose={() => setOpen(false)}>
+        <Modal title={t('პოსტის შექმნა')} onClose={() => setOpen(false)}>
           <div className="composer-head">
             <Avatar user={user} link={false} />
             <div>
-              <strong>{user.name}</strong>{feeling && <span className="muted"> — {feeling}</span>}
+              <strong>{user.name}</strong>{feeling && <span className="muted"> — {t(feeling)}</span>}
               {!groupId && (
-                <select value={privacy} onChange={(e) => setPrivacy(e.target.value)} className="pill-select" aria-label="ხილვადობა">
+                <select value={privacy} onChange={(e) => setPrivacy(e.target.value)} className="pill-select" aria-label={t('ხილვადობა')}>
                   {Object.entries(PRIVACY).map(([k, v]) => <option key={k} value={k}>{v.icon} {v.label}</option>)}
                 </select>
               )}
             </div>
           </div>
           <textarea autoFocus className="composer-text" value={content} onChange={(e) => setContent(e.target.value)}
-            placeholder={`რას ფიქრობ, ${user.name.split(' ')[0]}?`} rows={4} />
+            placeholder={t('რას ფიქრობ, {name}?', { name: user.name.split(' ')[0] })} rows={4} />
           {preview && (
             <div className="composer-preview">
               <img src={preview} alt="" />
-              <button className="icon-btn floating" onClick={() => setFile(null)} aria-label="წაშლა">✕</button>
+              <button className="icon-btn floating" onClick={() => setFile(null)} aria-label={t('წაშლა')}>✕</button>
             </div>
           )}
           <div className="composer-tools">
-            <span>დაამატე პოსტს</span>
-            <button className="icon-btn" onClick={() => fileRef.current?.click()} title="ფოტო">🖼️</button>
-            <select value={feeling} onChange={(e) => setFeeling(e.target.value)} className="pill-select" aria-label="განწყობა">
-              <option value="">😊 განწყობა</option>
-              {FEELINGS.map((f) => <option key={f} value={f}>{f}</option>)}
+            <span>{t('დაამატე პოსტს')}</span>
+            <button className="icon-btn" onClick={() => fileRef.current?.click()} title={t('ფოტო')}>🖼️</button>
+            <select value={feeling} onChange={(e) => setFeeling(e.target.value)} className="pill-select" aria-label={t('განწყობა')}>
+              <option value="">{t('😊 განწყობა')}</option>
+              {FEELINGS.map((f) => <option key={f} value={f}>{t(f)}</option>)}
             </select>
           </div>
           <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => setFile(e.target.files?.[0] || null)} />
           <button className="btn primary block" disabled={busy || (!content.trim() && !file)} onClick={submit}>
-            {busy ? 'იგზავნება…' : 'გამოქვეყნება'}
+            {busy ? t('იგზავნება…') : t('გამოქვეყნება')}
           </button>
         </Modal>
       )}
@@ -87,9 +91,9 @@ function ReactionSummary({ post, onClick }) {
         {post.reactionCount > 0 && <span>{post.reactionCount}</span>}
       </button>
       <span className="muted">
-        {post.commentCount > 0 && `${post.commentCount} კომენტარი`}
+        {post.commentCount > 0 && t('{n} კომენტარი', { n: post.commentCount })}
         {post.commentCount > 0 && post.shareCount > 0 && ' · '}
-        {post.shareCount > 0 && `${post.shareCount} გაზიარება`}
+        {post.shareCount > 0 && t('{n} გაზიარება', { n: post.shareCount })}
       </span>
     </div>
   );
@@ -107,9 +111,9 @@ function Comment({ c, onReply, onChange, onDelete, canDelete }) {
           {c.likeCount > 0 && <span className="bubble-likes">👍 {c.likeCount}</span>}
         </div>
         <div className="comment-actions">
-          <button className={c.liked ? 'active' : ''} onClick={like}>მოწონება</button>
-          {onReply && <button onClick={() => onReply(c)}>პასუხი</button>}
-          {canDelete && <button onClick={() => onDelete(c)}>წაშლა</button>}
+          <button className={c.liked ? 'active' : ''} onClick={like}>{t('მოწონება')}</button>
+          {onReply && <button onClick={() => onReply(c)}>{t('პასუხი')}</button>}
+          {canDelete && <button onClick={() => onDelete(c)}>{t('წაშლა')}</button>}
           <span className="muted">{timeAgo(c.created_at)}</span>
         </div>
       </div>
@@ -138,7 +142,7 @@ function Comments({ post, onCount }) {
     setList((l) => l.filter((x) => x.id !== c.id && x.parent_id !== c.id)); onCount(-removed);
   };
   const reply = (c) => { setReplyTo(c); setText(`${c.author.name.split(' ')[0]} `); inputRef.current?.focus(); };
-  if (!list) return <p className="muted small pad">იტვირთება…</p>;
+  if (!list) return <p className="muted small pad">{t('იტვირთება…')}</p>;
   const roots = list.filter((c) => !c.parent_id);
   const canDelete = (c) => c.user_id === user.id || post.user_id === user.id;
   return (
@@ -156,8 +160,8 @@ function Comments({ post, onCount }) {
       <form className="comment-form" onSubmit={send}>
         <Avatar user={user} size={32} link={false} />
         <div className="comment-input">
-          {replyTo && <small className="muted">პასუხი: {replyTo.author.name} <button type="button" className="linkish" onClick={() => setReplyTo(null)}>გაუქმება</button></small>}
-          <input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} placeholder="დაწერეთ კომენტარი…" aria-label="კომენტარი" />
+          {replyTo && <small className="muted">{t('პასუხი:')} {replyTo.author.name} <button type="button" className="linkish" onClick={() => setReplyTo(null)}>{t('გაუქმება')}</button></small>}
+          <input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('დაწერეთ კომენტარი…')} aria-label={t('კომენტარი')} />
         </div>
       </form>
     </div>
@@ -176,11 +180,11 @@ function ShareDialog({ post, onClose, onShared }) {
     showToast('ბმული დაკოპირდა'); onClose();
   };
   return (
-    <Modal title="გაზიარება" onClose={onClose}>
-      <textarea className="composer-text" rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder="დაწერეთ რამე ამის შესახებ…" />
+    <Modal title={t('გაზიარება')} onClose={onClose}>
+      <textarea className="composer-text" rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('დაწერეთ რამე ამის შესახებ…')} />
       <div className="row gap">
-        <button className="btn primary grow" onClick={share}>გაზიარება ახლავე</button>
-        <button className="btn" onClick={copy}>🔗 ბმულის კოპირება</button>
+        <button className="btn primary grow" onClick={share}>{t('გაზიარება ახლავე')}</button>
+        <button className="btn" onClick={copy}>{t('🔗 ბმულის კოპირება')}</button>
       </div>
     </Modal>
   );
@@ -192,9 +196,9 @@ function ReactionsList({ post, onClose }) {
   useEffect(() => { api(`/posts/${post.id}/reactions`).then(setList); }, [post.id]);
   const shown = tab === 'all' ? list : list.filter((r) => r.type === tab);
   return (
-    <Modal title="რეაქციები" onClose={onClose}>
+    <Modal title={t('რეაქციები')} onClose={onClose}>
       <div className="tabs">
-        <button className={tab === 'all' ? 'active' : ''} onClick={() => setTab('all')}>ყველა {list.length}</button>
+        <button className={tab === 'all' ? 'active' : ''} onClick={() => setTab('all')}>{t('ყველა')} {list.length}</button>
         {Object.entries(post.reactions).map(([t, c]) => (
           <button key={t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>{REACTIONS[t].emoji} {c}</button>
         ))}
@@ -208,7 +212,7 @@ function ReactionsList({ post, onClose }) {
 
 function SharedInner({ shared }) {
   if (!shared) return null;
-  if (shared.unavailable) return <div className="shared muted pad">ეს კონტენტი ამჟამად მიუწვდომელია</div>;
+  if (shared.unavailable) return <div className="shared muted pad">{t('ეს კონტენტი ამჟამად მიუწვდომელია')}</div>;
   return (
     <div className="shared">
       {shared.image && <img className="post-image" src={media(shared.image)} alt="" />}
@@ -245,11 +249,11 @@ export function PostCard({ post: initial, onDelete, onShared, expanded }) {
   const toggleSave = async () => {
     setMenu(false);
     const next = await api(`/posts/${post.id}/save`, { method: 'POST' });
-    setPost(next); showToast(next.saved ? 'შენახულია' : 'წაიშალა შენახულიდან');
+    setPost(next); showToast(next.saved ? t('შენახულია') : t('წაიშალა შენახულიდან'));
   };
   const del = async () => {
     setMenu(false);
-    if (!confirm('წავშალოთ პოსტი?')) return;
+    if (!confirm(t('წავშალოთ პოსტი?'))) return;
     await api(`/posts/${post.id}`, { method: 'DELETE' });
     onDelete?.(post.id);
   };
@@ -265,24 +269,24 @@ export function PostCard({ post: initial, onDelete, onShared, expanded }) {
         <div className="grow">
           <div>
             <Link to={`/profile/${post.author.id}`} className="strong">{post.author.name}</Link>
-            {post.feeling && <span className="muted"> — {post.feeling}</span>}
+            {post.feeling && <span className="muted"> — {t(post.feeling)}</span>}
             {post.group && <> <span className="muted">▸</span> <Link to={`/groups/${post.group.id}`} className="strong">{post.group.name}</Link></>}
-            {post.shared && <span className="muted"> გააზიარა პოსტი</span>}
+            {post.shared && <span className="muted"> {t('გააზიარა პოსტი')}</span>}
           </div>
           <div className="muted small">
             <Link to={`/post/${post.id}`}>{timeAgo(post.created_at)}</Link> · <span title={PRIVACY[post.privacy]?.label}>{post.group ? '🫂' : PRIVACY[post.privacy]?.icon}</span>
           </div>
         </div>
         <div className="menu-wrap">
-          <button className="icon-btn" onClick={() => setMenu((m) => !m)} aria-label="მენიუ">⋯</button>
+          <button className="icon-btn" onClick={() => setMenu((m) => !m)} aria-label={t('მენიუ')}>⋯</button>
           {menu && (
             <div className="dropdown card right" onMouseLeave={() => setMenu(false)}>
-              <button className="dropdown-item" onClick={toggleSave}>🔖 {post.saved ? 'შენახულიდან ამოშლა' : 'პოსტის შენახვა'}</button>
-              {mine && <button className="dropdown-item" onClick={() => { setMenu(false); setEditing(true); }}>✏️ რედაქტირება</button>}
+              <button className="dropdown-item" onClick={toggleSave}>🔖 {post.saved ? t('შენახულიდან ამოშლა') : t('პოსტის შენახვა')}</button>
+              {mine && <button className="dropdown-item" onClick={() => { setMenu(false); setEditing(true); }}>{t('✏️ რედაქტირება')}</button>}
               {mine && !post.group && Object.entries(PRIVACY).map(([k, v]) => (
                 <button key={k} className="dropdown-item" onClick={() => changePrivacy(k)}>{v.icon} {v.label}{post.privacy === k ? ' ✓' : ''}</button>
               ))}
-              {(mine || onDelete) && mine && <button className="dropdown-item danger" onClick={del}>🗑️ წაშლა</button>}
+              {(mine || onDelete) && mine && <button className="dropdown-item danger" onClick={del}>{t('🗑️ წაშლა')}</button>}
             </div>
           )}
         </div>
@@ -290,9 +294,9 @@ export function PostCard({ post: initial, onDelete, onShared, expanded }) {
       {editing ? (
         <div className="pad">
           <textarea className="composer-text" value={editText} onChange={(e) => setEditText(e.target.value)} rows={3} />
-          <div className="row gap"><button className="btn primary" onClick={saveEdit}>შენახვა</button><button className="btn" onClick={() => setEditing(false)}>გაუქმება</button></div>
+          <div className="row gap"><button className="btn primary" onClick={saveEdit}>{t('შენახვა')}</button><button className="btn" onClick={() => setEditing(false)}>{t('გაუქმება')}</button></div>
         </div>
-      ) : post.content && <p className={`post-text ${!post.image && !post.shared && post.content.length < 90 ? 'big' : ''}`}>{post.content}</p>}
+      ) : post.content && <p className={`post-text ${!post.image && !post.shared && post.content.length < 90 ? 'big' : ''}`}>{AUTO_POSTS.includes(post.content) ? t(post.content) : post.content}</p>}
       {post.image && <img className="post-image" src={media(post.image)} alt="" loading="lazy" />}
       <SharedInner shared={post.shared} />
       <ReactionSummary post={post} onClick={() => setShowReactions(true)} />
@@ -310,11 +314,11 @@ export function PostCard({ post: initial, onDelete, onShared, expanded }) {
           <button className="action" style={r ? { color: r.color, fontWeight: 600 } : undefined}
             onClick={() => react(post.myReaction || 'like')}
             onContextMenu={(e) => { e.preventDefault(); setPicker(true); }}>
-            <span>{r ? r.emoji : '👍'}</span> {r ? r.label : 'მოწონება'}
+            <span>{r ? r.emoji : '👍'}</span> {r ? r.label : t('მოწონება')}
           </button>
         </div>
-        <button className="action" onClick={() => setShowComments((s) => !s)}><span>💬</span> კომენტარი</button>
-        <button className="action" onClick={() => setSharing(true)}><span>↗️</span> გაზიარება</button>
+        <button className="action" onClick={() => setShowComments((s) => !s)}><span>💬</span> {t('კომენტარი')}</button>
+        <button className="action" onClick={() => setSharing(true)}><span>↗️</span> {t('გაზიარება')}</button>
       </div>
       {showComments && <Comments post={post} onCount={(d) => setPost((p) => ({ ...p, commentCount: p.commentCount + d }))} />}
       {sharing && <ShareDialog post={post} onClose={() => setSharing(false)} onShared={onShared} />}
@@ -323,7 +327,7 @@ export function PostCard({ post: initial, onDelete, onShared, expanded }) {
   );
 }
 
-export function PostList({ load, header, emptyText = 'პოსტები ჯერ არ არის', prepend }) {
+export function PostList({ load, header, emptyText = t('პოსტები ჯერ არ არის'), prepend }) {
   const [posts, setPosts] = useState([]);
   const [done, setDone] = useState(false);
   const [loading, setLoading] = useState(false);

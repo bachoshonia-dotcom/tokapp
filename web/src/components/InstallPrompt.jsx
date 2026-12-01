@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { canPrompt, isIOS, isMobile, isStandalone, onInstallChange, promptInstall } from '../install';
+import { useLang } from '../i18n';
+import { t } from '../i18n';
 
 const DISMISS_KEY = 'tokapp_install_dismissed_at';
 const recentlyDismissed = () => {
@@ -10,6 +12,7 @@ const installed = () => { try { return localStorage.getItem('tokapp_installed') 
 // Pops up as soon as someone opens the link (before signing up) and offers to install the app.
 export default function InstallPrompt() {
   const [, rerender] = useState(0);
+  useLang();
   const [open, setOpen] = useState(false);
   const [help, setHelp] = useState(false);
 
@@ -33,30 +36,30 @@ export default function InstallPrompt() {
   const ios = isIOS();
 
   return (
-    <div className="install-backdrop" role="dialog" aria-label="აპლიკაციის დაყენება">
+    <div className="install-backdrop" role="dialog" aria-label={t('აპლიკაციის დაყენება')}>
       <div className="install-sheet card">
         <img src="/icon-192.png" alt="" width="84" height="84" className="install-icon" />
-        <h2>დააყენე TokApp</h2>
-        <p className="muted">დააყენეთ აპლიკაცია ტელეფონზე: სწრაფი გახსნა მთავარი ეკრანიდან, შეტყობინებები და ზარები.</p>
-        {!help && !ios && <button className="btn primary big block" onClick={install}>📲 დაყენება</button>}
+        <h2>{t('დააყენე TokApp')}</h2>
+        <p className="muted">{t('დააყენეთ აპლიკაცია ტელეფონზე: სწრაფი გახსნა მთავარი ეკრანიდან, შეტყობინებები და ზარები.')}</p>
+        {!help && !ios && <button className="btn primary big block" onClick={install}>{t('📲 დაყენება')}</button>}
         {(help || ios) && (
           <ol className="install-steps">
             {ios ? (
               <>
-                <li>ქვემოთ დააჭირეთ <b>გაზიარების</b> ღილაკს <span className="kbd">⎋↑</span></li>
-                <li>აირჩიეთ <b>„Add to Home Screen“</b> / „На экран «Домой»“</li>
-                <li>დააჭირეთ <b>Add</b></li>
+                <li>{t('ქვემოთ დააჭირეთ')} <b>{t('გაზიარების')}</b> {t('ღილაკს')} <span className="kbd">⎋↑</span></li>
+                <li>{t('აირჩიეთ')} <b>„Add to Home Screen“</b> / „На экран «Домой»“</li>
+                <li>{t('დააჭირეთ')} <b>Add</b></li>
               </>
             ) : (
               <>
-                <li>ზემოთ მარჯვნივ დააჭირეთ <b>⋮</b></li>
-                <li>აირჩიეთ <b>„Установить приложение“</b> ან <b>„Добавить на главный экран“</b></li>
-                <li>დაადასტურეთ <b>„Установить“</b></li>
+                <li>{t('ზემოთ მარჯვნივ დააჭირეთ')} <b>⋮</b></li>
+                <li>{t('აირჩიეთ')} <b>„Установить приложение“</b> {t('ან')} <b>„Добавить на главный экран“</b></li>
+                <li>{t('დაადასტურეთ')} <b>„Установить“</b></li>
               </>
             )}
           </ol>
         )}
-        <button className="btn block" onClick={close}>ახლა არა, გაგრძელება ბრაუზერში</button>
+        <button className="btn block" onClick={close}>{t('ახლა არა, გაგრძელება ბრაუზერში')}</button>
       </div>
     </div>
   );

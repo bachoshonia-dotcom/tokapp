@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { api, media } from '../api';
 import { Avatar } from '../components/ui';
 import { FriendButton } from './Profile';
+import { t } from '../i18n';
 
 function Tile({ person, status: initial, sub }) {
   const [status, setStatus] = useState(initial);
@@ -18,7 +19,7 @@ function Tile({ person, status: initial, sub }) {
           {status === 'none' ? <FriendButton userId={person.id} status="none" onChange={setStatus} />
             : status === 'request_sent' ? <FriendButton userId={person.id} status="request_sent" onChange={setStatus} />
             : status === 'request_received' ? <FriendButton userId={person.id} status="request_received" onChange={setStatus} />
-            : <p className="muted small">{status === 'friends' ? 'ახლა მეგობრები ხართ ✔' : 'მოთხოვნა წაიშალა'}</p>}
+            : <p className="muted small">{status === 'friends' ? t('ახლა მეგობრები ხართ ✔') : t('მოთხოვნა წაიშალა')}</p>}
         </div>
       </div>
     </div>
@@ -35,20 +36,20 @@ export default function Friends() {
     api('/friends/suggestions').then(setSuggestions);
     api('/friends').then(setFriends);
   }, []);
-  const mutual = (n) => (n ? `${n} საერთო მეგობარი` : '');
+  const mutual = (n) => (n ? t('{n} საერთო მეგობარი', { n }) : '');
   return (
     <div className="page">
       <div className="page-head">
-        <h2>მეგობრები</h2>
+        <h2>{t('მეგობრები')}</h2>
         <div className="tabs">
-          <button className={tab === 'requests' ? 'active' : ''} onClick={() => setTab('requests')}>მოთხოვნები {requests.length > 0 && <b className="badge static">{requests.length}</b>}</button>
-          <button className={tab === 'suggestions' ? 'active' : ''} onClick={() => setTab('suggestions')}>შეიძლება იცნობდეთ</button>
-          <button className={tab === 'all' ? 'active' : ''} onClick={() => setTab('all')}>ყველა მეგობარი</button>
+          <button className={tab === 'requests' ? 'active' : ''} onClick={() => setTab('requests')}>{t('მოთხოვნები')} {requests.length > 0 && <b className="badge static">{requests.length}</b>}</button>
+          <button className={tab === 'suggestions' ? 'active' : ''} onClick={() => setTab('suggestions')}>{t('შეიძლება იცნობდეთ')}</button>
+          <button className={tab === 'all' ? 'active' : ''} onClick={() => setTab('all')}>{t('ყველა მეგობარი')}</button>
         </div>
       </div>
       {tab === 'requests' && (
         <div className="tile-grid">
-          {requests.length === 0 && <p className="muted">ახალი მოთხოვნები არ არის</p>}
+          {requests.length === 0 && <p className="muted">{t('ახალი მოთხოვნები არ არის')}</p>}
           {requests.map((r) => <Tile key={r.id} person={r.user} status="request_received" sub={mutual(r.mutualCount)} />)}
         </div>
       )}
@@ -59,7 +60,7 @@ export default function Friends() {
       )}
       {tab === 'all' && (
         <div className="card list">
-          {friends.length === 0 && <p className="muted pad">ჯერ მეგობრები არ გყავთ</p>}
+          {friends.length === 0 && <p className="muted pad">{t('ჯერ მეგობრები არ გყავთ')}</p>}
           {friends.map((f) => (
             <Link key={f.id} to={`/profile/${f.id}`} className="list-row"><Avatar user={f} size={56} link={false} online={f.online} /><strong>{f.name}</strong></Link>
           ))}

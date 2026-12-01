@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { Server } from 'socket.io';
-import { verifyToken, brief } from './util.js';
+import { verifyToken, brief, isBlocked } from './util.js';
+import { normLang, tr } from './i18n.js';
 import { one, run } from './db.js';
 import { hasSubscriptions, sendPush } from './push.js';
 
@@ -15,6 +16,8 @@ const NOTIF_TEXT = {
   group_join: 'შეუერთდა თქვენს ჯგუფს',
   group_invite: 'მოგიწვიათ ჯგუფში',
 };
+const langOf = (id) => normLang(one('SELECT language FROM users WHERE id = ?', id)?.language);
+const showsOnline = (id) => !!one('SELECT show_online FROM users WHERE id = ?', id)?.show_online;
 const notifUrl = (n) => (n.post_id ? `/post/${n.post_id}` : n.group_id ? `/groups/${n.group_id}` : n.type === 'friend_request' ? '/friends' : `/profile/${n.actor_id}`);
 
 let io = null;
@@ -37,7 +40,7 @@ export function notify(userId, actorId, type, { postId = null, groupId = null } 
   n.actor = brief(one('SELECT id, name, avatar FROM users WHERE id = ?', actorId));
   emitTo(userId, 'notification', n);
   sendPush(userId, {
-    kind: 'notification', title: 'TokApp', body: `${n.actor?.name || ''} ${NOTIF_TEXT[type] || ''}`.trim(),
+    kind: 'notification', title: 'TokApp', body: `${n.actor?.name || ''} ${tr(langOf(userId), NOTIF_TEXT[type] || '')}`.trim(),
     icon: n.actor?.avatar || null, url: notifUrl(n), tag: `notif-${n.id}`,
   });
 }
@@ -72,9 +75,14 @@ function finishCall(call, status) {
   sendPush(call.to, final === 'completed'
     ? { kind: 'call-ended', tag: `call-${call.id}`, close: true }
     : {
-      kind: 'missed-call', title: sender?.name || 'TokApp', body: call.video ? '🎥 გამოტოვებული ვიდეოზარი' : '📞 გამოტოვებული ზარი',
+      kind: 'missed-call', title: sender?.name || 'TokApp', body: tr(langOf(call.to), call.video ? '🎥 გამოტოვებული ვიდეოზარი' : '📞 გამოტოვებული ზარი'),
       icon: sender?.avatar || null, url: `/messages/${call.from}`, tag: `call-${call.id}`,
     });
+}
+
+// Called when someone turns "show when I'm online" on or off.
+export function refreshPresence(id) {
+  io?.emit('presence', { userId: id, online: isOnline(id) && showsOnline(id) });
 }
 
 export function initRealtime(httpServer) {
@@ -89,7 +97,7 @@ export function initRealtime(httpServer) {
     const id = socket.userId;
     socket.join(`user:${id}`);
     online.set(id, (online.get(id) || 0) + 1);
-    io.emit('presence', { userId: id, online: true });
+    if (showsOnline(id)) io.emit('presence', { userId: id, online: true });
 
     // The app was opened from a call notification: show the call that is still ringing.
     const ringing = calls.get(userCall.get(id));
@@ -104,6 +112,7 @@ export function initRealtime(httpServer) {
       const target = Number(to);
       const reply = (r) => typeof ack === 'function' && ack(r);
       if (!target || target === id || !one('SELECT 1 FROM users WHERE id = ?', target)) return reply({ error: 'invalid' });
+      if (isBlocked(target, id)) return reply({ error: 'blocked' });
       if (userCall.has(id)) return reply({ error: 'busy_self' });
       const call = { id: crypto.randomUUID(), from: id, to: target, video: !!video, acceptedAt: null, timer: null, ringTimer: null, startedAt: Date.now() };
       calls.set(call.id, call);
@@ -126,7 +135,7 @@ export function initRealtime(httpServer) {
         const left = Math.ceil((RING_TIMEOUT_MS - (Date.now() - call.startedAt)) / 1000);
         if (left <= 1) return;
         sendPush(target, {
-          kind: 'call', title: caller.name, body: call.video ? '🎥 შემომავალი ვიდეოზარი…' : '📞 შემომავალი ზარი…',
+          kind: 'call', title: caller.name, body: tr(langOf(target), call.video ? '🎥 შემომავალი ვიდეოზარი…' : '📞 შემომავალი ზარი…'),
           icon: caller.avatar || null, url: `/messages/${id}`, answerUrl: `/messages/${id}?answer=${call.id}`,
           tag: `call-${call.id}`, requireInteraction: true, renotify: true,
         }, { ttl: left, urgency: 'high' });

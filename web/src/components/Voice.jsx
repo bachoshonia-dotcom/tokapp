@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { media } from '../api';
 import { fmtDuration } from '../calls';
+import { t } from '../i18n';
 
 // mp4/AAC first: it plays everywhere, including the iPhone app
 const pickMime = () => ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg']
@@ -48,7 +49,7 @@ export function VoiceRecorder({ onSend, onCancel, onError }) {
           raf = requestAnimationFrame(tick);
         };
         tick();
-      } catch { onError?.('მიკროფონზე წვდომა ვერ მოხერხდა'); onCancel(); }
+      } catch { onError?.(t('მიკროფონზე წვდომა ვერ მოხერხდა')); onCancel(); }
     })();
     return () => {
       cancelled = true; cancelAnimationFrame(raf); ctx?.close().catch(() => {});
@@ -63,13 +64,13 @@ export function VoiceRecorder({ onSend, onCancel, onError }) {
 
   return (
     <div className="voice-rec">
-      <button type="button" className="icon-btn" onClick={cancel} aria-label="გაუქმება">✕</button>
+      <button type="button" className="icon-btn" onClick={cancel} aria-label={t('გაუქმება')}>✕</button>
       <div className="voice-rec-bar">
         <span className="rec-dot" />
         <div className="wave">{levels.map((l, i) => <i key={i} style={{ height: `${l * 100}%` }} />)}</div>
         <span className="voice-time">{fmtDuration(secs)}</span>
       </div>
-      <button type="button" className="icon-btn send" onClick={finish} aria-label="გაგზავნა">➤</button>
+      <button type="button" className="icon-btn send" onClick={finish} aria-label={t('გაგზავნა')}>➤</button>
     </div>
   );
 }
@@ -98,7 +99,7 @@ export function VoicePlayer({ msg, mine }) {
   const progress = total ? Math.min(1, pos / total) : 0;
   return (
     <div className={`voice-msg ${mine ? 'mine' : ''}`}>
-      <button className="voice-play" onClick={toggle} aria-label={playing ? 'პაუზა' : 'მოსმენა'}>{playing ? '❚❚' : '▶'}</button>
+      <button className="voice-play" onClick={toggle} aria-label={playing ? t('პაუზა') : t('მოსმენა')}>{playing ? '❚❚' : '▶'}</button>
       <div className="wave static">
         {shape.map((h, i) => <i key={i} className={i / shape.length < progress ? 'done' : ''} style={{ height: `${h * 100}%` }} />)}
       </div>
@@ -111,8 +112,8 @@ export function CallLog({ msg, mine, onCallBack }) {
   let info = {};
   try { info = JSON.parse(msg.content || '{}'); } catch { /* ignore */ }
   const missed = info.status !== 'completed';
-  const label = info.status === 'completed' ? (info.video ? 'ვიდეოზარი' : 'ხმოვანი ზარი')
-    : mine ? (info.status === 'declined' ? 'ზარი უარყოფილია' : 'არ უპასუხა') : 'გამოტოვებული ზარი';
+  const label = info.status === 'completed' ? (info.video ? t('ვიდეოზარი') : t('ხმოვანი ზარი'))
+    : mine ? (info.status === 'declined' ? t('ზარი უარყოფილია') : t('არ უპასუხა')) : t('გამოტოვებული ზარი');
   return (
     <div className={`call-log ${missed ? 'missed' : ''}`}>
       <span className="call-log-icon">{info.video ? '🎥' : '📞'}</span>
@@ -120,17 +121,17 @@ export function CallLog({ msg, mine, onCallBack }) {
         <strong>{label}</strong>
         <div className="small">{info.status === 'completed' ? fmtDuration(msg.duration || 0) : new Date((msg.created_at || '').replace(' ', 'T') + 'Z').toLocaleTimeString('ka-GE', { hour: '2-digit', minute: '2-digit' })}</div>
       </div>
-      <button className="btn small-btn" onClick={() => onCallBack(!!info.video)}>ხელახლა დარეკვა</button>
+      <button className="btn small-btn" onClick={() => onCallBack(!!info.video)}>{t('ხელახლა დარეკვა')}</button>
     </div>
   );
 }
 
 export function messagePreview(m) {
   if (!m) return '';
-  if (m.type === 'voice') return '🎤 ხმოვანი შეტყობინება';
+  if (m.type === 'voice') return t('🎤 ხმოვანი შეტყობინება');
   if (m.type === 'call') {
     let i = {}; try { i = JSON.parse(m.content); } catch { /* ignore */ }
-    return i.status === 'completed' ? (i.video ? '🎥 ვიდეოზარი' : '📞 ზარი') : '📞 გამოტოვებული ზარი';
+    return i.status === 'completed' ? (i.video ? t('🎥 ვიდეოზარი') : t('📞 ზარი')) : t('📞 გამოტოვებული ზარი');
   }
-  return m.content || '📷 ფოტო';
+  return m.content || t('📷 ფოტო');
 }

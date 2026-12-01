@@ -11,12 +11,19 @@ import Profile from './pages/Profile';
 import Friends from './pages/Friends';
 import Messages from './pages/Messages';
 import { Group, Groups, Notifications, PostPage, Saved, Search } from './pages/Misc';
+import Settings from './pages/Settings';
+import { useLang } from './i18n';
+import { applyTheme } from './theme';
 import './styles.css';
 import './install';
 import InstallPrompt from './components/InstallPrompt';
 
+applyTheme();
+window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', () => applyTheme());
+
 function Routed() {
   const { user, loading } = useApp();
+  useLang(); // re-render everything when the interface language changes
   if (loading) return <div className="boot"><Spinner /></div>;
   if (!user) return <Login />;
   return (
@@ -34,6 +41,7 @@ function Routed() {
         <Route path="search" element={<Search />} />
         <Route path="saved" element={<Saved />} />
         <Route path="post/:id" element={<PostPage />} />
+        <Route path="settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

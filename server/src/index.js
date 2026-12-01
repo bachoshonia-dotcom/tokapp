@@ -8,10 +8,11 @@ import bcrypt from 'bcryptjs';
 import { one, all, run } from './db.js';
 import {
   auth, upload, fileUrl, signToken, publicUser, brief, friendIds, friendshipStatus,
-  canSeePost, hydratePosts, hydrateComments, UPLOAD_DIR,
+  canSeePost, hydratePosts, hydrateComments, UPLOAD_DIR, isBlocked, blockedIds,
 } from './util.js';
-import { initRealtime, notify, emitTo, isOnline, onlineIds } from './realtime.js';
+import { initRealtime, notify, emitTo, isOnline, onlineIds, refreshPresence } from './realtime.js';
 import { removeSubscription, saveSubscription, sendPush, VAPID_PUBLIC_KEY } from './push.js';
+import { LANGS, normLang, tr } from './i18n.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
@@ -19,6 +20,8 @@ fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 const app = express();
 app.use(cors());
 app.use(express.json({ limit: '2mb' }));
+// UI language chosen by the client (falls back to the user's saved language in auth)
+app.use((req, _res, next) => { if (req.headers['x-lang']) req.lang = normLang(req.headers['x-lang']); next(); });
 app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '7d' }));
 
 const api = express.Router();
@@ -26,20 +29,22 @@ app.use('/api', api);
 
 const PAGE = 10;
 const num = (v) => Number.parseInt(v, 10);
-const bad = (res, msg, code = 400) => res.status(code).json({ error: msg });
+const bad = (res, msg, code = 400) => res.status(code).json({ error: tr(res.req.lang, msg) });
+// "online" as other people see it: hidden when the user turned off activity status
+const shownOnline = (id) => isOnline(id) && !!one('SELECT show_online FROM users WHERE id = ?', id)?.show_online;
 
 api.get('/health', (_req, res) => res.json({ ok: true }));
 
 // ---------- Auth ----------
 api.post('/auth/register', (req, res) => {
-  const { name, email, password } = req.body || {};
+  const { name, email, password, language } = req.body || {};
   if (!name?.trim() || !email?.trim() || !password) return bad(res, 'შეავსეთ ყველა ველი');
   if (password.length < 6) return bad(res, 'პაროლი მინიმუმ 6 სიმბოლო უნდა იყოს');
   const normalized = email.trim().toLowerCase();
   if (one('SELECT 1 FROM users WHERE email = ?', normalized)) return bad(res, 'ეს ელ-ფოსტა უკვე დარეგისტრირებულია');
   const info = run(
-    'INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)',
-    name.trim(), normalized, bcrypt.hashSync(password, 10),
+    'INSERT INTO users (name, email, password_hash, language) VALUES (?, ?, ?, ?)',
+    name.trim(), normalized, bcrypt.hashSync(password, 10), normLang(language || req.lang),
   );
   const user = one('SELECT * FROM users WHERE id = ?', info.lastInsertRowid);
   res.json({ token: signToken(user), user: publicUser(user) });
@@ -67,6 +72,45 @@ api.put('/users/me', auth, (req, res) => {
   res.json(publicUser(one('SELECT * FROM users WHERE id = ?', req.user.id)));
 });
 
+api.put('/users/me/settings', auth, (req, res) => {
+  const b = req.body || {};
+  if (b.language !== undefined && LANGS.includes(b.language)) run('UPDATE users SET language = ? WHERE id = ?', b.language, req.user.id);
+  if (b.show_online !== undefined) run('UPDATE users SET show_online = ? WHERE id = ?', b.show_online ? 1 : 0, req.user.id);
+  if (['public', 'friends', 'only_me'].includes(b.default_privacy)) run('UPDATE users SET default_privacy = ? WHERE id = ?', b.default_privacy, req.user.id);
+  if (b.show_online !== undefined) refreshPresence(req.user.id);
+  res.json(publicUser(one('SELECT * FROM users WHERE id = ?', req.user.id)));
+});
+
+api.put('/users/me/password', auth, (req, res) => {
+  const { current, next } = req.body || {};
+  if (!bcrypt.compareSync(current || '', req.user.password_hash)) return bad(res, 'არასწორი პაროლი', 403);
+  if (!next || next.length < 6) return bad(res, 'პაროლი მინიმუმ 6 სიმბოლო უნდა იყოს');
+  run('UPDATE users SET password_hash = ? WHERE id = ?', bcrypt.hashSync(next, 10), req.user.id);
+  res.json({ ok: true });
+});
+
+api.delete('/users/me', auth, (req, res) => {
+  if (!bcrypt.compareSync(req.body?.password || '', req.user.password_hash)) return bad(res, 'არასწორი პაროლი', 403);
+  run('DELETE FROM users WHERE id = ?', req.user.id); // posts, messages, friendships etc. go with it (ON DELETE CASCADE)
+  res.json({ ok: true });
+});
+
+// ---------- Blocking ----------
+api.get('/blocks', auth, (req, res) => {
+  res.json(all('SELECT u.id, u.name, u.avatar, b.created_at FROM blocks b JOIN users u ON u.id = b.blocked_id WHERE b.blocker_id = ? ORDER BY b.created_at DESC', req.user.id));
+});
+api.post('/blocks/:id', auth, (req, res) => {
+  const other = num(req.params.id);
+  if (other === req.user.id || !one('SELECT 1 FROM users WHERE id = ?', other)) return bad(res, 'არასწორი მომხმარებელი');
+  run('INSERT OR IGNORE INTO blocks (blocker_id, blocked_id) VALUES (?, ?)', req.user.id, other);
+  run('DELETE FROM friendships WHERE (requester_id = ? AND addressee_id = ?) OR (requester_id = ? AND addressee_id = ?)', req.user.id, other, other, req.user.id);
+  res.json({ ok: true });
+});
+api.delete('/blocks/:id', auth, (req, res) => {
+  run('DELETE FROM blocks WHERE blocker_id = ? AND blocked_id = ?', req.user.id, num(req.params.id));
+  res.json({ ok: true });
+});
+
 for (const kind of ['avatar', 'cover']) {
   api.post(`/users/me/${kind}`, auth, upload.single('image'), (req, res) => {
     if (!req.file) return bad(res, 'სურათი არ არის');
@@ -82,6 +126,11 @@ for (const kind of ['avatar', 'cover']) {
 api.get('/users/:id', auth, (req, res) => {
   const u = one('SELECT * FROM users WHERE id = ?', num(req.params.id));
   if (!u) return bad(res, 'მომხმარებელი ვერ მოიძებნა', 404);
+  if (u.id !== req.user.id && isBlocked(u.id, req.user.id)) {
+    const iBlocked = !!one('SELECT 1 FROM blocks WHERE blocker_id = ? AND blocked_id = ?', req.user.id, u.id);
+    if (!iBlocked) return bad(res, 'მომხმარებელი ვერ მოიძებნა', 404);
+    return res.json({ id: u.id, name: u.name, avatar: null, blocked: true, friendship: 'none', friendCount: 0, mutualCount: 0 });
+  }
   const ids = friendIds(u.id);
   const mine = new Set(friendIds(req.user.id));
   res.json({
@@ -90,12 +139,15 @@ api.get('/users/:id', auth, (req, res) => {
     friendship: friendshipStatus(req.user.id, u.id),
     friendCount: ids.length,
     mutualCount: u.id === req.user.id ? 0 : ids.filter((i) => mine.has(i)).length,
-    online: isOnline(u.id),
+    online: u.id === req.user.id ? true : shownOnline(u.id),
+    // own settings, only for yourself
+    ...(u.id === req.user.id ? {} : { language: undefined, show_online: undefined, default_privacy: undefined }),
   });
 });
 
 api.get('/users/:id/posts', auth, (req, res) => {
   const uid = num(req.params.id);
+  if (uid !== req.user.id && isBlocked(uid, req.user.id)) return res.json([]);
   const before = num(req.query.before) || Number.MAX_SAFE_INTEGER;
   const status = friendshipStatus(req.user.id, uid);
   const privacies = status === 'self' ? ['public', 'friends', 'only_me'] : status === 'friends' ? ['public', 'friends'] : ['public'];
@@ -108,12 +160,15 @@ api.get('/users/:id/posts', auth, (req, res) => {
 });
 
 api.get('/users/:id/friends', auth, (req, res) => {
-  const ids = friendIds(num(req.params.id));
-  res.json(ids.map((i) => ({ ...brief(one('SELECT * FROM users WHERE id = ?', i)), online: isOnline(i) })));
+  const uid = num(req.params.id);
+  if (uid !== req.user.id && isBlocked(uid, req.user.id)) return res.json([]);
+  const hidden = new Set(blockedIds(req.user.id));
+  res.json(friendIds(uid).filter((i) => !hidden.has(i)).map((i) => ({ ...brief(one('SELECT * FROM users WHERE id = ?', i)), online: shownOnline(i) })));
 });
 
 api.get('/users/:id/photos', auth, (req, res) => {
   const uid = num(req.params.id);
+  if (uid !== req.user.id && isBlocked(uid, req.user.id)) return res.json([]);
   const status = friendshipStatus(req.user.id, uid);
   const privacies = status === 'self' ? ['public', 'friends', 'only_me'] : status === 'friends' ? ['public', 'friends'] : ['public'];
   res.json(all(
@@ -127,7 +182,8 @@ api.get('/users/:id/photos', auth, (req, res) => {
 api.get('/search', auth, (req, res) => {
   const q = `%${(req.query.q || '').trim()}%`;
   if (q === '%%') return res.json({ users: [], groups: [], posts: [] });
-  const users = all('SELECT * FROM users WHERE name LIKE ? LIMIT 20', q).map((u) => ({
+  const hidden = new Set(blockedIds(req.user.id));
+  const users = all('SELECT * FROM users WHERE name LIKE ? LIMIT 40', q).filter((u) => !hidden.has(u.id)).slice(0, 20).map((u) => ({
     ...brief(u), city: u.city, friendship: friendshipStatus(req.user.id, u.id),
   }));
   const groups = all('SELECT * FROM groups WHERE name LIKE ? OR description LIKE ? LIMIT 20', q, q).map((g) => ({
@@ -142,12 +198,12 @@ api.get('/search', auth, (req, res) => {
 
 // ---------- Friends ----------
 api.get('/friends', auth, (req, res) => {
-  res.json(friendIds(req.user.id).map((i) => ({ ...brief(one('SELECT * FROM users WHERE id = ?', i)), online: isOnline(i) })));
+  res.json(friendIds(req.user.id).map((i) => ({ ...brief(one('SELECT * FROM users WHERE id = ?', i)), online: shownOnline(i) })));
 });
 
 api.get('/friends/online', auth, (req, res) => {
   const mine = new Set(friendIds(req.user.id));
-  res.json(onlineIds().filter((i) => mine.has(i)));
+  res.json(onlineIds().filter((i) => mine.has(i) && shownOnline(i)));
 });
 
 api.get('/friends/requests', auth, (req, res) => {
@@ -170,7 +226,8 @@ api.get('/friends/suggestions', auth, (req, res) => {
        UNION SELECT requester_id FROM friendships WHERE addressee_id = ?)
      LIMIT 200`, me, me, me,
   );
-  const scored = rows.map((u) => ({ ...brief(u), mutualCount: friendIds(u.id).filter((i) => mine.has(i)).length }));
+  const hidden = new Set(blockedIds(me));
+  const scored = rows.filter((u) => !hidden.has(u.id)).map((u) => ({ ...brief(u), mutualCount: friendIds(u.id).filter((i) => mine.has(i)).length }));
   scored.sort((a, b) => b.mutualCount - a.mutualCount);
   res.json(scored.slice(0, 20));
 });
@@ -178,6 +235,7 @@ api.get('/friends/suggestions', auth, (req, res) => {
 api.post('/friends/:id/request', auth, (req, res) => {
   const other = num(req.params.id);
   if (other === req.user.id || !one('SELECT 1 FROM users WHERE id = ?', other)) return bad(res, 'არასწორი მომხმარებელი');
+  if (isBlocked(other, req.user.id)) return bad(res, 'ამ მომხმარებელთან კავშირი შეზღუდულია', 403);
   const status = friendshipStatus(req.user.id, other);
   if (status === 'request_received') {
     run(`UPDATE friendships SET status = 'accepted' WHERE requester_id = ? AND addressee_id = ?`, other, req.user.id);
@@ -230,7 +288,8 @@ api.get('/feed', auth, (req, res) => {
     rows.push(...extra.slice(0, PAGE - rows.length));
     rows.sort((a, b) => b.id - a.id);
   }
-  res.json(hydratePosts(rows, me));
+  const hidden = new Set(blockedIds(me));
+  res.json(hydratePosts(rows.filter((p) => !hidden.has(p.user_id)), me));
 });
 
 api.post('/posts', auth, upload.single('image'), (req, res) => {
@@ -412,7 +471,8 @@ api.get('/conversations', auth, (req, res) => {
     me, me, me,
   );
   res.json(rows.map((r) => ({
-    user: { ...brief(one('SELECT * FROM users WHERE id = ?', r.other_id)), online: isOnline(r.other_id) },
+    user: { ...brief(one('SELECT * FROM users WHERE id = ?', r.other_id)), online: shownOnline(r.other_id) },
+    blocked: isBlocked(r.other_id, me),
     last: one('SELECT * FROM messages WHERE id = ?', r.last_id),
     unread: one('SELECT COUNT(*) AS c FROM messages WHERE sender_id = ? AND receiver_id = ? AND read = 0', r.other_id, me).c,
   })));
@@ -434,6 +494,7 @@ api.get('/messages/:userId', auth, (req, res) => {
 api.post('/messages/:userId', auth, upload.fields([{ name: 'image', maxCount: 1 }, { name: 'audio', maxCount: 1 }]), (req, res) => {
   const other = num(req.params.userId);
   if (!one('SELECT 1 FROM users WHERE id = ?', other)) return bad(res, 'მომხმარებელი ვერ მოიძებნა', 404);
+  if (isBlocked(other, req.user.id)) return bad(res, 'ამ მომხმარებელთან კავშირი შეზღუდულია', 403);
   const content = (req.body?.content || '').trim();
   const image = fileUrl(req.files?.image?.[0]);
   const audio = fileUrl(req.files?.audio?.[0]);
@@ -446,7 +507,7 @@ api.post('/messages/:userId', auth, upload.fields([{ name: 'image', maxCount: 1 
   emitTo(req.user.id, 'message', { ...msg, sender: brief(req.user) });
   sendPush(other, {
     kind: 'message', title: req.user.name, icon: req.user.avatar || null, url: `/messages/${req.user.id}`, tag: `chat-${req.user.id}`, renotify: true,
-    body: audio ? '🎤 ხმოვანი შეტყობინება' : image && !content ? '📷 ფოტო' : content.slice(0, 160),
+    body: audio ? tr(recipientLang(other), '🎤 ხმოვანი შეტყობინება') : image && !content ? tr(recipientLang(other), '📷 ფოტო') : content.slice(0, 160),
   });
   res.json(msg);
 });
@@ -456,6 +517,7 @@ api.get('/messages-unread', auth, (req, res) => {
 });
 
 // ---------- Push notifications ----------
+const recipientLang = (id) => normLang(one('SELECT language FROM users WHERE id = ?', id)?.language);
 api.get('/push/key', (_req, res) => res.json({ key: VAPID_PUBLIC_KEY }));
 api.post('/push/subscribe', auth, (req, res) => {
   if (!saveSubscription(req.user.id, req.body?.subscription)) return bad(res, 'არასწორი გამოწერა');
@@ -576,7 +638,7 @@ if (fs.existsSync(WEB_DIST)) {
 
 app.use((err, _req, res, _next) => {
   console.error(err);
-  res.status(500).json({ error: 'სერვერის შეცდომა' });
+  res.status(500).json({ error: tr(_req.lang, 'სერვერის შეცდომა') });
 });
 
 const server = http.createServer(app);

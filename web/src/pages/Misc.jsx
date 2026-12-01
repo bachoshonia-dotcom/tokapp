@@ -2,11 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, media } from '../api';
 import { useApp } from '../auth';
-import { NOTIF_TEXT, notifLink, timeAgo } from '../util';
+import { notifLink, notifText, timeAgo } from '../util';
 import { ThreeColumn } from '../components/Layout';
 import { Composer, PostCard, PostList } from '../components/Post';
 import { Avatar, Empty, Modal, Spinner } from '../components/ui';
 import { FriendButton } from './Profile';
+import { t } from '../i18n';
 
 export function Notifications() {
   const { setUnreadNotifs } = useApp();
@@ -27,17 +28,17 @@ export function Notifications() {
   return (
     <div className="page narrow">
       <div className="card pad">
-        <div className="row between"><h2>შეტყობინებები</h2><button className="linkish" onClick={markAll}>ყველას წაკითხულად მონიშვნა</button></div>
+        <div className="row between"><h2>{t('შეტყობინებები')}</h2><button className="linkish" onClick={markAll}>{t('ყველას წაკითხულად მონიშვნა')}</button></div>
         <div className="tabs">
-          <button className={filter === 'all' ? 'active' : ''} onClick={() => setFilter('all')}>ყველა</button>
-          <button className={filter === 'unread' ? 'active' : ''} onClick={() => setFilter('unread')}>წაუკითხავი</button>
+          <button className={filter === 'all' ? 'active' : ''} onClick={() => setFilter('all')}>{t('ყველა')}</button>
+          <button className={filter === 'unread' ? 'active' : ''} onClick={() => setFilter('unread')}>{t('წაუკითხავი')}</button>
         </div>
-        {shown.length === 0 && <p className="muted">შეტყობინებები არ არის</p>}
+        {shown.length === 0 && <p className="muted">{t('შეტყობინებები არ არის')}</p>}
         {shown.map((n) => (
           <button key={n.id} className={`list-row notif ${n.read ? '' : 'unread'}`} onClick={() => open(n)}>
             <Avatar user={n.actor} size={56} link={false} />
             <div className="grow">
-              <div><strong>{n.actor?.name}</strong> {NOTIF_TEXT[n.type] || n.type}</div>
+              <div><strong>{n.actor?.name}</strong> {notifText(n.type)}</div>
               <div className={`small ${n.read ? 'muted' : 'accent'}`}>{timeAgo(n.created_at)}</div>
             </div>
             {!n.read && <i className="unread-dot" />}
@@ -58,30 +59,30 @@ export function Search() {
   return (
     <div className="page narrow">
       <form className="card pad row gap" onSubmit={(e) => { e.preventDefault(); setParams({ q: input }); }}>
-        <input className="search-input grow" value={input} onChange={(e) => setInput(e.target.value)} placeholder="ადამიანები, ჯგუფები, პოსტები…" autoFocus aria-label="ძებნა" />
-        <button className="btn primary">ძებნა</button>
+        <input className="search-input grow" value={input} onChange={(e) => setInput(e.target.value)} placeholder={t('ადამიანები, ჯგუფები, პოსტები…')} autoFocus aria-label={t('ძებნა')} />
+        <button className="btn primary">{t('ძებნა')}</button>
       </form>
       {res && (
         <>
           <div className="tabs card pad">
-            {[['all', 'ყველა'], ['users', 'ადამიანები'], ['groups', 'ჯგუფები'], ['posts', 'პოსტები']].map(([k, l]) => (
+            {[['all', t('ყველა')], ['users', t('ადამიანები')], ['groups', t('ჯგუფები')], ['posts', t('პოსტები')]].map(([k, l]) => (
               <button key={k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>{l}</button>
             ))}
           </div>
           {(tab === 'all' || tab === 'users') && res.users.length > 0 && (
-            <div className="card pad"><h3>ადამიანები</h3>
+            <div className="card pad"><h3>{t('ადამიანები')}</h3>
               {res.users.map((u) => <SearchUser key={u.id} u={u} />)}
             </div>
           )}
           {(tab === 'all' || tab === 'groups') && res.groups.length > 0 && (
-            <div className="card pad"><h3>ჯგუფები</h3>
+            <div className="card pad"><h3>{t('ჯგუფები')}</h3>
               {res.groups.map((g) => (
-                <Link key={g.id} to={`/groups/${g.id}`} className="list-row"><GroupThumb g={g} /><div><strong>{g.name}</strong><div className="muted small">{g.privacy === 'private' ? '🔒 დახურული' : '🌐 საჯარო'} · {g.memberCount} წევრი</div></div></Link>
+                <Link key={g.id} to={`/groups/${g.id}`} className="list-row"><GroupThumb g={g} /><div><strong>{g.name}</strong><div className="muted small">{g.privacy === 'private' ? t('🔒 დახურული') : t('🌐 საჯარო')} · {g.memberCount} {t('წევრი')}</div></div></Link>
               ))}
             </div>
           )}
           {(tab === 'all' || tab === 'posts') && res.posts.map((p) => <PostCard key={p.id} post={p} />)}
-          {!res.users.length && !res.groups.length && !res.posts.length && <Empty icon="🔍">ვერაფერი მოიძებნა „{q}“-ზე</Empty>}
+          {!res.users.length && !res.groups.length && !res.posts.length && <Empty icon="🔍">{t('ვერაფერი მოიძებნა „{q}“-ზე', { q })}</Empty>}
         </>
       )}
     </div>
@@ -94,7 +95,7 @@ function SearchUser({ u }) {
     <div className="list-row">
       <Avatar user={u} size={56} />
       <div className="grow"><Link to={`/profile/${u.id}`} className="strong">{u.name}</Link>
-        <div className="muted small">{status === 'friends' ? 'მეგობარი' : ''}{u.city ? ` · ${u.city}` : ''}</div></div>
+        <div className="muted small">{status === 'friends' ? t('მეგობარი') : ''}{u.city ? ` · ${u.city}` : ''}</div></div>
       {status !== 'friends' && <FriendButton userId={u.id} status={status} onChange={setStatus} />}
     </div>
   );
@@ -102,7 +103,7 @@ function SearchUser({ u }) {
 
 export function Saved() {
   const load = useCallback((qs) => (qs ? Promise.resolve([]) : api('/saved')), []);
-  return <ThreeColumn><h2 className="pad">🔖 შენახული</h2><PostList load={load} emptyText="შენახული პოსტები არ გაქვთ" /></ThreeColumn>;
+  return <ThreeColumn><h2 className="pad">{t('🔖 შენახული')}</h2><PostList load={load} emptyText={t('შენახული პოსტები არ გაქვთ')} /></ThreeColumn>;
 }
 
 export function PostPage() {
@@ -113,7 +114,7 @@ export function PostPage() {
   if (post === undefined) return <Spinner />;
   return (
     <div className="page narrow">
-      {post ? <PostCard post={post} expanded onDelete={() => nav('/')} /> : <Empty icon="🚫">ეს პოსტი მიუწვდომელია</Empty>}
+      {post ? <PostCard post={post} expanded onDelete={() => nav('/')} /> : <Empty icon="🚫">{t('ეს პოსტი მიუწვდომელია')}</Empty>}
     </div>
   );
 }
@@ -128,16 +129,16 @@ function CreateGroup({ onClose, onCreated }) {
   const [cover, setCover] = useState(null);
   const submit = async (e) => { e.preventDefault(); onCreated(await api('/groups', { method: 'POST', form: { ...f, cover } })); };
   return (
-    <Modal title="ჯგუფის შექმნა" onClose={onClose}>
+    <Modal title={t('ჯგუფის შექმნა')} onClose={onClose}>
       <form onSubmit={submit} className="col gap">
-        <input placeholder="ჯგუფის სახელი" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required />
-        <textarea placeholder="აღწერა" rows={3} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} />
+        <input placeholder={t('ჯგუფის სახელი')} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required />
+        <textarea placeholder={t('აღწერა')} rows={3} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} />
         <select value={f.privacy} onChange={(e) => setF({ ...f, privacy: e.target.value })}>
-          <option value="public">🌐 საჯარო — ყველას შეუძლია პოსტების ნახვა</option>
-          <option value="private">🔒 დახურული — მხოლოდ წევრებს</option>
+          <option value="public">{t('🌐 საჯარო — ყველას შეუძლია პოსტების ნახვა')}</option>
+          <option value="private">{t('🔒 დახურული — მხოლოდ წევრებს')}</option>
         </select>
-        <label className="field"><span>ქავერ ფოტო</span><input type="file" accept="image/*" onChange={(e) => setCover(e.target.files?.[0] || null)} /></label>
-        <button className="btn primary block">შექმნა</button>
+        <label className="field"><span>{t('ქავერ ფოტო')}</span><input type="file" accept="image/*" onChange={(e) => setCover(e.target.files?.[0] || null)} /></label>
+        <button className="btn primary block">{t('შექმნა')}</button>
       </form>
     </Modal>
   );
@@ -153,29 +154,29 @@ export function Groups() {
   return (
     <div className="three-col groups-layout">
       <aside className="leftnav">
-        <h2>ჯგუფები</h2>
-        <button className="btn primary block" onClick={() => setCreating(true)}>+ ახალი ჯგუფის შექმნა</button>
-        <h4>თქვენი ჯგუფები</h4>
+        <h2>{t('ჯგუფები')}</h2>
+        <button className="btn primary block" onClick={() => setCreating(true)}>{t('+ ახალი ჯგუფის შექმნა')}</button>
+        <h4>{t('თქვენი ჯგუფები')}</h4>
         {data.mine.map((g) => <Link key={g.id} to={`/groups/${g.id}`} className="side-item"><GroupThumb g={g} size={40} /><span>{g.name}</span></Link>)}
-        {data.mine.length === 0 && <p className="muted small">ჯერ არცერთ ჯგუფში არ ხართ</p>}
+        {data.mine.length === 0 && <p className="muted small">{t('ჯერ არცერთ ჯგუფში არ ხართ')}</p>}
       </aside>
       <main className="center-col">
         {data.discover.length > 0 && (
           <div className="card pad">
-            <h3>აღმოაჩინეთ ჯგუფები</h3>
+            <h3>{t('აღმოაჩინეთ ჯგუფები')}</h3>
             <div className="tile-grid small-tiles">
               {data.discover.map((g) => (
                 <div key={g.id} className="card group-tile">
                   <Link to={`/groups/${g.id}`}><div className="group-cover" style={g.cover ? { backgroundImage: `url(${media(g.cover)})` } : undefined} /></Link>
-                  <div className="pad"><Link to={`/groups/${g.id}`} className="strong">{g.name}</Link><p className="muted small">{g.memberCount} წევრი</p>
-                    <button className="btn block" onClick={async () => { await api(`/groups/${g.id}/join`, { method: 'POST' }); nav(`/groups/${g.id}`); }}>შეერთება</button></div>
+                  <div className="pad"><Link to={`/groups/${g.id}`} className="strong">{g.name}</Link><p className="muted small">{g.memberCount} {t('წევრი')}</p>
+                    <button className="btn block" onClick={async () => { await api(`/groups/${g.id}/join`, { method: 'POST' }); nav(`/groups/${g.id}`); }}>{t('შეერთება')}</button></div>
                 </div>
               ))}
             </div>
           </div>
         )}
-        <h3 className="pad">ბოლო აქტივობა</h3>
-        <PostList load={load} emptyText="შეუერთდით ჯგუფებს, რომ აქ მათი პოსტები ნახოთ" />
+        <h3 className="pad">{t('ბოლო აქტივობა')}</h3>
+        <PostList load={load} emptyText={t('შეუერთდით ჯგუფებს, რომ აქ მათი პოსტები ნახოთ')} />
       </main>
       {creating && <CreateGroup onClose={() => setCreating(false)} onCreated={(g) => nav(`/groups/${g.id}`)} />}
     </div>
@@ -193,28 +194,28 @@ export function Group() {
   const load = useCallback((qs) => api(`/groups/${id}/posts?${qs}`), [id, g?.role]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!g) return <Spinner />;
   const join = async () => { setG(await api(`/groups/${id}/join`, { method: 'POST' })); api(`/groups/${id}/members`).then(setMembers); };
-  const leave = async () => { if (confirm('დავტოვოთ ჯგუფი?')) { setG(await api(`/groups/${id}/leave`, { method: 'POST' })); api(`/groups/${id}/members`).then(setMembers); } };
+  const leave = async () => { if (confirm(t('დავტოვოთ ჯგუფი?'))) { setG(await api(`/groups/${id}/leave`, { method: 'POST' })); api(`/groups/${id}/members`).then(setMembers); } };
   const canSee = g.privacy === 'public' || g.role;
   return (
     <div className="profile-page">
       <section className="profile-header">
         <div className="cover group" style={g.cover ? { backgroundImage: `url(${media(g.cover)})` } : undefined}>
-          {g.role === 'admin' && <button className="btn cover-btn" onClick={() => coverRef.current.click()}>📷 რედაქტირება</button>}
+          {g.role === 'admin' && <button className="btn cover-btn" onClick={() => coverRef.current.click()}>{t('📷 რედაქტირება')}</button>}
         </div>
         <input ref={coverRef} type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (f) setG(await api(`/groups/${id}/cover`, { method: 'POST', form: { image: f } })); }} />
         <div className="profile-bar group-bar">
           <div className="profile-name">
             <h1>{g.name}</h1>
-            <p className="muted">{g.privacy === 'private' ? '🔒 დახურული ჯგუფი' : '🌐 საჯარო ჯგუფი'} · {g.memberCount} წევრი</p>
+            <p className="muted">{g.privacy === 'private' ? t('🔒 დახურული ჯგუფი') : t('🌐 საჯარო ჯგუფი')} · {g.memberCount} {t('წევრი')}</p>
             <div className="mini-avatars">{members.slice(0, 10).map((m) => <Avatar key={m.id} user={m} size={32} />)}</div>
           </div>
           <div className="profile-actions">
-            {g.role ? <><button className="btn primary" onClick={() => setInviting(true)}>+ მოწვევა</button><button className="btn" onClick={leave}>✔ წევრი ხართ</button></>
-              : <button className="btn primary" onClick={join}>ჯგუფში შეერთება</button>}
+            {g.role ? <><button className="btn primary" onClick={() => setInviting(true)}>{t('+ მოწვევა')}</button><button className="btn" onClick={leave}>{t('✔ წევრი ხართ')}</button></>
+              : <button className="btn primary" onClick={join}>{t('ჯგუფში შეერთება')}</button>}
           </div>
         </div>
         <nav className="tabs profile-tabs">
-          {[['posts', 'დისკუსია'], ['members', 'წევრები'], ['about', 'შესახებ']].map(([k, l]) => (
+          {[['posts', t('დისკუსია')], ['members', t('წევრები')], ['about', t('შესახებ')]].map(([k, l]) => (
             <button key={k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>{l}</button>
           ))}
         </nav>
@@ -222,20 +223,20 @@ export function Group() {
       <div className="profile-body">
         {tab === 'posts' && (
           <>
-            <aside className="profile-side"><div className="card pad"><h3>შესახებ</h3><p>{g.description || 'აღწერა არ არის'}</p></div></aside>
+            <aside className="profile-side"><div className="card pad"><h3>{t('შესახებ')}</h3><p>{g.description || t('აღწერა არ არის')}</p></div></aside>
             <main className="center-col">
-              {canSee ? <PostList key={`${id}-${g.role}`} load={load} header={(add) => (g.role ? <Composer onPost={add} groupId={g.id} placeholder="დაწერეთ რამე…" /> : null)} emptyText="ჯგუფში ჯერ პოსტები არ არის" />
-                : <Empty icon="🔒">ეს ჯგუფი დახურულია. შეუერთდით, რომ პოსტები ნახოთ.</Empty>}
+              {canSee ? <PostList key={`${id}-${g.role}`} load={load} header={(add) => (g.role ? <Composer onPost={add} groupId={g.id} placeholder={t('დაწერეთ რამე…')} /> : null)} emptyText={t('ჯგუფში ჯერ პოსტები არ არის')} />
+                : <Empty icon="🔒">{t('ეს ჯგუფი დახურულია. შეუერთდით, რომ პოსტები ნახოთ.')}</Empty>}
             </main>
           </>
         )}
         {tab === 'members' && (
           <main className="wide-col card pad">
-            <h3>წევრები · {members.length}</h3>
-            {members.map((m) => <div key={m.id} className="list-row"><Avatar user={m} size={48} /><Link to={`/profile/${m.id}`} className="strong grow">{m.name}</Link>{m.role === 'admin' && <span className="pill">ადმინი</span>}</div>)}
+            <h3>{t('წევრები ·')} {members.length}</h3>
+            {members.map((m) => <div key={m.id} className="list-row"><Avatar user={m} size={48} /><Link to={`/profile/${m.id}`} className="strong grow">{m.name}</Link>{m.role === 'admin' && <span className="pill">{t('ადმინი')}</span>}</div>)}
           </main>
         )}
-        {tab === 'about' && <main className="wide-col card pad"><h3>ამ ჯგუფის შესახებ</h3><p>{g.description}</p><p className="muted">{g.privacy === 'private' ? '🔒 მხოლოდ წევრებს შეუძლიათ პოსტების ნახვა.' : '🌐 ნებისმიერს შეუძლია ნახოს წევრები და პოსტები.'}</p></main>}
+        {tab === 'about' && <main className="wide-col card pad"><h3>{t('ამ ჯგუფის შესახებ')}</h3><p>{g.description}</p><p className="muted">{g.privacy === 'private' ? t('🔒 მხოლოდ წევრებს შეუძლიათ პოსტების ნახვა.') : t('🌐 ნებისმიერს შეუძლია ნახოს წევრები და პოსტები.')}</p></main>}
       </div>
       {inviting && <InviteDialog groupId={g.id} members={members} onClose={() => setInviting(false)} />}
     </div>
@@ -248,14 +249,14 @@ function InviteDialog({ groupId, members, onClose }) {
   const [sent, setSent] = useState(new Set());
   useEffect(() => { api('/friends').then(setFriends); }, []);
   const ids = new Set(members.map((m) => m.id));
-  const invite = async (f) => { await api(`/groups/${groupId}/invite/${f.id}`, { method: 'POST' }); setSent((s) => new Set(s).add(f.id)); showToast(`${f.name} მოწვეულია`); };
+  const invite = async (f) => { await api(`/groups/${groupId}/invite/${f.id}`, { method: 'POST' }); setSent((s) => new Set(s).add(f.id)); showToast(t('{name} მოწვეულია', { name: f.name })); };
   return (
-    <Modal title="მეგობრების მოწვევა" onClose={onClose}>
+    <Modal title={t('მეგობრების მოწვევა')} onClose={onClose}>
       {friends.filter((f) => !ids.has(f.id)).map((f) => (
         <div key={f.id} className="list-row"><Avatar user={f} size={40} link={false} /><span className="grow">{f.name}</span>
-          <button className="btn" disabled={sent.has(f.id)} onClick={() => invite(f)}>{sent.has(f.id) ? 'მოწვეულია' : 'მოწვევა'}</button></div>
+          <button className="btn" disabled={sent.has(f.id)} onClick={() => invite(f)}>{sent.has(f.id) ? t('მოწვეულია') : t('მოწვევა')}</button></div>
       ))}
-      {friends.filter((f) => !ids.has(f.id)).length === 0 && <p className="muted">მოსაწვევი მეგობრები არ არის</p>}
+      {friends.filter((f) => !ids.has(f.id)).length === 0 && <p className="muted">{t('მოსაწვევი მეგობრები არ არის')}</p>}
     </Modal>
   );
 }

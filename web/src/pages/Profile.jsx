@@ -5,19 +5,20 @@ import { useApp } from '../auth';
 import { useCalls } from '../calls';
 import { Composer, PostList } from '../components/Post';
 import { Avatar, Modal, Spinner } from '../components/ui';
+import { t } from '../i18n';
 
 export function FriendButton({ userId, status, onChange }) {
   const set = (p) => p.then((r) => onChange(r.friendship));
   if (status === 'self') return null;
-  if (status === 'friends') return <button className="btn" onClick={() => confirm('წავშალოთ მეგობრებიდან?') && set(api(`/friends/${userId}`, { method: 'DELETE' }))}>✔ მეგობრები</button>;
-  if (status === 'request_sent') return <button className="btn" onClick={() => set(api(`/friends/${userId}`, { method: 'DELETE' }))}>მოთხოვნის გაუქმება</button>;
+  if (status === 'friends') return <button className="btn" onClick={() => confirm(t('წავშალოთ მეგობრებიდან?')) && set(api(`/friends/${userId}`, { method: 'DELETE' }))}>{t('✔ მეგობრები')}</button>;
+  if (status === 'request_sent') return <button className="btn" onClick={() => set(api(`/friends/${userId}`, { method: 'DELETE' }))}>{t('მოთხოვნის გაუქმება')}</button>;
   if (status === 'request_received') return (
     <>
-      <button className="btn primary" onClick={() => set(api(`/friends/${userId}/accept`, { method: 'POST' }))}>დადასტურება</button>
-      <button className="btn" onClick={() => set(api(`/friends/${userId}`, { method: 'DELETE' }))}>წაშლა</button>
+      <button className="btn primary" onClick={() => set(api(`/friends/${userId}/accept`, { method: 'POST' }))}>{t('დადასტურება')}</button>
+      <button className="btn" onClick={() => set(api(`/friends/${userId}`, { method: 'DELETE' }))}>{t('წაშლა')}</button>
     </>
   );
-  return <button className="btn primary" onClick={() => set(api(`/friends/${userId}/request`, { method: 'POST' }))}>➕ მეგობრად დამატება</button>;
+  return <button className="btn primary" onClick={() => set(api(`/friends/${userId}/request`, { method: 'POST' }))}>{t('➕ მეგობრად დამატება')}</button>;
 }
 
 function EditProfile({ profile, onClose, onSaved }) {
@@ -27,14 +28,14 @@ function EditProfile({ profile, onClose, onSaved }) {
   );
   const save = async () => { onSaved(await api('/users/me', { method: 'PUT', body: f })); onClose(); };
   return (
-    <Modal title="პროფილის რედაქტირება" onClose={onClose}>
-      {field('name', 'სახელი')}
-      <label className="field"><span>ბიოგრაფია</span><textarea rows={2} value={f.bio} onChange={(e) => setF({ ...f, bio: e.target.value })} /></label>
-      {field('city', 'ქალაქი')}
-      {field('work', 'სამსახური')}
-      {field('education', 'განათლება')}
-      {field('birthday', 'დაბადების დღე', 'date')}
-      <button className="btn primary block" onClick={save}>შენახვა</button>
+    <Modal title={t('პროფილის რედაქტირება')} onClose={onClose}>
+      {field('name', t('სახელი'))}
+      <label className="field"><span>{t('ბიოგრაფია')}</span><textarea rows={2} value={f.bio} onChange={(e) => setF({ ...f, bio: e.target.value })} /></label>
+      {field('city', t('ქალაქი'))}
+      {field('work', t('სამსახური'))}
+      {field('education', t('განათლება'))}
+      {field('birthday', t('დაბადების დღე'), 'date')}
+      <button className="btn primary block" onClick={save}>{t('შენახვა')}</button>
     </Modal>
   );
 }
@@ -42,7 +43,8 @@ function EditProfile({ profile, onClose, onSaved }) {
 export default function Profile() {
   const { id } = useParams();
   const [params, setParams] = useSearchParams();
-  const { user, setUser, online } = useApp();
+  const { user, setUser, online, showToast } = useApp();
+  const [moreOpen, setMoreOpen] = useState(false);
   const { startCall } = useCalls();
   const nav = useNavigate();
   const [profile, setProfile] = useState(null);
@@ -55,13 +57,38 @@ export default function Profile() {
 
   useEffect(() => {
     setProfile(null); setTab('posts');
-    api(`/users/${id}`).then(setProfile);
+    api(`/users/${id}`).then(setProfile).catch(() => setProfile('missing'));
     api(`/users/${id}/friends`).then(setFriends);
     api(`/users/${id}/photos`).then(setPhotos);
   }, [id]);
   const load = useCallback((qs) => api(`/users/${id}/posts?${qs}`), [id]);
+  if (profile === 'missing') return <div className="page narrow"><div className="card empty"><div className="empty-icon">🚫</div><p>{t('ეს პროფილი მიუწვდომელია')}</p></div></div>;
   if (!profile) return <Spinner />;
   const isMe = profile.id === user.id;
+  const block = async () => {
+    setMoreOpen(false);
+    if (!confirm(t('დაბლოკოთ {name}? ვეღარ შეძლებთ ერთმანეთის პროფილის ნახვას, მესიჯებს და ზარებს.', { name: profile.name }))) return;
+    await api(`/blocks/${profile.id}`, { method: 'POST' });
+    showToast(t('{name} დაიბლოკა', { name: profile.name }));
+    api(`/users/${id}`).then(setProfile);
+  };
+  const unblock = async () => {
+    await api(`/blocks/${profile.id}`, { method: 'DELETE' });
+    showToast(t('{name} განიბლოკა', { name: profile.name }));
+    api(`/users/${id}`).then(setProfile);
+  };
+  if (profile.blocked) {
+    return (
+      <div className="page narrow">
+        <div className="card empty blocked-profile">
+          <Avatar user={profile} size={96} link={false} />
+          <h2>{profile.name}</h2>
+          <p>{t('თქვენ დაბლოკეთ ეს ადამიანი.')}</p>
+          <div className="profile-actions"><button className="btn primary" onClick={unblock}>{t('განბლოკვა')}</button></div>
+        </div>
+      </div>
+    );
+  }
 
   const uploadImg = async (kind, file) => {
     if (!file) return;
@@ -72,29 +99,29 @@ export default function Profile() {
 
   const About = () => (
     <div className="card pad about">
-      <h3>შესახებ</h3>
+      <h3>{t('შესახებ')}</h3>
       {profile.bio && <p className="center">{profile.bio}</p>}
-      {profile.work && <p>💼 მუშაობს: <strong>{profile.work}</strong></p>}
-      {profile.education && <p>🎓 სწავლობდა: <strong>{profile.education}</strong></p>}
-      {profile.city && <p>🏠 ცხოვრობს: <strong>{profile.city}</strong></p>}
-      {profile.birthday && <p>🎂 დაბადების დღე: <strong>{profile.birthday}</strong></p>}
-      <p>🕒 შემოგვიერთდა: {new Date(profile.created_at.replace(' ', 'T') + 'Z').toLocaleDateString('ka-GE', { year: 'numeric', month: 'long' })}</p>
-      {isMe && <button className="btn block" onClick={() => setParams({ edit: '1' })}>დეტალების რედაქტირება</button>}
+      {profile.work && <p>{t('💼 მუშაობს:')} <strong>{profile.work}</strong></p>}
+      {profile.education && <p>{t('🎓 სწავლობდა:')} <strong>{profile.education}</strong></p>}
+      {profile.city && <p>{t('🏠 ცხოვრობს:')} <strong>{profile.city}</strong></p>}
+      {profile.birthday && <p>{t('🎂 დაბადების დღე:')} <strong>{profile.birthday}</strong></p>}
+      <p>{t('🕒 შემოგვიერთდა:')} {new Date(profile.created_at.replace(' ', 'T') + 'Z').toLocaleDateString('ka-GE', { year: 'numeric', month: 'long' })}</p>
+      {isMe && <button className="btn block" onClick={() => setParams({ edit: '1' })}>{t('დეტალების რედაქტირება')}</button>}
     </div>
   );
   const Photos = ({ limit }) => (
     <div className="card pad">
-      <div className="row between"><h3>ფოტოები</h3>{limit && <button className="linkish" onClick={() => setTab('photos')}>ყველა</button>}</div>
+      <div className="row between"><h3>{t('ფოტოები')}</h3>{limit && <button className="linkish" onClick={() => setTab('photos')}>{t('ყველა')}</button>}</div>
       <div className="photo-grid">
         {photos.slice(0, limit || 999).map((p) => <Link key={p.id} to={`/post/${p.id}`}><img src={media(p.image)} alt="" loading="lazy" /></Link>)}
       </div>
-      {photos.length === 0 && <p className="muted">ფოტოები არ არის</p>}
+      {photos.length === 0 && <p className="muted">{t('ფოტოები არ არის')}</p>}
     </div>
   );
   const Friends = ({ limit }) => (
     <div className="card pad">
-      <div className="row between"><h3>მეგობრები</h3>{limit && <button className="linkish" onClick={() => setTab('friends')}>ყველა</button>}</div>
-      <p className="muted">{profile.friendCount} მეგობარი{profile.mutualCount ? ` · ${profile.mutualCount} საერთო` : ''}</p>
+      <div className="row between"><h3>{t('მეგობრები')}</h3>{limit && <button className="linkish" onClick={() => setTab('friends')}>{t('ყველა')}</button>}</div>
+      <p className="muted">{t('{n} მეგობარი', { n: profile.friendCount })}{profile.mutualCount ? ` · ${t('{n} საერთო', { n: profile.mutualCount })}` : ''}</p>
       <div className="friend-grid">
         {friends.slice(0, limit || 999).map((f) => (
           <Link key={f.id} to={`/profile/${f.id}`} className="friend-tile">
@@ -110,33 +137,45 @@ export default function Profile() {
     <div className="profile-page">
       <section className="profile-header">
         <div className="cover" style={profile.cover ? { backgroundImage: `url(${media(profile.cover)})` } : undefined}>
-          {isMe && <button className="btn cover-btn" onClick={() => coverRef.current.click()}>📷 ქავერის შეცვლა</button>}
+          {isMe && <button className="btn cover-btn" onClick={() => coverRef.current.click()}>{t('📷 ქავერის შეცვლა')}</button>}
         </div>
         <div className="profile-bar">
           <div className="profile-avatar">
             <Avatar user={profile} size={168} link={false} online={!isMe && online.has(profile.id)} />
-            {isMe && <button className="round-btn cam" onClick={() => avatarRef.current.click()} aria-label="პროფილის ფოტოს შეცვლა">📷</button>}
+            {isMe && <button className="round-btn cam" onClick={() => avatarRef.current.click()} aria-label={t('პროფილის ფოტოს შეცვლა')}>📷</button>}
           </div>
           <div className="profile-name">
             <h1>{profile.name}</h1>
-            <p className="muted">{profile.friendCount} მეგობარი{profile.mutualCount ? ` · ${profile.mutualCount} საერთო` : ''}</p>
+            <p className="muted">{t('{n} მეგობარი', { n: profile.friendCount })}{profile.mutualCount ? ` · ${t('{n} საერთო', { n: profile.mutualCount })}` : ''}</p>
             <div className="mini-avatars">{friends.slice(0, 8).map((f) => <Avatar key={f.id} user={f} size={32} />)}</div>
           </div>
           <div className="profile-actions">
             {isMe ? (
-              <button className="btn" onClick={() => setParams({ edit: '1' })}>✏️ პროფილის რედაქტირება</button>
+              <button className="btn" onClick={() => setParams({ edit: '1' })}>{t('✏️ პროფილის რედაქტირება')}</button>
             ) : (
+              profile.blocked ? (
+                <button className="btn primary" onClick={unblock}>{t('განბლოკვა')}</button>
+              ) : (
               <>
                 <FriendButton userId={profile.id} status={profile.friendship} onChange={(s) => setProfile({ ...profile, friendship: s })} />
-                <button className="btn" onClick={() => nav(`/messages/${profile.id}`)}>💬 მესიჯი</button>
-                <button className="btn" onClick={() => startCall(profile, false)} aria-label="ხმოვანი ზარი">📞</button>
-                <button className="btn" onClick={() => startCall(profile, true)} aria-label="ვიდეოზარი">🎥</button>
+                <button className="btn" onClick={() => nav(`/messages/${profile.id}`)}>{t('💬 მესიჯი')}</button>
+                <button className="btn" onClick={() => startCall(profile, false)} aria-label={t('ხმოვანი ზარი')}>📞</button>
+                <button className="btn" onClick={() => startCall(profile, true)} aria-label={t('ვიდეოზარი')}>🎥</button>
+                <div className="menu-wrap">
+                  <button className="btn" onClick={() => setMoreOpen((o) => !o)} aria-label={t('მეტი')}>⋯</button>
+                  {moreOpen && (
+                    <div className="dropdown card right" onMouseLeave={() => setMoreOpen(false)}>
+                      <button className="dropdown-item danger" onClick={block}>🚫 {t('დაბლოკვა')}</button>
+                    </div>
+                  )}
+                </div>
               </>
+              )
             )}
           </div>
         </div>
         <nav className="tabs profile-tabs">
-          {[['posts', 'პოსტები'], ['about', 'შესახებ'], ['friends', 'მეგობრები'], ['photos', 'ფოტოები']].map(([k, l]) => (
+          {[['posts', t('პოსტები')], ['about', t('შესახებ')], ['friends', t('მეგობრები')], ['photos', t('ფოტოები')]].map(([k, l]) => (
             <button key={k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>{l}</button>
           ))}
         </nav>

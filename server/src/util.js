@@ -4,6 +4,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { one, all } from './db.js';
+import { normLang, tr } from './i18n.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const UPLOAD_DIR = process.env.UPLOAD_DIR || path.join(__dirname, '..', 'uploads');
@@ -14,15 +15,17 @@ export const signToken = (user) => jwt.sign({ id: user.id }, JWT_SECRET, { expir
 export function auth(req, res, next) {
   const header = req.headers.authorization || '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : null;
-  if (!token) return res.status(401).json({ error: 'ავტორიზაცია საჭიროა' });
+  const lang = req.lang || 'ka';
+  if (!token) return res.status(401).json({ error: tr(lang, 'ავტორიზაცია საჭიროა') });
   try {
     const { id } = jwt.verify(token, JWT_SECRET);
     const user = one('SELECT * FROM users WHERE id = ?', id);
-    if (!user) return res.status(401).json({ error: 'მომხმარებელი ვერ მოიძებნა' });
+    if (!user) return res.status(401).json({ error: tr(lang, 'მომხმარებელი ვერ მოიძებნა') });
     req.user = user;
+    if (!req.headers['x-lang']) req.lang = normLang(user.language);
     next();
   } catch {
-    res.status(401).json({ error: 'არასწორი ტოკენი' });
+    res.status(401).json({ error: tr(lang, 'არასწორი ტოკენი') });
   }
 }
 
@@ -74,6 +77,7 @@ export function friendshipStatus(me, other) {
 
 export function canSeePost(post, meId) {
   if (post.user_id === meId) return true;
+  if (isBlocked(post.user_id, meId)) return false;
   if (post.group_id) {
     const g = one('SELECT privacy FROM groups WHERE id = ?', post.group_id);
     if (g?.privacy === 'public') return true;
@@ -123,3 +127,11 @@ export function hydrateComments(rows, meId) {
     liked: !!one('SELECT 1 FROM comment_likes WHERE comment_id = ? AND user_id = ?', c.id, meId),
   }));
 }
+
+// Blocking works both ways: neither side can see or contact the other.
+export const isBlocked = (a, b) => !!one(
+  'SELECT 1 FROM blocks WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?)', a, b, b, a,
+);
+export const blockedIds = (me) => all(
+  'SELECT blocked_id AS id FROM blocks WHERE blocker_id = ? UNION SELECT blocker_id AS id FROM blocks WHERE blocked_id = ?', me, me,
+).map((r) => r.id);

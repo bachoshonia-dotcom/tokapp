@@ -1,33 +1,41 @@
+import { locale, t } from './i18n';
+
+// Labels are getters so they follow the current interface language.
+const reaction = (emoji, label, color) => ({ emoji, color, get label() { return t(label); } });
 export const REACTIONS = {
-  like: { emoji: '👍', label: 'მოწონება', color: '#6d28d9' },
-  love: { emoji: '❤️', label: 'მიყვარს', color: '#e11d48' },
-  care: { emoji: '🤗', label: 'ზრუნვა', color: '#d97706' },
-  haha: { emoji: '😆', label: 'ჰაჰა', color: '#d97706' },
-  wow: { emoji: '😮', label: 'ვაუ', color: '#d97706' },
-  sad: { emoji: '😢', label: 'სევდა', color: '#d97706' },
-  angry: { emoji: '😡', label: 'ბრაზი', color: '#ea580c' },
+  like: reaction('👍', 'მოწონება', '#6d28d9'),
+  love: reaction('❤️', 'მიყვარს', '#e11d48'),
+  care: reaction('🤗', 'ზრუნვა', '#d97706'),
+  haha: reaction('😆', 'ჰაჰა', '#d97706'),
+  wow: reaction('😮', 'ვაუ', '#d97706'),
+  sad: reaction('😢', 'სევდა', '#d97706'),
+  angry: reaction('😡', 'ბრაზი', '#ea580c'),
 };
 
+const privacy = (icon, label) => ({ icon, get label() { return t(label); } });
 export const PRIVACY = {
-  public: { icon: '🌐', label: 'საჯარო' },
-  friends: { icon: '👥', label: 'მეგობრები' },
-  only_me: { icon: '🔒', label: 'მხოლოდ მე' },
+  public: privacy('🌐', 'საჯარო'),
+  friends: privacy('👥', 'მეგობრები'),
+  only_me: privacy('🔒', 'მხოლოდ მე'),
 };
 
+// Stored with posts in Georgian; shown with t(feeling).
 export const FEELINGS = ['😊 ბედნიერი', '😍 შეყვარებული', '😎 მაგარი', '🥳 ზეიმობს', '😴 დაღლილი', '🤔 ფიქრობს', '😢 სევდიანი', '🙏 მადლიერი'];
+
+export const parseDate = (iso) => new Date(iso.includes('T') ? iso : iso.replace(' ', 'T') + 'Z');
 
 export function timeAgo(iso) {
   if (!iso) return '';
-  const d = new Date(iso.includes('T') ? iso : iso.replace(' ', 'T') + 'Z');
+  const d = parseDate(iso);
   const s = Math.max(0, (Date.now() - d.getTime()) / 1000);
-  if (s < 60) return 'ახლახანს';
-  if (s < 3600) return `${Math.floor(s / 60)} წთ`;
-  if (s < 86400) return `${Math.floor(s / 3600)} სთ`;
-  if (s < 604800) return `${Math.floor(s / 86400)} დღე`;
-  return d.toLocaleDateString('ka-GE', { day: 'numeric', month: 'short', year: 'numeric' });
+  if (s < 60) return t('ახლახანს');
+  if (s < 3600) return t('{n} წთ', { n: Math.floor(s / 60) });
+  if (s < 86400) return t('{n} სთ', { n: Math.floor(s / 3600) });
+  if (s < 604800) return t('{n} დღე', { n: Math.floor(s / 86400) });
+  return d.toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-export const NOTIF_TEXT = {
+const NOTIF = {
   friend_request: 'გამოგიგზავნათ მეგობრობის მოთხოვნა',
   friend_accept: 'დაეთანხმა თქვენს მეგობრობის მოთხოვნას',
   reaction: 'რეაგირება მოახდინა თქვენს პოსტზე',
@@ -38,6 +46,7 @@ export const NOTIF_TEXT = {
   group_join: 'შეუერთდა თქვენს ჯგუფს',
   group_invite: 'მოგიწვიათ ჯგუფში',
 };
+export const notifText = (type) => (NOTIF[type] ? t(NOTIF[type]) : type);
 
 export function notifLink(n) {
   if (n.post_id) return `/post/${n.post_id}`;

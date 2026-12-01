@@ -138,6 +138,17 @@ if (!msgCols.includes('type')) db.exec("ALTER TABLE messages ADD COLUMN type TEX
 if (!msgCols.includes('audio')) db.exec('ALTER TABLE messages ADD COLUMN audio TEXT');
 if (!msgCols.includes('duration')) db.exec('ALTER TABLE messages ADD COLUMN duration INTEGER');
 
+const userCols = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
+if (!userCols.includes('language')) db.exec("ALTER TABLE users ADD COLUMN language TEXT NOT NULL DEFAULT 'ka'");
+if (!userCols.includes('show_online')) db.exec('ALTER TABLE users ADD COLUMN show_online INTEGER NOT NULL DEFAULT 1');
+if (!userCols.includes('default_privacy')) db.exec("ALTER TABLE users ADD COLUMN default_privacy TEXT NOT NULL DEFAULT 'public'");
+db.exec(`CREATE TABLE IF NOT EXISTS blocks (
+  blocker_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  blocked_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TEXT DEFAULT (datetime('now')),
+  PRIMARY KEY (blocker_id, blocked_id)
+)`);
+
 export const one = (sql, ...params) => db.prepare(sql).get(...params);
 export const all = (sql, ...params) => db.prepare(sql).all(...params);
 export const run = (sql, ...params) => db.prepare(sql).run(...params);

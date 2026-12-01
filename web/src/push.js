@@ -28,17 +28,29 @@ export async function enablePush() {
   if (!supported()) return 'unsupported';
   const perm = await Notification.requestPermission();
   if (perm !== 'granted') return perm;
+  try { localStorage.removeItem(OFF_KEY); } catch { /* ignore */ }
   await subscribe();
   return 'granted';
 }
 
 // On every login/start: refresh the subscription if permission was already given.
+const OFF_KEY = 'tokapp_push_off';
+const turnedOff = () => { try { return localStorage.getItem(OFF_KEY) === '1'; } catch { return false; } };
+
 export function syncPush() {
-  if (pushState() === 'granted') subscribe().catch(() => {});
+  if (pushState() === 'granted' && !turnedOff()) subscribe().catch(() => {});
 }
 
-export async function disablePush() {
+// true when this device currently receives push notifications
+export async function pushActive() {
+  if (pushState() !== 'granted' || turnedOff()) return false;
+  const reg = await navigator.serviceWorker.getRegistration();
+  return !!(await reg?.pushManager.getSubscription());
+}
+
+export async function disablePush({ remember = true } = {}) {
   if (!supported()) return;
+  if (remember) { try { localStorage.setItem(OFF_KEY, '1'); } catch { /* ignore */ } }
   const reg = await navigator.serviceWorker.getRegistration();
   const sub = await reg?.pushManager.getSubscription();
   if (sub) {

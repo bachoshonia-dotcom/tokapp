@@ -6,6 +6,7 @@ import { timeAgo } from '../util';
 import { Avatar } from '../components/ui';
 import { useCalls } from '../calls';
 import { CallLog, messagePreview, VoicePlayer, VoiceRecorder } from '../components/Voice';
+import { t } from '../i18n';
 
 function Conversation({ otherId }) {
   const { user, socket, online, refreshCounts, showToast } = useApp();
@@ -22,7 +23,7 @@ function Conversation({ otherId }) {
 
   useEffect(() => {
     setMsgs([]); setSeen(false);
-    api(`/users/${otherId}`).then(setOther);
+    api(`/users/${otherId}`).then(setOther).catch(() => setOther({ id: otherId, name: t('TokApp-ის მომხმარებელი'), unavailable: true }));
     api(`/messages/${otherId}`).then((m) => { setMsgs(m); refreshCounts(); });
   }, [otherId]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -70,16 +71,18 @@ function Conversation({ otherId }) {
   return (
     <div className="chat-main">
       <header className="chat-head">
-        <Link to="/messages" className="icon-btn only-mobile" aria-label="უკან">←</Link>
+        <Link to="/messages" className="icon-btn only-mobile" aria-label={t('უკან')}>←</Link>
         <Avatar user={other} size={40} online={online.has(other.id)} />
         <div><Link to={`/profile/${other.id}`} className="strong">{other.name}</Link>
-          <div className="muted small">{online.has(other.id) ? 'აქტიურია ახლა' : 'არააქტიური'}</div></div>
+          <div className="muted small">{online.has(other.id) ? t('აქტიურია ახლა') : t('არააქტიური')}</div></div>
         <span className="grow" />
-        <button className="icon-btn accent-icon" onClick={() => startCall(other, false)} aria-label="ხმოვანი ზარი" title="ხმოვანი ზარი">📞</button>
-        <button className="icon-btn accent-icon" onClick={() => startCall(other, true)} aria-label="ვიდეოზარი" title="ვიდეოზარი">🎥</button>
+        {!other.blocked && !other.unavailable && <>
+        <button className="icon-btn accent-icon" onClick={() => startCall(other, false)} aria-label={t('ხმოვანი ზარი')} title={t('ხმოვანი ზარი')}>📞</button>
+        <button className="icon-btn accent-icon" onClick={() => startCall(other, true)} aria-label={t('ვიდეოზარი')} title={t('ვიდეოზარი')}>🎥</button>
+        </>}
       </header>
       <div className="chat-body">
-        <div className="chat-intro"><Avatar user={other} size={72} link={false} /><h3>{other.name}</h3><p className="muted">თქვენ TokApp-ზე {other.friendship === 'friends' ? 'მეგობრები ხართ' : 'არ ხართ მეგობრები'}</p></div>
+        <div className="chat-intro"><Avatar user={other} size={72} link={false} /><h3>{other.name}</h3><p className="muted">{other.friendship === 'friends' ? t('თქვენ TokApp-ზე მეგობრები ხართ') : t('თქვენ TokApp-ზე არ ხართ მეგობრები')}</p></div>
         {msgs.map((m, i) => {
           const mine = m.sender_id === user.id;
           const showAvatar = !mine && msgs[i + 1]?.sender_id !== m.sender_id;
@@ -97,19 +100,21 @@ function Conversation({ otherId }) {
             </div>
           );
         })}
-        {!!lastMine && !!(seen || lastMine.read) && msgs[msgs.length - 1]?.id === lastMine.id && <div className="seen muted small">ნანახია</div>}
+        {!!lastMine && !!(seen || lastMine.read) && msgs[msgs.length - 1]?.id === lastMine.id && <div className="seen muted small">{t('ნანახია')}</div>}
         {typing && <div className="msg"><span className="msg-av"><Avatar user={other} size={28} link={false} /></span><span className="msg-bubble typing"><i /><i /><i /></span></div>}
         <div ref={endRef} />
       </div>
-      {recording ? (
+      {(other.blocked || other.unavailable) ? (
+        <div className="chat-blocked muted">{other.blocked ? t('თქვენ დაბლოკეთ ეს ადამიანი. მესიჯის მოსაწერად განბლოკეთ პარამეტრებში.') : t('ამ ადამიანს ვეღარ მისწერთ.')}</div>
+      ) : recording ? (
         <div className="chat-input"><VoiceRecorder onSend={sendVoice} onCancel={() => setRecording(false)} onError={showToast} /></div>
       ) : (
       <form className="chat-input" onSubmit={send}>
-        <button type="button" className="icon-btn" onClick={() => fileRef.current.click()} aria-label="ფოტო">🖼️</button>
-        {!text.trim() && <button type="button" className="icon-btn accent-icon" onClick={() => setRecording(true)} aria-label="ხმოვანი შეტყობინება" title="ხმოვანი შეტყობინება">🎤</button>}
-        <input value={text} onChange={(e) => onType(e.target.value)} placeholder="Aa" aria-label="შეტყობინება" />
-        {text.trim() ? <button className="icon-btn send" aria-label="გაგზავნა">➤</button>
-          : <button type="button" className="icon-btn" onClick={() => send(null, null, '👍')} aria-label="მოწონება">👍</button>}
+        <button type="button" className="icon-btn" onClick={() => fileRef.current.click()} aria-label={t('ფოტო')}>🖼️</button>
+        {!text.trim() && <button type="button" className="icon-btn accent-icon" onClick={() => setRecording(true)} aria-label={t('ხმოვანი შეტყობინება')} title={t('ხმოვანი შეტყობინება')}>🎤</button>}
+        <input value={text} onChange={(e) => onType(e.target.value)} placeholder="Aa" aria-label={t('შეტყობინება')} />
+        {text.trim() ? <button className="icon-btn send" aria-label={t('გაგზავნა')}>➤</button>
+          : <button type="button" className="icon-btn" onClick={() => send(null, null, '👍')} aria-label={t('მოწონება')}>👍</button>}
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) send(null, f); e.target.value = ''; }} />
       </form>
       )}
@@ -137,8 +142,8 @@ export default function Messages() {
   return (
     <div className={`messenger ${otherId ? 'has-chat' : ''}`}>
       <aside className="chat-list">
-        <h2>ჩატები</h2>
-        <input className="search-input" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="მეგობრის ძებნა" aria-label="ძებნა" />
+        <h2>{t('ჩატები')}</h2>
+        <input className="search-input" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t('მეგობრის ძებნა')} aria-label={t('ძებნა')} />
         {matches.map((f) => (
           <button key={f.id} className="list-row" onClick={() => { setFilter(''); nav(`/messages/${f.id}`); }}>
             <Avatar user={f} size={40} link={false} online={online.has(f.id)} /><span>{f.name}</span>
@@ -149,14 +154,14 @@ export default function Messages() {
             <Avatar user={c.user} size={52} link={false} online={online.has(c.user.id)} />
             <div className="grow ellipsis">
               <div className="strong">{c.user.name}</div>
-              <div className="small ellipsis">{c.last.sender_id === user.id ? 'თქვენ: ' : ''}{messagePreview(c.last)} · {timeAgo(c.last.created_at)}</div>
+              <div className="small ellipsis">{c.last.sender_id === user.id ? t('თქვენ: ') : ''}{messagePreview(c.last)} · {timeAgo(c.last.created_at)}</div>
             </div>
             {c.unread > 0 && <i className="unread-dot" />}
           </Link>
         ))}
-        {!filter && convos.length === 0 && <p className="muted pad">ჯერ საუბრები არ გაქვთ. მოძებნეთ მეგობარი ზემოთ.</p>}
+        {!filter && convos.length === 0 && <p className="muted pad">{t('ჯერ საუბრები არ გაქვთ. მოძებნეთ მეგობარი ზემოთ.')}</p>}
       </aside>
-      {otherId ? <Conversation otherId={otherId} /> : <div className="chat-main chat-empty"><p className="muted">აირჩიეთ ჩატი ან დაიწყეთ ახალი საუბარი</p></div>}
+      {otherId ? <Conversation otherId={otherId} /> : <div className="chat-main chat-empty"><p className="muted">{t('აირჩიეთ ჩატი ან დაიწყეთ ახალი საუბარი')}</p></div>}
     </div>
   );
 }

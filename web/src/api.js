@@ -1,4 +1,5 @@
 import { io } from 'socket.io-client';
+import { getLang, t } from './i18n';
 
 const BASE = import.meta.env.VITE_API_URL || '';
 let token = null;
@@ -15,6 +16,7 @@ export const media = (url) => (!url ? null : url.startsWith('http') ? url : `${B
 export async function api(path, { method = 'GET', body, form } = {}) {
   const headers = {};
   if (token) headers.Authorization = `Bearer ${token}`;
+  headers['X-Lang'] = getLang();
   let payload;
   if (form) {
     payload = new FormData();
@@ -25,7 +27,7 @@ export async function api(path, { method = 'GET', body, form } = {}) {
   }
   const res = await fetch(`${BASE}/api${path}`, { method, headers, body: payload });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || 'შეცდომა');
+  if (!res.ok) throw new Error(data.error || t('შეცდომა'));
   return data;
 }
 

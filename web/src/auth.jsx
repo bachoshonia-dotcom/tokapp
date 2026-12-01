@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { api, connectSocket, getToken, setToken } from './api';
-import { NOTIF_TEXT } from './util';
+import { notifText } from './util';
 import { disablePush, syncPush } from './push';
+import { getLang, setLang } from './i18n';
 
 const Ctx = createContext(null);
 export const useApp = () => useContext(Ctx);
@@ -40,7 +41,7 @@ export function AppProvider({ children }) {
     const s = connectSocket();
     s.on('notification', (n) => {
       setUnreadNotifs((c) => c + 1);
-      showToast(`${n.actor?.name} ${NOTIF_TEXT[n.type] || ''}`);
+      showToast(`${n.actor?.name} ${notifText(n.type)}`);
     });
     s.on('message', (m) => { if (m.sender_id !== user.id) refreshCounts(); });
     s.on('presence', ({ userId, online: on }) => setOnline((prev) => {
@@ -55,12 +56,13 @@ export function AppProvider({ children }) {
   const login = async (email, password) => {
     const r = await api('/auth/login', { method: 'POST', body: { email, password } });
     setToken(r.token); setUser(r.user);
+    if (r.user.language) setLang(r.user.language); // same language as on the user's other devices
   };
   const register = async (name, email, password) => {
-    const r = await api('/auth/register', { method: 'POST', body: { name, email, password } });
+    const r = await api('/auth/register', { method: 'POST', body: { name, email, password, language: getLang() } });
     setToken(r.token); setUser(r.user);
   };
-  const logout = async () => { await disablePush().catch(() => {}); setToken(null); setUser(null); };
+  const logout = async () => { await disablePush({ remember: false }).catch(() => {}); setToken(null); setUser(null); };
 
   return (
     <Ctx.Provider value={{
