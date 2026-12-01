@@ -510,3 +510,15 @@ h2 { font-size: 22px; } h3 { font-size: 18px; } h4 { color: var(--muted); font-s
 .push-prompt { display: flex; gap: 12px; padding: 14px 16px; border-left: 4px solid var(--accent); }
 .push-prompt p { margin: 4px 0 10px; }
 .push-icon { font-size: 28px; }
+
+/* install prompt */
+.install-backdrop { position: fixed; inset: 0; z-index: 150; background: rgba(20, 10, 40, .55); display: flex; align-items: flex-end; justify-content: center; padding: 16px; animation: fadeIn .2s; }
+@media (min-width: 700px) { .install-backdrop { align-items: center; } }
+@keyframes fadeIn { from { opacity: 0; } }
+.install-sheet { width: min(420px, 100%); padding: 24px 20px 16px; text-align: center; border-radius: 20px !important; animation: slideUp .25s ease-out; }
+@keyframes slideUp { from { transform: translateY(40px); opacity: 0; } }
+.install-icon { border-radius: 20px; box-shadow: 0 6px 20px rgba(109, 40, 217, .35); }
+.install-sheet h2 { margin: 12px 0 6px; font-size: 24px; }
+.install-sheet p { margin: 0 0 12px; }
+.install-steps { text-align: left; margin: 8px 0 4px; padding-left: 22px; line-height: 1.9; }
+.kbd { display: inline-block; padding: 0 6px; border-radius: 6px; background: var(--input); font-size: 13px; }

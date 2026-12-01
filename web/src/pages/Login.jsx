@@ -32,7 +32,6 @@ export default function Login() {
           <input type="password" placeholder="პაროლი" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
           {error && !signup && <p className="error">{error}</p>}
           <button className="btn primary block big" disabled={busy}>შესვლა</button>
-          <p className="muted small center">სადემო: nino@tokapp.dev / password</p>
           <hr />
           <button type="button" className="btn success big" onClick={() => { setSignup(true); setError(''); }}>ახალი ანგარიშის შექმნა</button>
         </form>

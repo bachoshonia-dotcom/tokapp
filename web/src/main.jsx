@@ -12,6 +12,8 @@ import Friends from './pages/Friends';
 import Messages from './pages/Messages';
 import { Group, Groups, Notifications, PostPage, Saved, Search } from './pages/Misc';
 import './styles.css';
+import './install';
+import InstallPrompt from './components/InstallPrompt';
 
 function Routed() {
   const { user, loading } = useApp();
@@ -42,7 +44,7 @@ function Routed() {
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter>
-      <AppProvider><Routed /></AppProvider>
+      <AppProvider><Routed /><InstallPrompt /></AppProvider>
     </BrowserRouter>
   </StrictMode>,
 );
