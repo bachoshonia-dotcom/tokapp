@@ -952,3 +952,4 @@ span.msg-card { padding: 8px 10px; }
 
 /* the advert next to the login form only fits on wide screens */
 @media (max-width: 960px) { .login-banner { display: none; } }
+.join-inline { font-weight: 700; color: var(--accent); padding: 0; }

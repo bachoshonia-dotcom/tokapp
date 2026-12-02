@@ -129,7 +129,8 @@ export function hydratePosts(rows, meId, depth = 0) {
     const commentCount = one('SELECT COUNT(*) AS c FROM comments WHERE post_id = ?', p.id).c;
     const shareCount = one('SELECT COUNT(*) AS c FROM posts WHERE shared_post_id = ?', p.id).c;
     const saved = !!one('SELECT 1 FROM saved_posts WHERE post_id = ? AND user_id = ?', p.id, meId);
-    const group = p.group_id ? one('SELECT id, name FROM groups WHERE id = ?', p.group_id) : null;
+    const group = p.group_id ? one('SELECT id, name, privacy FROM groups WHERE id = ?', p.group_id) : null;
+    if (group) group.member = !!one('SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?', group.id, meId);
     const page = p.page_id ? one('SELECT id, name, avatar, category FROM pages WHERE id = ?', p.page_id) : null;
     let linkPreview = null;
     try { linkPreview = p.link_preview ? JSON.parse(p.link_preview) : null; } catch { /* ignore */ }

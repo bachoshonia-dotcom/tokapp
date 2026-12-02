@@ -420,6 +420,13 @@ export function PostCard({ post: initial, onDelete, onShared, expanded }) {
   const mine = post.user_id === user.id;
   const r = post.myReaction ? REACTIONS[post.myReaction] : null;
   const embed = postEmbed(post);
+  const joinGroup = async () => {
+    try {
+      await api(`/groups/${post.group.id}/join`, { method: 'POST' });
+      setPost((p) => ({ ...p, group: { ...p.group, member: true } }));
+      showToast(t('შეუერთდით ჯგუფს „{name}“', { name: post.group.name }));
+    } catch (e) { showToast(e.message); }
+  };
 
   return (
     <article className="card post">
@@ -430,6 +437,7 @@ export function PostCard({ post: initial, onDelete, onShared, expanded }) {
             <AuthorName post={post} />
             {post.feeling && <span className="muted"> — {t(post.feeling)}</span>}
             {post.group && <> <span className="muted">▸</span> <Link to={`/groups/${post.group.id}`} className="strong">{post.group.name}</Link></>}
+            {post.group && post.group.member === false && <> · <button className="linkish join-inline" onClick={joinGroup}>{t('შეერთება')}</button></>}
             {post.shared && <span className="muted"> {t('გააზიარა პოსტი')}</span>}
           </div>
           <div className="muted small">

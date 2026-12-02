@@ -745,4 +745,5 @@ export default {
   "ერთი ადამიანი ერთხელ ითვლება, რამდენჯერაც არ უნდა შემოვიდეს. ინახება მხოლოდ შემთხვევითი ანონიმური კოდი — არც IP, არც სახელი. „პირდაპირი ბმული“ = აპიდან, მესიჯიდან ან ჩაწერილი მისამართიდან; წყარო რომ ზუსტად ჩანდეს, რეკლამის ბმულს დაუმატეთ ?utm_source=facebook (ან სხვა).": "Each person counts once, however often they come back. Only a random anonymous code is stored — no IP address, no name. “Direct link” = from an app, a message or a typed address; to see the source exactly, add ?utm_source=facebook (or another name) to your ad link.",
   "ვიდეოების ავტომატური ჩართვა": "Autoplay videos",
   "ფიდში ვიდეო თავისით ირთვება (ხმის გარეშე), როცა ეკრანზე გამოჩნდება. გამორთეთ მობილური ინტერნეტის დასაზოგად.": "Videos in the feed start on their own (muted) when they appear on screen. Turn off to save mobile data.",
+  "შეუერთდით ჯგუფს „{name}“": "You joined “{name}”",
 };

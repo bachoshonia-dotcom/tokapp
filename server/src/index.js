@@ -381,33 +381,22 @@ api.get('/feed', auth, (req, res) => {
   const before = num(req.query.before) || Number.MAX_SAFE_INTEGER;
   const friends = friendIds(me);
   const groupIds = all('SELECT group_id FROM group_members WHERE user_id = ?', me).map((r) => r.group_id);
-  const fp = friends.map(() => '?').join(',') || 'NULL';
-  const gp = groupIds.map(() => '?').join(',') || 'NULL';
-  const pageIds = all('SELECT page_id FROM page_follows WHERE user_id = ?', me).map((r) => r.page_id);
-  const pp = pageIds.map(() => '?').join(',') || 'NULL';
+  const hidden = blockedIds(me); // blocked either way, or suspended by an admin
+  const ph = (a) => a.map(() => '?').join(',') || 'NULL';
+  // Like Facebook: everyone's public posts, friends' "friends" posts, your own,
+  // posts of your groups and of public groups. "Only me" stays private.
   const rows = all(
-    `SELECT * FROM posts WHERE id < ? AND (
-        (group_id IS NULL AND user_id = ?)
-        OR (group_id IS NULL AND page_id IS NULL AND user_id IN (${fp}) AND privacy IN ('public','friends'))
-        OR (group_id IN (${gp}))
-        OR (page_id IN (${pp}))
-     ) ORDER BY id DESC LIMIT ?`,
-    before, me, ...friends, ...groupIds, ...pageIds, PAGE,
+    `SELECT p.* FROM posts p LEFT JOIN groups g ON g.id = p.group_id
+     WHERE p.id < ? AND p.user_id NOT IN (${hidden.map(() => '?').join(',') || '-1'}) AND (
+        (p.group_id IS NULL AND p.user_id = ?)
+        OR (p.group_id IS NULL AND p.privacy = 'public')
+        OR (p.group_id IS NULL AND p.page_id IS NULL AND p.privacy = 'friends' AND p.user_id IN (${ph(friends)}))
+        OR (p.group_id IN (${ph(groupIds)}))
+        OR (p.group_id IS NOT NULL AND g.privacy = 'public')
+     ) ORDER BY p.id DESC LIMIT ?`,
+    before, ...hidden, me, ...friends, ...groupIds, PAGE,
   );
-  // If there's little to show, top up with public posts of friends of friends (never strangers).
-  if (rows.length < PAGE) {
-    const seen = new Set(rows.map((r) => r.id));
-    const fof = [...friendsOfFriends(me).keys()];
-    const extra = fof.length ? all(
-      `SELECT * FROM posts WHERE id < ? AND group_id IS NULL AND privacy = 'public'
-       AND page_id IS NULL AND user_id IN (${fof.map(() => '?').join(',')}) ORDER BY id DESC LIMIT ?`,
-      before, ...fof, PAGE * 3,
-    ).filter((p) => !seen.has(p.id)) : [];
-    rows.push(...extra.slice(0, PAGE - rows.length));
-    rows.sort((a, b) => b.id - a.id);
-  }
-  const hidden = new Set(blockedIds(me));
-  res.json(hydratePosts(rows.filter((p) => !hidden.has(p.user_id)), me));
+  res.json(hydratePosts(rows, me));
 });
 
 api.post('/posts', auth, upload.fields([{ name: 'image', maxCount: 1 }, { name: 'video', maxCount: 1 }]), async (req, res) => {

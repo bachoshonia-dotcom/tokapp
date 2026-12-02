@@ -745,4 +745,5 @@ export default {
   "ერთი ადამიანი ერთხელ ითვლება, რამდენჯერაც არ უნდა შემოვიდეს. ინახება მხოლოდ შემთხვევითი ანონიმური კოდი — არც IP, არც სახელი. „პირდაპირი ბმული“ = აპიდან, მესიჯიდან ან ჩაწერილი მისამართიდან; წყარო რომ ზუსტად ჩანდეს, რეკლამის ბმულს დაუმატეთ ?utm_source=facebook (ან სხვა).": "Každý človek sa počíta raz, bez ohľadu na to, koľkokrát príde. Ukladá sa len náhodný anonymný kód — žiadna IP adresa, žiadne meno. „Priamy odkaz“ = z aplikácie, správy alebo napísanej adresy; aby bol zdroj presne vidieť, pridajte k odkazu z reklamy ?utm_source=facebook (alebo iný názov).",
   "ვიდეოების ავტომატური ჩართვა": "Automatické prehrávanie videí",
   "ფიდში ვიდეო თავისით ირთვება (ხმის გარეშე), როცა ეკრანზე გამოჩნდება. გამორთეთ მობილური ინტერნეტის დასაზოგად.": "Videá vo feede sa spustia samy (bez zvuku), keď sa objavia na obrazovke. Vypnite, ak chcete šetriť mobilné dáta.",
+  "შეუერთდით ჯგუფს „{name}“": "Pridali ste sa do skupiny „{name}“",
 };
