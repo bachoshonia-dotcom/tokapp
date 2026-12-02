@@ -291,6 +291,57 @@ function Growth() {
   );
 }
 
+// Anonymous visitors: who opened the site, signed up, logged in or left.
+const SOURCE_NAMES = { direct: '🔗', facebook: 'Facebook', instagram: 'Instagram', telegram: 'Telegram', whatsapp: 'WhatsApp', viber: 'Viber', tiktok: 'TikTok', youtube: 'YouTube', google: 'Google', bing: 'Bing', yandex: 'Yandex', x: 'X', linkedin: 'LinkedIn' };
+function Visitors() {
+  const [days, setDays] = useState(7);
+  const [v, setV] = useState(null);
+  useEffect(() => { setV(null); api(`/admin/visitors?days=${days}`).then(setV).catch(() => setV(false)); }, [days]);
+  const pct = (n) => (v?.total ? Math.round((n / v.total) * 100) : 0);
+  return (
+    <section className="card pad visitors">
+      <div className="row between wrap gap">
+        <h3>👀 {t('საიტის ვიზიტორები')}</h3>
+        <div className="seg" role="group" aria-label={t('პერიოდი')}>
+          {[[1, t('24 სთ')], [7, t('{n} დღე', { n: 7 })], [30, t('{n} დღე', { n: 30 })], [90, t('{n} დღე', { n: 90 })]].map(([d, l]) => (
+            <button key={d} className={days === d ? 'active' : ''} onClick={() => setDays(d)}>{l}</button>
+          ))}
+        </div>
+      </div>
+      {v === null ? <Spinner /> : v === false ? <p className="muted">{t('შეცდომა')}</p> : (
+        <>
+          <div className="visit-grid">
+            <div className="visit-stat"><span className="muted small">{t('გახსნეს საიტი')}</span><b>{v.total}</b><span className="small muted">{t('უნიკალური ვიზიტორი')}</span></div>
+            <div className="visit-stat good"><span className="muted small">{t('დარეგისტრირდა')}</span><b>{v.registered}</b><span className="small">{t('კონვერსია: {p}%', { p: v.conversion })}</span></div>
+            <div className="visit-stat warn"><span className="muted small">{t('ნახა და გავიდა')}</span><b>{v.left}</b><span className="small muted">{t('{p}% — არ დარეგისტრირებულა', { p: pct(v.left) })}</span></div>
+            <div className="visit-stat"><span className="muted small">{t('არსებული წევრი შევიდა')}</span><b>{v.login}</b><span className="small muted">{t('ახალ მოწყობილობაზე')}</span></div>
+          </div>
+          {v.total > 0 && (
+            <div className="visit-bar" aria-hidden="true">
+              <i className="good" style={{ width: `${pct(v.registered)}%` }} />
+              <i className="mid" style={{ width: `${pct(v.login)}%` }} />
+              <i className="warn" style={{ width: `${pct(v.left)}%` }} />
+            </div>
+          )}
+          {v.sources.length > 0 && (
+            <div className="visit-sources">
+              <h4>{t('საიდან მოვიდნენ')}</h4>
+              {v.sources.map((s) => (
+                <div key={s.source} className="visit-src">
+                  <span className="grow ellipsis">{s.source === 'direct' ? `🔗 ${t('პირდაპირი ბმული')}` : SOURCE_NAMES[s.source] || s.source}</span>
+                  <span className="small muted">{t('{n} ვიზიტორი', { n: s.visitors })}{s.registered ? ` · ${t('{n} დარეგისტრირდა', { n: s.registered })}` : ''}</span>
+                </div>
+              ))}
+            </div>
+          )}
+          <MiniChart title={t('ვიზიტორები დღეში')} data={v.series} field="visitors" />
+          <p className="muted small">{t('ერთი ადამიანი ერთხელ ითვლება, რამდენჯერაც არ უნდა შემოვიდეს. ინახება მხოლოდ შემთხვევითი ანონიმური კოდი — არც IP, არც სახელი. „პირდაპირი ბმული“ = აპიდან, მესიჯიდან ან ჩაწერილი მისამართიდან; წყარო რომ ზუსტად ჩანდეს, რეკლამის ბმულს დაუმატეთ ?utm_source=facebook (ან სხვა).')}</p>
+        </>
+      )}
+    </section>
+  );
+}
+
 function Overview({ goReports, goOnline }) {
   const [s, setS] = useState(null);
   useEffect(() => { api('/admin/stats').then(setS).catch(() => {}); }, []);
@@ -311,6 +362,7 @@ function Overview({ goReports, goOnline }) {
         <Stat icon="🚩" label={t('ღია რეპორტები')} value={s.openReports} />
         <Stat icon="⛔" label={t('დაბლოკილი ანგარიშები')} value={s.banned} />
       </div>
+      <Visitors />
       <Growth />
       <Storage s={s.storage} />
       <Backup storage={s.storage} />

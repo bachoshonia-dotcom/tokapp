@@ -25,6 +25,7 @@ import { applyTheme } from './theme';
 import './styles.css';
 import './install';
 import InstallPrompt from './components/InstallPrompt';
+import { trackVisit } from './visit';
 
 applyTheme();
 window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', () => applyTheme());
@@ -34,11 +35,11 @@ function Routed() {
   useLang(); // re-render everything when the interface language changes
   const { pathname } = useLocation();
   // pages anyone can open, logged in or not
-  if (pathname === '/privacy') return <Legal doc="privacy" />;
+  if (pathname === '/privacy') { if (!loading && !user) trackVisit(); return <Legal doc="privacy" />; }
   if (pathname === '/terms') return <Legal doc="terms" />;
   if (pathname === '/reset') return <ResetPassword />;
   if (loading) return <div className="boot"><Spinner /></div>;
-  if (!user) return <Login />;
+  if (!user) { trackVisit(); return <Login />; }
   return (
     <CallProvider>
     <Routes>

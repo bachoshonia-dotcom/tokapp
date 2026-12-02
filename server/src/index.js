@@ -18,6 +18,7 @@ import { registerAdmin } from './admin.js';
 import { registerRestore } from './restore.js';
 import { registerSocial, afterPostSaved, afterCommentSaved, parsePoll, savePoll } from './social.js';
 import { registerPages } from './pages.js';
+import { markVisitor, registerVisitors } from './visitors.js';
 import { deleteAccount } from './account.js';
 import { aboutFor, registerProfile } from './profile.js';
 import crypto from 'node:crypto';
@@ -83,6 +84,7 @@ api.post('/auth/register', (req, res) => {
     name.trim(), normalized, bcrypt.hashSync(password, 10), normLang(language || req.lang),
   );
   const user = one('SELECT * FROM users WHERE id = ?', info.lastInsertRowid);
+  markVisitor(req.body?.visitor_id, 'registered');
   res.json({ token: signToken(user), user: publicUser(user) });
 });
 
@@ -94,6 +96,7 @@ api.post('/auth/login', (req, res) => {
   if (user.banned_at) {
     return res.status(403).json({ error: tr(req.lang, 'ანგარიში დაბლოკილია ადმინისტრატორის მიერ') + (user.ban_reason ? `: ${user.ban_reason}` : ''), banned: true });
   }
+  markVisitor(req.body?.visitor_id, 'login');
   res.json({ token: signToken(user), user: publicUser(user) });
 });
 
@@ -596,6 +599,7 @@ registerAdmin(api, { bad });
 registerRestore(api, { bad });
 registerSocial(api, { bad });
 registerPages(api, { bad, PAGE });
+registerVisitors(api);
 
 // ---------- Messenger (1:1 and group chats) ----------
 registerChat(api, { bad, shownOnline });

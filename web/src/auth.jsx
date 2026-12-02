@@ -3,6 +3,7 @@ import { api, connectSocket, getToken, setToken } from './api';
 import { notifText } from './util';
 import { disablePush, syncPush } from './push';
 import { getLang, langPicked, setLang, t } from './i18n';
+import { visitorId } from './visit';
 
 const Ctx = createContext(null);
 export const useApp = () => useContext(Ctx);
@@ -67,7 +68,7 @@ export function AppProvider({ children }) {
   }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const login = async (email, password) => {
-    const r = await api('/auth/login', { method: 'POST', body: { email, password } });
+    const r = await api('/auth/login', { method: 'POST', body: { email, password, visitor_id: visitorId() } });
     setToken(r.token); setUser(r.user);
     // a language picked on this device wins (and is saved to the account);
     // otherwise use the account's language, as on the user's other devices
@@ -78,7 +79,7 @@ export function AppProvider({ children }) {
     else if (r.user.language) setLang(r.user.language, { picked: false });
   };
   const register = async (name, email, password, acceptTerms) => {
-    const r = await api('/auth/register', { method: 'POST', body: { name, email, password, language: getLang(), accept_terms: acceptTerms } });
+    const r = await api('/auth/register', { method: 'POST', body: { name, email, password, language: getLang(), accept_terms: acceptTerms, visitor_id: visitorId() } });
     setToken(r.token); setUser(r.user);
   };
   const logout = async () => { await disablePush({ remember: false }).catch(() => {}); setToken(null); setUser(null); };

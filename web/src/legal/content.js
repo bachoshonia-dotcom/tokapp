@@ -19,6 +19,7 @@ export const LEGAL = {
           'ზარები: ხმა და ვიდეო პირდაპირ თქვენს მოწყობილობებს შორის გადაიცემა და არ იწერება. ვინახავთ მხოლოდ ზარის ჩანაწერს: ვინ ვის დაურეკა, როდის და რამდენ ხანს.',
           'პარამეტრები: ენა, თემა, აქტიურობის სტატუსი, პოსტების აუდიტორია, შეტყობინებების გამოწერა.',
           'ტექნიკური: IP მისამართი და მოთხოვნების ჟურნალი ჰოსტინგის პროვაიდერთან. ბრაუზერში ვინახავთ შესვლის ტოკენს, ენას და თემას (localStorage).',
+          'ვიზიტების მრიცხველი: ბრაუზერი ინახავს შემთხვევით ანონიმურ კოდს, რომლითაც ვითვლით, რამდენმა ადამიანმა გახსნა საიტი, საიდან (მაგ. Facebook) და დარეგისტრირდა თუ არა. ეს კოდი არ შეიცავს IP-ს, სახელს ან სხვა პირად მონაცემს.',
         ]],
         ['რისთვის ვიყენებთ', [
           'სერვისის მუშაობისთვის: პროფილის, ფიდის, ჩატის, ზარების და შეტყობინებების საჩვენებლად.',
@@ -101,6 +102,7 @@ export const LEGAL = {
           'Calls: audio and video travel directly between your devices and are not recorded. We only keep a call record: who called whom, when and for how long.',
           'Settings: language, theme, activity status, default post audience, notification subscriptions.',
           'Technical: IP addresses and request logs at our hosting provider. Your browser stores your login token, language and theme (localStorage).',
+          'Visit counter: your browser keeps a random anonymous code so we can count how many people opened the site, where they came from (e.g. Facebook) and whether they signed up. It contains no IP address, name or other personal data.',
         ]],
         ['How we use it', [
           'To run the service: showing profiles, the feed, chats, calls and notifications.',
@@ -184,6 +186,7 @@ export const LEGAL = {
           'Fotos: beim Hochladen entfernen wir versteckte Metadaten (EXIF), einschließlich des GPS-Standorts.',
           'Einstellungen: Sprache, Design, Aktivitätsstatus, Standard-Publikum für Beiträge, Benachrichtigungs-Abonnements.',
           'Technisches: IP-Adressen und Anfrageprotokolle bei unserem Hosting-Anbieter. Dein Browser speichert dein Anmelde-Token, die Sprache und das Design (localStorage).',
+          'Besucherzähler: Dein Browser speichert einen zufälligen anonymen Code, mit dem wir zählen, wie viele Personen die Seite geöffnet haben, woher sie kamen (z. B. Facebook) und ob sie sich registriert haben. Er enthält keine IP-Adresse, keinen Namen und keine anderen personenbezogenen Daten.',
         ]],
         ['Wofür wir sie verwenden', [
           'Um den Dienst zu betreiben: Profile, Feed, Chats, Anrufe und Benachrichtigungen anzeigen.',
