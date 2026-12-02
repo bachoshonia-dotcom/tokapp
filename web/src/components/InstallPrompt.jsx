@@ -38,10 +38,10 @@ export default function InstallPrompt() {
   return (
     <div className="install-backdrop" role="dialog" aria-label={t('აპლიკაციის დაყენება')}>
       <div className="install-sheet card">
-        <img src="/icon-192.png" alt="" width="84" height="84" className="install-icon" />
+        <img src="/icon-192.png" alt="" width="56" height="56" className="install-icon" />
         <h2>{t('დააყენე TokApp')}</h2>
         <p className="muted">{t('დააყენეთ აპლიკაცია ტელეფონზე: სწრაფი გახსნა მთავარი ეკრანიდან, შეტყობინებები და ზარები.')}</p>
-        {!help && !ios && <button className="btn primary big block" onClick={install}>{t('📲 დაყენება')}</button>}
+        {!help && !ios && <button className="btn primary install-btn" onClick={install}>{t('📲 დაყენება')}</button>}
         {(help || ios) && (
           <ol className="install-steps">
             {ios ? (

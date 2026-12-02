@@ -34,27 +34,32 @@ export default function Login() {
 
   return (
     <div className="login-page">
-      <div className="login-hero">
-        <div className="logo big"><img src="/icon.svg" alt="" width="64" height="64" /><span>TokApp</span></div>
-        <p>{t('TokApp გეხმარებათ დაუკავშირდეთ და გაუზიაროთ თქვენი ცხოვრება ადამიანებს, ვინც გიყვართ.')}</p>
-      </div>
-      <div className="login-box">
-        <form className="card login-card" onSubmit={doLogin}>
-          <input type="email" placeholder={t('ელ-ფოსტა')} value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
-          <input type="password" placeholder={t('პაროლი')} value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
-          {error && !signup && <p className="error">{error}</p>}
-          <button className="btn primary block big" disabled={busy}>{t('შესვლა')}</button>
-          <button type="button" className="linkish center forgot-link" onClick={() => { setForgot(true); setForgotSent(false); setForgotEmail(email); setError(''); }}>{t('პაროლი დაგავიწყდათ?')}</button>
-          <hr />
-          <button type="button" className="btn success big" onClick={() => { setSignup(true); setError(''); }}>{t('ახალი ანგარიშის შექმნა')}</button>
-        </form>
-        <p className="login-legal small muted center"><Link to="/privacy">{t('კონფიდენციალურობა')}</Link> · <Link to="/terms">{t('წესები')}</Link></p>
-        <div className="login-langs" role="group" aria-label="Language">
-          {LANGUAGES.map((l) => (
-            <button key={l.code} type="button" className={lang === l.code ? 'active' : ''} onClick={() => setLang(l.code)}>{l.flag} {l.name}</button>
-          ))}
+      <header className="login-top">
+        <div className="logo"><img src="/icon.svg" alt="" width="44" height="44" /><span>TokApp</span></div>
+      </header>
+      <main className="login-main">
+        {/* advert with QR code: scan it with a phone to open TokApp there (wide screens only) */}
+        <img className="login-banner" src="/promo-banner-en.webp" width="860" height="1075"
+          alt="TokApp — all your people, one app. Scan the QR code or open tokapp.ge" />
+        <div className="login-box">
+          <p className="login-tagline">{t('TokApp გეხმარებათ დაუკავშირდეთ და გაუზიაროთ თქვენი ცხოვრება ადამიანებს, ვინც გიყვართ.')}</p>
+          <form className="card login-card" onSubmit={doLogin}>
+            <input type="email" placeholder={t('ელ-ფოსტა')} value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
+            <input type="password" placeholder={t('პაროლი')} value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
+            {error && !signup && <p className="error">{error}</p>}
+            <button className="btn primary block big" disabled={busy}>{t('შესვლა')}</button>
+            <button type="button" className="linkish center forgot-link" onClick={() => { setForgot(true); setForgotSent(false); setForgotEmail(email); setError(''); }}>{t('პაროლი დაგავიწყდათ?')}</button>
+            <hr />
+            <button type="button" className="btn success big" onClick={() => { setSignup(true); setError(''); }}>{t('ახალი ანგარიშის შექმნა')}</button>
+          </form>
+          <p className="login-legal small muted center"><Link to="/privacy">{t('კონფიდენციალურობა')}</Link> · <Link to="/terms">{t('წესები')}</Link></p>
+          <div className="login-langs" role="group" aria-label="Language">
+            {LANGUAGES.map((l) => (
+              <button key={l.code} type="button" className={lang === l.code ? 'active' : ''} onClick={() => setLang(l.code)}>{l.flag} {l.name}</button>
+            ))}
+          </div>
         </div>
-      </div>
+      </main>
       {signup && (
         <Modal title={t('რეგისტრაცია')} onClose={() => setSignup(false)}>
           <p className="muted">{t('სწრაფი და მარტივია.')}</p>
