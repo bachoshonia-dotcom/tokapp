@@ -39,8 +39,8 @@ export default function Login() {
       </header>
       <main className="login-main">
         {/* advert with QR code: scan it with a phone to open TokApp there (wide screens only) */}
-        <img className="login-banner" src="/promo-banner-en.webp" width="860" height="1075"
-          alt="TokApp — all your people, one app. Scan the QR code or open tokapp.ge" />
+        <img className="login-banner" src={`/promo-banner-${lang}.webp`} width="860" height="1075"
+          alt={`TokApp — ${t('TokApp გეხმარებათ დაუკავშირდეთ და გაუზიაროთ თქვენი ცხოვრება ადამიანებს, ვინც გიყვართ.')} tokapp.ge`} />
         <div className="login-box">
           <p className="login-tagline">{t('TokApp გეხმარებათ დაუკავშირდეთ და გაუზიაროთ თქვენი ცხოვრება ადამიანებს, ვინც გიყვართ.')}</p>
           <form className="card login-card" onSubmit={doLogin}>
