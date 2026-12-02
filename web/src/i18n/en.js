@@ -725,4 +725,5 @@ export default {
   "ვიდეოები რიგში: {n}": "Videos in queue: {n}",
   "დაზოგილია: {size}": "Saved: {size}",
   "ვიდეო ჩაიტვირთება პოსტშივე": "The video will play right in the post",
+  "ეს დოკუმენტი ჯერ მხოლოდ ქართულად, ინგლისურად და გერმანულად არის ხელმისაწვდომი.": "This document is currently available in Georgian, English and German only.",
 };

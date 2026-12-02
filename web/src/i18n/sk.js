@@ -725,4 +725,5 @@ export default {
   "ვიდეოები რიგში: {n}": "Videá v poradí: {n}",
   "დაზოგილია: {size}": "Ušetrené: {size}",
   "ვიდეო ჩაიტვირთება პოსტშივე": "Video sa prehrá priamo v príspevku",
+  "ეს დოკუმენტი ჯერ მხოლოდ ქართულად, ინგლისურად და გერმანულად არის ხელმისაწვდომი.": "Tento dokument je zatiaľ dostupný len v gruzínčine, angličtine a nemčine.",
 };

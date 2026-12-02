@@ -6,7 +6,7 @@ import { LEGAL } from '../legal/content';
 export default function Legal({ doc }) {
   useLang();
   const lang = getLang();
-  const full = lang === 'ka' ? 'ka' : 'en';
+  const full = LEGAL[lang] ? lang : 'en';
   const d = LEGAL[full][doc];
   return (
     <div className="legal-page">
@@ -19,7 +19,7 @@ export default function Legal({ doc }) {
       </header>
       <article className="card legal">
         <h1>{d.title}</h1>
-        {lang !== full && <p className="muted small">{t('ეს დოკუმენტი ჯერ მხოლოდ ქართულად და ინგლისურად არის ხელმისაწვდომი.')}</p>}
+        {lang !== full && <p className="muted small">{t('ეს დოკუმენტი ჯერ მხოლოდ ქართულად, ინგლისურად და გერმანულად არის ხელმისაწვდომი.')}</p>}
         <p className="legal-intro">{d.intro}</p>
         {d.sections.map(([h, items]) => (
           <section key={h}>

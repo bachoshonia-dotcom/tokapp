@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { api, connectSocket, getToken, setToken } from './api';
 import { notifText } from './util';
 import { disablePush, syncPush } from './push';
-import { getLang, setLang, t } from './i18n';
+import { getLang, langPicked, setLang, t } from './i18n';
 
 const Ctx = createContext(null);
 export const useApp = () => useContext(Ctx);
@@ -69,7 +69,13 @@ export function AppProvider({ children }) {
   const login = async (email, password) => {
     const r = await api('/auth/login', { method: 'POST', body: { email, password } });
     setToken(r.token); setUser(r.user);
-    if (r.user.language) setLang(r.user.language); // same language as on the user's other devices
+    // a language picked on this device wins (and is saved to the account);
+    // otherwise use the account's language, as on the user's other devices
+    if (langPicked() && r.user.language !== getLang()) {
+      setUser({ ...r.user, language: getLang() });
+      api('/users/me/settings', { method: 'PUT', body: { language: getLang() } }).catch(() => {});
+    }
+    else if (r.user.language) setLang(r.user.language, { picked: false });
   };
   const register = async (name, email, password, acceptTerms) => {
     const r = await api('/auth/register', { method: 'POST', body: { name, email, password, language: getLang(), accept_terms: acceptTerms } });

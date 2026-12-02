@@ -1,6 +1,6 @@
 // Privacy Policy and Terms of Use. Written to match what TokApp actually does.
 // Fill in OPERATOR and CONTACT_EMAIL in ./config.js before promoting the app.
-// Georgian and English are full versions; other interface languages show English.
+// Georgian, English and German are full versions; other interface languages show English.
 import { CONTACT_EMAIL, OPERATOR, UPDATED } from './config';
 
 const contact = CONTACT_EMAIL || '[contact email]';
@@ -167,6 +167,93 @@ export const LEGAL = {
         ['Closing your account', ['You can delete your account at any time in Settings.']],
         ['Changes and governing law', ['We will notify you in the app when these terms change. These terms are governed by the laws of Georgia.']],
         ['Contact', [`${OPERATOR} · ${contact}`]],
+      ],
+    },
+  },
+  de: {
+    privacy: {
+      title: 'Datenschutzerklärung',
+      intro: `Diese Erklärung beschreibt, welche Informationen TokApp („wir“) erhebt, wozu, und welche Rechte du hast. Der Dienst wird betrieben von: ${OPERATOR}. Zuletzt aktualisiert: ${UPDATED}.`,
+      sections: [
+        ['Was wir speichern', [
+          'Konto: Name, E-Mail und Passwort. Dein Passwort speichern wir nie im Klartext — nur einen nicht umkehrbaren Hash (bcrypt).',
+          'Profil: alles, was du selbst hinzufügst — Foto, Titelbild, Bio, Wohnort, Heimatort, Geschlecht, Geburtstag, Beziehung, Familienmitglieder, Arbeit, Ausbildung, Links und Kontaktinfo. Du legst fest, wer Geburtstag, Beziehung, Familie und Kontaktinfo sieht (Öffentlich / Freunde / Nur ich). Ein Partner oder Verwandter erscheint erst nach seiner Bestätigung in deinem Profil.',
+          'Inhalte: Beiträge, Fotos, Videos, Kommentare, Reaktionen, Storys, Umfragen, Seiten, Veranstaltungen, Marktplatz-Anzeigen, Gruppen, Freundschaften und Blockierungen.',
+          'Nachrichten: Texte, Fotos und Sprachnachrichten werden auf unserem Server gespeichert, damit sie zugestellt werden können. Nachrichten sind nicht Ende-zu-Ende-verschlüsselt.',
+          'Anrufe: Ton und Bild laufen direkt zwischen euren Geräten und werden nicht aufgezeichnet. Wir speichern nur einen Anrufeintrag: wer wen wann und wie lange angerufen hat.',
+          'Fotos: beim Hochladen entfernen wir versteckte Metadaten (EXIF), einschließlich des GPS-Standorts.',
+          'Einstellungen: Sprache, Design, Aktivitätsstatus, Standard-Publikum für Beiträge, Benachrichtigungs-Abonnements.',
+          'Technisches: IP-Adressen und Anfrageprotokolle bei unserem Hosting-Anbieter. Dein Browser speichert dein Anmelde-Token, die Sprache und das Design (localStorage).',
+        ]],
+        ['Wofür wir sie verwenden', [
+          'Um den Dienst zu betreiben: Profile, Feed, Chats, Anrufe und Benachrichtigungen anzeigen.',
+          'Für die Sicherheit: Schutz der Anmeldung, Missbrauchsverhinderung, Zurücksetzen von Passwörtern.',
+          'Wir verkaufen deine Daten nicht, verwenden keine Werbe-Tracker und geben deine Daten nicht für Werbung weiter.',
+        ]],
+        ['Wer deine Informationen sieht', [
+          'Niemand kann die vollständige Mitgliederliste sehen. Dein Name und Profilbild sind für Personen sichtbar, die dich mit Namen suchen, und für Freunde deiner Freunde unter „Personen, die du kennen könntest“. Beiträge sieht das von dir gewählte Publikum (Öffentlich / Freunde / Nur ich); öffentliche Beiträge können auch im Feed der Freunde deiner Freunde erscheinen.',
+          'Nachrichten sehen die Personen im Chat. Administratoren sehen alle Mitglieder, ihre Aktivität und alle Beiträge (auch „Freunde“ und „Nur ich“) und nutzen dies nur für den Betrieb des Dienstes, die Sicherheit, die Prüfung von Meldungen oder wenn das Gesetz es verlangt.',
+          'Personen, die du blockierst, können dein Profil nicht mehr sehen und dich nicht kontaktieren.',
+          'Meldungen: Wenn du etwas meldest, sehen den Grund, deinen Kommentar und wer gemeldet hat nur Administratoren — die gemeldete Person erfährt nicht, wer sie gemeldet hat.',
+        ]],
+        ['Dienste Dritter', [
+          'Hosting: Render.com — Server und Dateien können sich außerhalb Georgiens befinden.',
+          'DNS: Cloudflare leitet die Adresse tokapp.ge an unseren Server weiter.',
+          'Push-Benachrichtigungen: der Push-Dienst deines Browsers (z. B. Google, Apple, Mozilla). Der Inhalt der Benachrichtigungen ist nach dem Web-Push-Standard verschlüsselt.',
+          'Anrufaufbau: ein STUN-Server von Google sieht deine IP-Adresse, während ein Anruf verbunden wird.',
+          'Videos von YouTube und TikTok: der Player wird erst geladen, wenn du auf ▶ tippst; danach gelten die Datenschutzbestimmungen dieser Dienste.',
+          'Link-Vorschauen: unser Server ruft die verlinkte Seite ab, um Titel und Bild anzuzeigen.',
+          'E-Mail: E-Mails zum Zurücksetzen des Passworts werden über einen E-Mail-Anbieter versendet.',
+        ]],
+        ['Speicherdauer und Löschung', [
+          'Wir speichern deine Daten, solange dein Konto besteht. Storys sind für andere 24 Stunden sichtbar.',
+          'Du kannst dein Konto in den Einstellungen löschen. Dabei werden dein Profil, deine Beiträge, Kommentare, Nachrichten, Freundschaften und hochgeladenen Dateien gelöscht.',
+          '„Für alle löschen“ entfernt den Inhalt einer Nachricht für alle im Chat.',
+        ]],
+        ['Deine Rechte', [
+          'Du kannst deine Daten in deinem Profil und den Einstellungen ansehen und bearbeiten, Inhalte löschen oder dein ganzes Konto löschen.',
+          `Für eine Kopie deiner Daten oder andere Fragen schreibe an ${contact}. Nutzer in der EU haben alle Rechte nach der DSGVO.`,
+        ]],
+        ['Alter', ['TokApp ist für Personen ab 16 Jahren bestimmt.']],
+        ['Sicherheit', ['Verbindungen nutzen HTTPS und Passwörter werden gehasht. Dennoch ist keine Übertragung über das Internet zu 100 % sicher — bitte verwende ein starkes Passwort.']],
+        ['Änderungen', ['Über wichtige Änderungen dieser Erklärung informieren wir dich in der App. Wenn du den Dienst weiter nutzt, akzeptierst du die neue Fassung.']],
+        ['Kontakt', [`${OPERATOR} · ${contact}`]],
+      ],
+    },
+    terms: {
+      title: 'Nutzungsbedingungen',
+      intro: `Mit der Registrierung bei TokApp stimmst du diesen Bedingungen zu. Der Dienst wird betrieben von: ${OPERATOR}. Zuletzt aktualisiert: ${UPDATED}.`,
+      sections: [
+        ['Dein Konto', [
+          'Du musst mindestens 16 Jahre alt sein.',
+          'Verwende deinen echten Namen und gib dich nicht als jemand anderes aus.',
+          'Du bist dafür verantwortlich, dein Passwort sicher aufzubewahren, und für die Aktivitäten in deinem Konto.',
+        ]],
+        ['Deine Inhalte', [
+          'Was du postest, gehört dir. Mit dem Posten erlaubst du uns, es zu speichern und dem von dir gewählten Publikum zu zeigen — nur zum Betrieb des Dienstes.',
+          'Poste nur Inhalte, die du teilen darfst (Urheberrecht, Fotos anderer Personen).',
+          'Marktplatz: Für Anzeigen, Preise und Geschäfte zwischen Nutzern sind die Nutzer selbst verantwortlich; TokApp ist nicht Vertragspartei.',
+        ]],
+        ['Nicht erlaubt', [
+          'Illegale Inhalte; jegliche sexuelle Inhalte mit Minderjährigen (werden sofort den Behörden gemeldet).',
+          'Belästigung, Drohungen, Mobbing, Hassrede, Aufrufe zu Gewalt.',
+          'Private Informationen oder intime Bilder anderer ohne deren Zustimmung zu teilen.',
+          'Spam, Betrug, gefälschte Konten, Schadsoftware, Versuche, in fremde Konten einzudringen.',
+          'Automatisiertes Auslesen des Dienstes oder Stören seiner Funktion.',
+        ]],
+        ['Moderation', [
+          'Wir können Inhalte entfernen, die gegen diese Regeln verstoßen, und Konten einschränken oder sperren.',
+          'Regelverstöße kannst du über das Menü jedes Beitrags, Kommentars, jeder Anzeige oder jedes Profils melden (🚩).',
+          'Wenn jemand gegen die Regeln verstößt, blockiere die Person und informiere uns: ' + contact,
+        ]],
+        ['Der Dienst', [
+          'TokApp wird „wie besehen“ bereitgestellt. Wir bemühen uns um einen reibungslosen Betrieb, können aber keinen unterbrechungsfreien Dienst und keinen vollständigen Schutz vor Datenverlust garantieren.',
+          'Soweit gesetzlich zulässig, haften wir nicht für indirekte Schäden aus der Nutzung des Dienstes.',
+          'Wir können Teile des Dienstes ändern oder einstellen.',
+        ]],
+        ['Konto schließen', ['Du kannst dein Konto jederzeit in den Einstellungen löschen.']],
+        ['Änderungen und anwendbares Recht', ['Über Änderungen dieser Bedingungen informieren wir dich in der App. Es gilt das Recht Georgiens.']],
+        ['Kontakt', [`${OPERATOR} · ${contact}`]],
       ],
     },
   },
