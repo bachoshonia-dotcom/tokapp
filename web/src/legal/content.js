@@ -36,6 +36,8 @@ export const LEGAL = {
           'ჰოსტინგი: Render.com — სერვერი და ფაილები შეიძლება მდებარეობდეს საქართველოს ფარგლებს გარეთ.',
           'Push-შეტყობინებები: თქვენი ბრაუზერის push-სერვისი (მაგ. Google, Apple, Mozilla). შეტყობინების შინაარსი Web Push სტანდარტით დაშიფრულია.',
           'ზარის დაკავშირება: Google-ის STUN სერვერი ხედავს თქვენს IP მისამართს ზარის დამყარებისას.',
+          'YouTube და TikTok ვიდეოები: პლეერი იტვირთება, როცა ვიდეო ფიდში გამოჩნდება (ავტომატური ჩართვა, გამორთვა შეიძლება პარამეტრებში) ან როცა ▶-ს დააჭერთ; ამის შემდეგ მოქმედებს ამ სერვისების კონფიდენციალურობის წესები.',
+          'ბმულის გადახედვა: ჩვენი სერვერი ხსნის მითითებულ გვერდს, რომ აჩვენოს მისი სათაური და სურათი.',
           'ელ-ფოსტა: პაროლის აღდგენის წერილები იგზავნება ელ-ფოსტის პროვაიდერის მეშვეობით.',
         ]],
         ['შენახვის ვადა და წაშლა', [
@@ -119,6 +121,8 @@ export const LEGAL = {
           'Hosting: Render.com — servers and files may be located outside Georgia.',
           "Push notifications: your browser's push service (e.g. Google, Apple, Mozilla). Notification content is encrypted under the Web Push standard.",
           'Call setup: a Google STUN server sees your IP address while a call is being connected.',
+          'YouTube and TikTok videos: the player loads when the video appears in your feed (autoplay, can be turned off in Settings) or when you tap ▶; from then on, those services\' privacy policies apply.',
+          'Link previews: our server fetches the linked page to show its title and picture.',
           'Email: password reset emails are sent through an email provider.',
         ]],
         ['Retention and deletion', [
@@ -204,7 +208,7 @@ export const LEGAL = {
           'DNS: Cloudflare leitet die Adresse tokapp.ge an unseren Server weiter.',
           'Push-Benachrichtigungen: der Push-Dienst deines Browsers (z. B. Google, Apple, Mozilla). Der Inhalt der Benachrichtigungen ist nach dem Web-Push-Standard verschlüsselt.',
           'Anrufaufbau: ein STUN-Server von Google sieht deine IP-Adresse, während ein Anruf verbunden wird.',
-          'Videos von YouTube und TikTok: der Player wird erst geladen, wenn du auf ▶ tippst; danach gelten die Datenschutzbestimmungen dieser Dienste.',
+          'Videos von YouTube und TikTok: der Player wird geladen, wenn das Video im Feed erscheint (automatische Wiedergabe, in den Einstellungen abschaltbar) oder wenn du auf ▶ tippst; danach gelten die Datenschutzbestimmungen dieser Dienste.',
           'Link-Vorschauen: unser Server ruft die verlinkte Seite ab, um Titel und Bild anzuzeigen.',
           'E-Mail: E-Mails zum Zurücksetzen des Passworts werden über einen E-Mail-Anbieter versendet.',
         ]],

@@ -7,6 +7,7 @@ import { canPrompt, isStandalone, promptInstall } from '../install';
 import { disablePush, enablePush, pushActive, pushState } from '../push';
 import { getTheme, setTheme } from '../theme';
 import { PRIVACY } from '../util';
+import { autoplayEnabled, setAutoplay } from '../autoplay';
 import { Avatar, Modal } from '../components/ui';
 
 function Section({ icon, title, children }) {
@@ -87,6 +88,7 @@ export default function Settings() {
   const { user, setUser, logout, showToast } = useApp();
   const lang = useLang();
   const [theme, setThemeState] = useState(getTheme());
+  const [autoplay, setAutoplayState] = useState(autoplayEnabled());
   const [push, setPush] = useState(pushState());
   const [blocked, setBlocked] = useState([]);
   useEffect(() => {
@@ -131,6 +133,11 @@ export default function Settings() {
             <button key={v} className={theme === v ? 'active' : ''} onClick={() => chooseTheme(v)} aria-pressed={theme === v}>{icon} {label}</button>
           ))}
         </div>
+      </Section>
+
+      <Section icon="🎬" title={t('ვიდეო')}>
+        <Toggle checked={autoplay} onChange={(v) => { setAutoplay(v); setAutoplayState(v); }} label={t('ვიდეოების ავტომატური ჩართვა')}
+          hint={t('ფიდში ვიდეო თავისით ირთვება (ხმის გარეშე), როცა ეკრანზე გამოჩნდება. გამორთეთ მობილური ინტერნეტის დასაზოგად.')} />
       </Section>
 
       <Section icon="🔔" title={t('შეტყობინებები')}>

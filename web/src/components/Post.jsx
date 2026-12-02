@@ -8,6 +8,7 @@ import { t } from '../i18n';
 import ReportDialog from './Report';
 import { decodeMentions, encodeMentions, LinkPreview, MentionInput, postEmbed, RichText, VideoEmbed } from './Rich';
 import PhotoViewer from './PhotoViewer';
+import PostVideo from './PostVideo';
 
 const URL_RE = /\bhttps?:\/\/[^\s<>"'()]+[^\s<>"'().,!?;:]/i;
 
@@ -359,7 +360,7 @@ function SharedInner({ shared }) {
   return (
     <div className="shared">
       {shared.image && <img className="post-image" src={media(shared.image)} alt="" />}
-      {shared.video && <video className="post-video" src={media(shared.video)} controls playsInline preload="metadata" />}
+      {shared.video && <PostVideo src={shared.video} />}
       <div className="pad">
         <div className="post-head compact">
           <PostAuthorAvatar post={shared} size={32} />
@@ -461,7 +462,7 @@ export function PostCard({ post: initial, onDelete, onShared, expanded }) {
         : <RichText text={post.content} hideUrl={embed?.url} className={`post-text ${!post.image && !post.shared && !post.poll && !post.link_preview && !embed && post.content.length < 90 ? 'big' : ''}`} />)}
       <Poll post={post} onChange={setPost} />
       {post.image && <img className="post-image clickable" src={media(post.image)} alt="" loading="lazy" onClick={() => setViewer(true)} />}
-      {post.video && <video className="post-video" src={media(post.video)} controls playsInline preload="metadata" />}
+      {post.video && <PostVideo src={post.video} />}
       {embed ? <VideoEmbed e={embed} /> : !post.image && !post.video && !post.shared && <LinkPreview p={post.link_preview} />}
       {viewer && <PhotoViewer src={post.image} post={post} onClose={() => { setViewer(false); api(`/posts/${post.id}`).then(setPost).catch(() => {}); }} />}
       <SharedInner shared={post.shared} />

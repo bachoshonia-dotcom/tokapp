@@ -2,6 +2,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
+import { claim, useAutoplay } from '../autoplay';
 import { Avatar } from './ui';
 
 // Mentions are stored as @[Name](id); people type and see plain "@Name".
@@ -61,19 +62,36 @@ export function postEmbed(post) {
   return e ? { ...e, url, thumb: e.provider === 'youtube' ? `https://i.ytimg.com/vi/${e.id}/hqdefault.jpg` : null } : null;
 }
 
-// Plays YouTube / TikTok right in the post. Nothing loads from those sites until play is pressed.
+// Plays YouTube / TikTok right in the post: starts muted when it scrolls into view
+// (if autoplay is on in Settings), pauses when it leaves. Tapping ▶ plays with sound.
 export function VideoEmbed({ e }) {
-  const [playing, setPlaying] = useState(false);
+  const [state, setState] = useState(null); // null | 'auto' (muted) | 'tap' (with sound)
+  const box = useRef(null);
+  const frame = useRef(null);
+  const stateRef = useRef(null);
+  stateRef.current = state;
+  const send = (cmd) => {
+    const w = frame.current?.contentWindow;
+    if (!w) return;
+    if (e.provider === 'youtube') w.postMessage(JSON.stringify({ event: 'command', func: cmd === 'play' ? 'playVideo' : cmd === 'mute' ? 'mute' : 'pauseVideo', args: [] }), '*');
+    else w.postMessage({ type: cmd, 'x-tiktok-player': true }, '*');
+  };
+  useAutoplay(box, {
+    play: () => { if (!stateRef.current) setState('auto'); else send('play'); },
+    pause: () => send('pause'),
+  });
+  const muted = state === 'auto';
   const src = e.provider === 'youtube'
-    ? `https://www.youtube-nocookie.com/embed/${e.id}?autoplay=1&playsinline=1&rel=0&modestbranding=1${e.start ? `&start=${e.start}` : ''}`
-    : `https://www.tiktok.com/player/v1/${e.id}?autoplay=1&music_info=1&description=1&rel=0&native_context_menu=0`;
+    ? `https://www.youtube-nocookie.com/embed/${e.id}?autoplay=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1${muted ? '&mute=1' : ''}${e.start ? `&start=${e.start}` : ''}`
+    : `https://www.tiktok.com/player/v1/${e.id}?autoplay=1&music_info=1&description=1&rel=0&native_context_menu=0${muted ? '&muted=1' : ''}`;
   return (
-    <div className={`video-embed ${e.vertical ? 'vertical' : ''} ${e.provider}`}>
+    <div ref={box} className={`video-embed ${e.vertical ? 'vertical' : ''} ${e.provider}`}>
       <div className="ve-frame">
-        {playing
-          ? <iframe src={src} title={e.title || e.provider} allow="autoplay; encrypted-media; picture-in-picture; fullscreen; clipboard-write" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+        {state
+          ? <iframe ref={frame} src={src} title={e.title || e.provider} onLoad={() => { if (muted && e.provider === 'tiktok') send('mute'); }}
+            allow="autoplay; encrypted-media; picture-in-picture; fullscreen; clipboard-write" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
           : (
-            <button className="ve-poster" onClick={() => setPlaying(true)} aria-label={`▶ ${e.title || e.provider}`}>
+            <button className="ve-poster" onClick={() => { claim(box.current); setState('tap'); }} aria-label={`▶ ${e.title || e.provider}`}>
               {e.thumb && <img src={e.thumb} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(ev) => { ev.currentTarget.style.display = 'none'; }} />}
               <span className="ve-play" aria-hidden="true">▶</span>
               <span className="ve-badge">{e.provider === 'youtube' ? 'YouTube' : 'TikTok'}</span>
