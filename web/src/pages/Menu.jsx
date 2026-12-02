@@ -5,6 +5,7 @@ import { Avatar } from '../components/ui';
 import InviteButton from '../components/InviteButton';
 import { Trending } from './Misc';
 import { t } from '../i18n';
+import { CONTACT_EMAIL } from '../legal/config';
 
 export default function Menu() {
   const { user, logout } = useApp();
@@ -31,7 +32,7 @@ export default function Menu() {
         <InviteButton className="btn primary block" />
         <button className="btn block" onClick={logout}>{t('🚪 გასვლა')}</button>
       </div>
-      <p className="footer-note center">TokApp © 2026 · <Link to="/privacy">{t('კონფიდენციალურობა')}</Link> · <Link to="/terms">{t('წესები')}</Link></p>
+      <p className="footer-note center">TokApp © 2026 · <Link to="/privacy">{t('კონფიდენციალურობა')}</Link> · <Link to="/terms">{t('წესები')}</Link> · <a href={`mailto:${CONTACT_EMAIL}`}>{t('კონტაქტი')}</a></p>
     </div>
   );
 }

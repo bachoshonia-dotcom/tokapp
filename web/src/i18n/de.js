@@ -726,4 +726,5 @@ export default {
   "დაზოგილია: {size}": "Gespart: {size}",
   "ვიდეო ჩაიტვირთება პოსტშივე": "Das Video wird direkt im Beitrag abgespielt",
   "ეს დოკუმენტი ჯერ მხოლოდ ქართულად, ინგლისურად და გერმანულად არის ხელმისაწვდომი.": "Dieses Dokument ist derzeit nur auf Georgisch, Englisch und Deutsch verfügbar.",
+  "კონტაქტი": "Kontakt",
 };

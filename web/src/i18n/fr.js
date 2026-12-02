@@ -726,4 +726,5 @@ export default {
   "დაზოგილია: {size}": "Économisé : {size}",
   "ვიდეო ჩაიტვირთება პოსტშივე": "La vidéo sera lue directement dans la publication",
   "ეს დოკუმენტი ჯერ მხოლოდ ქართულად, ინგლისურად და გერმანულად არის ხელმისაწვდომი.": "Ce document est pour l’instant disponible uniquement en géorgien, en anglais et en allemand.",
+  "კონტაქტი": "Contact",
 };
