@@ -68,7 +68,8 @@ export default function App() {
           allowsBackForwardNavigationGestures
           allowFileAccess
           setSupportMultipleWindows={false}
-          pullToRefreshEnabled
+          // the site has its own pull-to-refresh (works on Android too), so the native one stays off
+          pullToRefreshEnabled={false}
           startInLoadingState
           renderLoading={() => <View style={styles.center}><ActivityIndicator size="large" color="#6d28d9" /></View>}
           onLoadEnd={loaded}

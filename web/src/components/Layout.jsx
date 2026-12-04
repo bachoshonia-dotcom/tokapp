@@ -8,6 +8,7 @@ import { t } from '../i18n';
 import InviteButton from './InviteButton';
 import { CONTACT_EMAIL } from '../legal/config';
 import ChatDock, { openChat, wideScreen } from './ChatDock';
+import PullToRefresh from './PullToRefresh';
 import { media } from '../api';
 import { notifLink, notifText, timeAgo } from '../util';
 
@@ -251,6 +252,7 @@ export default function Layout() {
   return (
     <>
       <TopBar />
+      <PullToRefresh />
       <Fragment key={location.state?.fresh ?? 'page'}><Outlet /></Fragment>
       <BottomNav />
       <ChatDock />

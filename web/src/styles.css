@@ -1168,3 +1168,11 @@ img, video, iframe { max-width: 100%; }
 @media (max-width: 350px) {
   .logo-text { display: none; }
 }
+
+/* pull to refresh */
+.ptr { position: fixed; top: var(--top); left: 50%; z-index: 49; pointer-events: none; }
+.ptr-dot { width: 40px; height: 40px; border-radius: 50%; background: var(--card); color: var(--accent); box-shadow: 0 2px 10px rgba(0,0,0,.18); display: grid; place-items: center; }
+.ptr-dot.spin { animation: ptr-spin .7s linear infinite; }
+@keyframes ptr-spin { to { transform: rotate(360deg); } }
+/* the browser's own pull-to-refresh would reload the whole site: ours refreshes just the page */
+@media (hover: none) { html, body { overscroll-behavior-y: contain; } }
