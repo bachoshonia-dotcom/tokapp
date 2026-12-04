@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { api, media } from '../api';
 import { useApp } from '../auth';
 import { FEELINGS, PRIVACY, REACTIONS, timeAgo } from '../util';
-import { Avatar, Icon, Modal, TintIcon, useDismiss } from './ui';
+import { Avatar, Icon, Modal, ReactIcon, TintIcon, useDismiss } from './ui';
 import { t } from '../i18n';
 import ReportDialog from './Report';
 import { decodeMentions, encodeMentions, LinkPreview, MentionInput, postEmbed, RichText, VideoEmbed } from './Rich';
@@ -225,7 +225,7 @@ function ReactionSummary({ post, onClick }) {
   return (
     <div className="post-stats">
       <button className="linkish" onClick={onClick} disabled={!post.reactionCount}>
-        {top.map(([t]) => <span key={t} className="mini-react">{REACTIONS[t].emoji}</span>)}
+        {top.map(([t]) => <span key={t} className="mini-react"><ReactIcon r={REACTIONS[t]} size={18} /></span>)}
         {post.reactionCount > 0 && <span>{post.reactionCount}</span>}
       </button>
       <span className="muted">
@@ -388,11 +388,11 @@ function ReactionsList({ post, onClose }) {
       <div className="tabs">
         <button className={tab === 'all' ? 'active' : ''} onClick={() => setTab('all')}>{t('ყველა')} {list.length}</button>
         {Object.entries(post.reactions).map(([t, c]) => (
-          <button key={t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>{REACTIONS[t].emoji} {c}</button>
+          <button key={t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}><ReactIcon r={REACTIONS[t]} size={18} /> {c}</button>
         ))}
       </div>
       {shown.map((r) => (
-        <div key={r.id} className="list-row"><Avatar user={r} size={36} /> <span className="grow">{r.name}</span> {REACTIONS[r.type].emoji}</div>
+        <div key={r.id} className="list-row"><Avatar user={r} size={36} /> <span className="grow">{r.name}</span> <ReactIcon r={REACTIONS[r.type]} size={22} /></div>
       ))}
     </Modal>
   );
@@ -540,18 +540,18 @@ export function PostCard({ post: initial, onDelete, onShared, expanded }) {
           {picker && (
             <div className="reaction-picker card">
               {Object.entries(REACTIONS).map(([k, v]) => (
-                <button key={k} onClick={() => react(k)} title={v.label} aria-label={v.label}>{v.emoji}</button>
+                <button key={k} onClick={() => react(k)} title={v.label} aria-label={v.label}><ReactIcon r={v} size={40} /></button>
               ))}
             </div>
           )}
           <button className="action" style={r ? { color: r.color, fontWeight: 600 } : undefined}
             onClick={() => react(post.myReaction || 'like')}
             onContextMenu={(e) => { e.preventDefault(); setPicker(true); }}>
-            <span>{r ? r.emoji : '👍'}</span> {r ? r.label : t('მოწონება')}
+            {r ? <ReactIcon r={r} size={20} /> : <Icon name="thumb" size={20} />} {r ? r.label : t('მოწონება')}
           </button>
         </div>
-        <button className="action" onClick={() => setShowComments((s) => !s)}><span>💬</span> {t('კომენტარი')}</button>
-        <button className="action" onClick={() => setSharing(true)}><span>↗️</span> {t('გაზიარება')}</button>
+        <button className="action" onClick={() => setShowComments((s) => !s)}><Icon name="comment" size={20} /> {t('კომენტარი')}</button>
+        <button className="action" onClick={() => setSharing(true)}><Icon name="share" size={20} /> {t('გაზიარება')}</button>
       </div>
       {showComments && <Comments post={post} onCount={(d) => setPost((p) => ({ ...p, commentCount: p.commentCount + d }))} />}
       {sharing && <ShareDialog post={post} onClose={() => setSharing(false)} onShared={onShared} />}

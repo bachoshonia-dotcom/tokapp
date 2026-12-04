@@ -68,6 +68,9 @@ const ICON_PATHS = {
   story: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5',
   phone: 'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z',
   logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
+  thumb: 'M7 10v12M15 5.9 14 10h5.8a2 2 0 0 1 1.9 2.6l-2.3 8a2 2 0 0 1-1.9 1.4H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.8a2 2 0 0 0 1.8-1.1L12 2a3.1 3.1 0 0 1 3 3.9z',
+  comment: 'M7.9 20A9 9 0 1 0 4 16.1L2 22z',
+  share: 'M15 14l5-5-5-5M20 9H9.5A5.5 5.5 0 0 0 4 14.5 5.5 5.5 0 0 0 9.5 20H13',
   edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z',
 };
 
@@ -97,4 +100,10 @@ export function useDismiss(open, close) {
     return () => { document.removeEventListener('pointerdown', outside, true); document.removeEventListener('keydown', esc); };
   }, [open, close]);
   return ref;
+}
+
+// A reaction as a picture (same look on every device); falls back to the emoji if the picture can't load
+export function ReactIcon({ r, size = 20, className = '' }) {
+  if (!r) return null;
+  return <img src={r.img} alt={r.emoji} title={r.label} width={size} height={size} className={`react-img ${className}`} draggable="false" onError={(e) => { e.currentTarget.replaceWith(document.createTextNode(r.emoji)); }} />;
 }

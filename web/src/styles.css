@@ -1176,3 +1176,18 @@ img, video, iframe { max-width: 100%; }
 @keyframes ptr-spin { to { transform: rotate(360deg); } }
 /* the browser's own pull-to-refresh would reload the whole site: ours refreshes just the page */
 @media (hover: none) { html, body { overscroll-behavior-y: contain; } }
+
+/* reactions as pictures: the same on every device */
+.react-img { display: inline-block; vertical-align: middle; flex: none; user-select: none; -webkit-user-drag: none; }
+.reaction-picker button { display: grid; place-items: center; transform-origin: bottom center; transition: transform .15s cubic-bezier(.3,1.6,.6,1); }
+.reaction-picker button:hover { transform: scale(1.35) translateY(-6px); }
+.reaction-picker button .react-img { width: 100%; height: 100%; }
+.reaction-picker button { animation: react-pop .32s cubic-bezier(.3,1.6,.6,1) both; }
+.reaction-picker button:nth-child(2) { animation-delay: .03s; } .reaction-picker button:nth-child(3) { animation-delay: .06s; }
+.reaction-picker button:nth-child(4) { animation-delay: .09s; } .reaction-picker button:nth-child(5) { animation-delay: .12s; }
+.reaction-picker button:nth-child(6) { animation-delay: .15s; } .reaction-picker button:nth-child(7) { animation-delay: .18s; }
+@keyframes react-pop { from { opacity: 0; transform: translateY(12px) scale(.4); } to { opacity: 1; transform: none; } }
+.mini-react { width: 22px; height: 22px; }
+.mini-react .react-img { width: 18px; height: 18px; }
+.action .react-img { animation: react-in .3s cubic-bezier(.3,1.6,.6,1); }
+@keyframes react-in { from { transform: scale(.3); } to { transform: none; } }

@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom';
 import { api, media } from '../api';
 import { useApp } from '../auth';
 import { REACTIONS } from '../util';
+import { Icon, ReactIcon } from './ui';
 import { t } from '../i18n';
 
 export default function PhotoViewer({ src, images, start = 0, post: initialPost, loadPost, onClose }) {
@@ -54,14 +55,14 @@ export default function PhotoViewer({ src, images, start = 0, post: initialPost,
       {post && (
         <div className="viewer-bar">
           <div className="viewer-stats">
-            {post.reactionCount > 0 && <span>{top.map(([k]) => <span key={k}>{REACTIONS[k].emoji}</span>)} {post.reactionCount}</span>}
+            {post.reactionCount > 0 && <span>{top.map(([k]) => <ReactIcon key={k} r={REACTIONS[k]} size={18} />)} {post.reactionCount}</span>}
             {post.commentCount > 0 && <span>{t('{n} კომენტარი', { n: post.commentCount })}</span>}
           </div>
           <div className="viewer-actions">
             <div className="viewer-react">
               {picker && (
                 <div className="reaction-picker card" onMouseLeave={() => setPicker(false)}>
-                  {Object.entries(REACTIONS).map(([k, v]) => <button key={k} onClick={() => react(k)} title={v.label} aria-label={v.label}>{v.emoji}</button>)}
+                  {Object.entries(REACTIONS).map(([k, v]) => <button key={k} onClick={() => react(k)} title={v.label} aria-label={v.label}><ReactIcon r={v} size={36} /></button>)}
                 </div>
               )}
               <button className={`viewer-btn ${r ? 'on' : ''}`} style={r ? { color: r.color } : undefined}
@@ -71,7 +72,7 @@ export default function PhotoViewer({ src, images, start = 0, post: initialPost,
                 onTouchEnd={() => clearTimeout(hold.current)}
                 onMouseEnter={() => { hold.current = setTimeout(() => setPicker(true), 600); }}
                 onMouseLeave={() => clearTimeout(hold.current)}>
-                {r ? r.emoji : '👍'} {r ? r.label : t('მოწონება')}
+                {r ? <ReactIcon r={r} size={20} /> : <Icon name="thumb" size={20} />} {r ? r.label : t('მოწონება')}
               </button>
             </div>
             <Link to={`/post/${post.id}`} className="viewer-btn" onClick={onClose}>💬 {t('კომენტარი')}</Link>

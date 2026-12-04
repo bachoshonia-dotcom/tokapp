@@ -11,6 +11,8 @@ export const REACTIONS = {
   sad: reaction('😢', 'სევდა', '#d97706'),
   angry: reaction('😡', 'ბრაზი', '#ea580c'),
 };
+// the same colourful reaction pictures on every device (Noto Emoji, Apache-2.0), served from /reactions
+for (const k of Object.keys(REACTIONS)) REACTIONS[k].img = `/reactions/${k}.svg`;
 
 const privacy = (icon, label) => ({ icon, get label() { return t(label); } });
 export const PRIVACY = {

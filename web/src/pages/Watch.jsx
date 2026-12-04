@@ -7,7 +7,7 @@ import { useApp } from '../auth';
 import { Composer, PostCard, PostList } from '../components/Post';
 import PostVideo from '../components/PostVideo';
 import { postEmbed, RichText, VideoEmbed } from '../components/Rich';
-import { Avatar, Empty, Spinner } from '../components/ui';
+import { Avatar, Empty, Icon, ReactIcon, Spinner } from '../components/ui';
 import { REACTIONS, takeParam, timeAgo } from '../util';
 import { t } from '../i18n';
 
@@ -34,9 +34,9 @@ function Reel({ post: initial }) {
       </div>
       <div className="reel-actions">
         {post.video && <button onClick={toggleSound} aria-label={muted ? t('ხმის ჩართვა') : t('ხმის გამორთვა')}><span>{muted ? '🔇' : '🔊'}</span></button>}
-        <button onClick={like} aria-label={t('მოწონება')} className={r ? 'on' : ''}><span>{r ? r.emoji : '👍'}</span><small>{post.reactionCount || ''}</small></button>
-        <Link to={`/post/${post.id}`} aria-label={t('კომენტარი')}><span>💬</span><small>{post.commentCount || ''}</small></Link>
-        <button onClick={() => { navigator.clipboard?.writeText(`${location.origin}/post/${post.id}`); }} aria-label={t('ბმულის კოპირება')}><span>↗️</span></button>
+        <button onClick={like} aria-label={t('მოწონება')} className={r ? 'on' : ''}><span>{r ? <ReactIcon r={r} size={30} /> : <Icon name="thumb" size={28} />}</span><small>{post.reactionCount || ''}</small></button>
+        <Link to={`/post/${post.id}`} aria-label={t('კომენტარი')}><span><Icon name="comment" size={28} /></span><small>{post.commentCount || ''}</small></Link>
+        <button onClick={() => { navigator.clipboard?.writeText(`${location.origin}/post/${post.id}`); }} aria-label={t('ბმულის კოპირება')}><span><Icon name="share" size={28} /></span></button>
       </div>
     </section>
   );
