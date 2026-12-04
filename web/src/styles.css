@@ -1,4 +1,6 @@
 :root {
+  /* bottom safe area; 0 inside the TokApp app, whose frame already keeps clear of the phone's buttons */
+  --sab: env(safe-area-inset-bottom, 0px);
   --bg: #f4f2f8;
   --card: #ffffff;
   --text: #1c1a24;
@@ -408,7 +410,7 @@ h2 { font-size: 22px; } h3 { font-size: 18px; } h4 { color: var(--muted); font-s
   .messenger { grid-template-columns: 1fr; height: calc(100vh - var(--top) - 60px); height: calc(100dvh - var(--top) - 60px); }
   /* open conversation: full screen like Messenger, no bottom tabs, input always visible above the keyboard */
   .messenger.has-chat { position: fixed; inset: 0; height: auto; z-index: 60; background: var(--card); }
-  .messenger.has-chat .chat-input { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+  .messenger.has-chat .chat-input { padding-bottom: max(10px, var(--sab)); }
   .messenger.has-chat .chat-list { display: none; }
   .messenger:not(.has-chat) .chat-main { display: none; }
   .only-mobile { display: inline-grid !important; }
@@ -419,7 +421,7 @@ h2 { font-size: 22px; } h3 { font-size: 18px; } h4 { color: var(--muted); font-s
   .logo-text { display: inline; font-size: 24px; }
   .bottomnav {
     display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; background: var(--card);
-    border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom);
+    border-top: 1px solid var(--line); padding-bottom: var(--sab);
   }
   .bottomnav a { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; font-size: 11px; color: var(--muted); position: relative; }
   .bottomnav a.active { color: var(--accent); }
@@ -488,7 +490,7 @@ h2 { font-size: 22px; } h3 { font-size: 18px; } h4 { color: var(--muted); font-s
 .call-screen.has-video .call-local { top: 90px; }
 .call-controls {
   position: absolute; bottom: 0; left: 0; right: 0; display: flex; justify-content: center; gap: 18px;
-  padding: 24px 16px max(28px, env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgba(0,0,0,.6));
+  padding: 24px 16px max(28px, var(--sab)); background: linear-gradient(transparent, rgba(0,0,0,.6));
 }
 .call-action { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 0 28px; font-size: 14px; }
 .call-btn {
@@ -901,7 +903,7 @@ span.msg-card { padding: 8px 10px; }
 .viewer-stage img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 4px; cursor: zoom-in; user-select: none; }
 .viewer-stage.zoom { align-items: flex-start; justify-content: flex-start; }
 .viewer-stage.zoom img { max-width: none; max-height: none; cursor: zoom-out; }
-.viewer-bar { color: #fff; background: #110e1a; padding: 8px 16px max(12px, env(safe-area-inset-bottom)); border-top: 1px solid rgba(255,255,255,.12); }
+.viewer-bar { color: #fff; background: #110e1a; padding: 8px 16px max(12px, var(--sab)); border-top: 1px solid rgba(255,255,255,.12); }
 .viewer-stats { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; opacity: .85; min-height: 20px; }
 .viewer-actions { display: flex; gap: 8px; margin-top: 6px; }
 .viewer-react { position: relative; flex: 1; display: flex; }
@@ -1231,3 +1233,5 @@ img, video, iframe { max-width: 100%; }
 .design-tag { font-size: 12px; font-weight: 700; color: var(--accent); background: var(--accent-soft); padding: 2px 8px; border-radius: 99px; }
 .design-msg { font-weight: 600; color: var(--accent); }
 @media (max-width: 700px) { .design-grid { grid-template-columns: 1fr 1fr; gap: 10px; padding: 0 10px 20px; } .design-opt img { height: 200px; } .design-info .row { flex-wrap: wrap; } }
+
+:root.native { --sab: 0px; }

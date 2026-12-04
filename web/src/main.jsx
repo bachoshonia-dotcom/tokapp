@@ -32,6 +32,7 @@ import InstallPrompt from './components/InstallPrompt';
 import UpdateBanner from './components/UpdateBanner';
 import { trackVisit } from './visit';
 
+if (/TokAppNative/.test(navigator.userAgent)) document.documentElement.classList.add('native');
 applyTheme();
 loadDesign();
 window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', () => applyTheme());
