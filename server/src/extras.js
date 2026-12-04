@@ -11,6 +11,19 @@ import {
 import { notify, emitTo } from './realtime.js';
 import { markVisitor } from './visitors.js';
 
+// GOOGLE_CLIENT_ID, forgiving small typos made in the hosting panel: a space or a different
+// letter case in the name, quotes or spaces around the value.
+export function googleClientId() {
+  const key = Object.keys(process.env).find((k) => k.replace(/[^a-z0-9]/gi, '').toUpperCase() === 'GOOGLECLIENTID');
+  const v = key ? String(process.env[key]).trim().replace(/^["']|["']$/g, '').trim() : '';
+  return /\.apps\.googleusercontent\.com$/.test(v) ? v : null;
+}
+{
+  const names = Object.keys(process.env).filter((k) => /google/i.test(k));
+  console.log(`[google] sign-in ${googleClientId() ? 'enabled' : 'disabled'}; env names with "google": ${names.length ? names.map((n) => JSON.stringify(n)).join(', ') : 'none'}${names.length && !googleClientId() ? ' (value is not a …apps.googleusercontent.com client ID)' : ''}`);
+}
+
+
 const num = (v) => Number.parseInt(v, 10);
 const ucols = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
 if (!ucols.includes('onboarded')) db.exec('ALTER TABLE users ADD COLUMN onboarded INTEGER NOT NULL DEFAULT 1');
@@ -88,7 +101,7 @@ async function verifyGoogle(credential) {
   const r = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`);
   if (!r.ok) return null;
   const t = await r.json();
-  if (t.aud !== process.env.GOOGLE_CLIENT_ID) return null;
+  if (t.aud !== googleClientId()) return null;
   if (!['accounts.google.com', 'https://accounts.google.com'].includes(t.iss)) return null;
   if (t.email_verified !== 'true' && t.email_verified !== true) return null;
   if (Number(t.exp) * 1000 < Date.now()) return null;
@@ -97,11 +110,11 @@ async function verifyGoogle(credential) {
 
 export function registerExtras(api, { bad }) {
   // ----- config the browser needs (public) -----
-  api.get('/config', (_req, res) => res.json({ googleClientId: process.env.GOOGLE_CLIENT_ID || null }));
+  api.get('/config', (_req, res) => res.json({ googleClientId: googleClientId() || null }));
 
   // ----- Google sign-in / sign-up -----
   api.post('/auth/google', async (req, res) => {
-    if (!process.env.GOOGLE_CLIENT_ID) return bad(res, 'Google-ით შესვლა ჯერ არ არის ჩართული', 400);
+    if (!googleClientId()) return bad(res, 'Google-ით შესვლა ჯერ არ არის ჩართული', 400);
     let t = null;
     try { t = await verifyGoogle(String(req.body?.credential || '')); } catch { t = null; }
     if (!t) return bad(res, 'Google-ით შესვლა ვერ მოხერხდა', 401);
