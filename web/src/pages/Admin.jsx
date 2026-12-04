@@ -448,7 +448,7 @@ function Overview({ goReports, goOnline }) {
         <Stat icon="🆕" label={t('ახალი დღეს')} value={s.newUsers1d} />
         <Stat icon="📝" label={t('პოსტები')} value={s.posts} sub={t('+{n} ბოლო 7 დღეში', { n: s.posts7d })} />
         <Stat icon="💬" label={t('მესიჯები')} value={s.messages} />
-        <Stat icon="🫂" label={t('ჯგუფები')} value={s.groups} />
+        <Stat icon="👥" label={t('ჯგუფები')} value={s.groups} />
         <Stat icon="👥" label={t('ჯგუფური ჩატები')} value={s.chats} />
         <Stat icon="🚩" label={t('ღია რეპორტები')} value={s.openReports} />
         <Stat icon="⛔" label={t('დაბლოკილი ანგარიშები')} value={s.banned} />

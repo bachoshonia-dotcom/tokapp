@@ -19,7 +19,7 @@ function CreateMenu() {
   const go = (to) => { setOpen(false); nav(to, { state: { fresh: Date.now() } }); };
   const items = [
     ['/?compose=1', '📝', t('პოსტი')], ['/?story=1', '📖', t('ისტორია')], ['/watch?compose=1', '🎬', t('ვიდეო')],
-    ['/events?new=1', '📅', t('ღონისძიება')], ['/pages?new=1', '🏳️', t('გვერდი')], ['/groups?new=1', '🫂', t('ჯგუფი')], ['/marketplace?sell=1', '🛍️', t('განცხადება')],
+    ['/events?new=1', '📅', t('ღონისძიება')], ['/pages?new=1', '🏳️', t('გვერდი')], ['/groups?new=1', '👥', t('ჯგუფი')], ['/marketplace?sell=1', '🛍️', t('განცხადება')],
   ];
   return (
     <div className="menu-wrap">
@@ -137,7 +137,7 @@ export function LeftNav() {
     ['/friends', '👥', t('მეგობრები')],
     ['/memories', '🕰️', t('მოგონებები')],
     ['/watch', '🎬', t('ვიდეოები')],
-    ['/groups', '🫂', t('ჯგუფები')],
+    ['/groups', '👥', t('ჯგუფები')],
     ['/marketplace', '🛍️', t('მარკეტი')],
     ['/events', '📅', t('ღონისძიებები')],
     ['/pages', '🏳️', t('გვერდები')],

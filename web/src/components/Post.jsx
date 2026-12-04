@@ -497,7 +497,7 @@ export function PostCard({ post: initial, onDelete, onShared, expanded }) {
             {post.location && <span className="muted"> — 📍 <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(post.location)}`} target="_blank" rel="noopener noreferrer" className="loc-link">{post.location}</a></span>}
           </div>
           <div className="muted small">
-            <Link to={`/post/${post.id}`}>{timeAgo(post.created_at)}</Link> · <span title={PRIVACY[post.privacy]?.label}>{post.group ? '🫂' : PRIVACY[post.privacy]?.icon}</span>
+            <Link to={`/post/${post.id}`}>{timeAgo(post.created_at)}</Link> · <span title={PRIVACY[post.privacy]?.label}>{post.group ? '👥' : PRIVACY[post.privacy]?.icon}</span>
           </div>
         </div>
         <div className="menu-wrap">

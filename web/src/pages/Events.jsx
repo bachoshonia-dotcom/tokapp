@@ -74,7 +74,7 @@ function EventForm({ event, pageId, onClose, onSaved }) {
             <select value={host} onChange={setHost}>
               <option value="me">{t('მე')}</option>
               {pages.map((p) => <option key={`p${p.id}`} value={`p${p.id}`}>🏳️ {p.name}</option>)}
-              {groups.map((g) => <option key={`g${g.id}`} value={`g${g.id}`}>🫂 {g.name}</option>)}
+              {groups.map((g) => <option key={`g${g.id}`} value={`g${g.id}`}>👥 {g.name}</option>)}
             </select>
           </label>
         )}
@@ -241,7 +241,7 @@ export function EventView() {
           </div>
           <div className="ev-info">
             <p>👤 {t('ორგანიზატორი')}: {host}</p>
-            <p>{e.page || e.privacy === 'public' ? `🌐 ${t('საჯარო ღონისძიება')}` : e.group ? `🫂 ${t('ჯგუფის ღონისძიება')}` : `👥 ${t('მეგობრები და მოწვეულები')}`}</p>
+            <p>{e.page || e.privacy === 'public' ? `🌐 ${t('საჯარო ღონისძიება')}` : e.group ? `👥 ${t('ჯგუფის ღონისძიება')}` : `👥 ${t('მეგობრები და მოწვეულები')}`}</p>
             <button className="linkish" onClick={() => setGuests(true)}>👥 {t('{g} მოდის · {i} დაინტერესებული', { g: e.going, i: e.interested })}</button>
             {e.friendsGoing.length > 0 && <div className="mini-avatars">{e.friendsGoing.map((f) => <Avatar key={f.id} user={f} size={28} />)}</div>}
           </div>

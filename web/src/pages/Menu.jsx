@@ -11,7 +11,7 @@ export default function Menu() {
   const { user, logout } = useApp();
   const items = [
     ['/friends', '👥', t('მეგობრები')],
-    ['/groups', '🫂', t('ჯგუფები')],
+    ['/groups', '👥', t('ჯგუფები')],
     ['/watch', '🎬', t('ვიდეოები')],
     ['/memories', '🕰️', t('მოგონებები')],
     ['/marketplace', '🛍️', t('მარკეტი')],
