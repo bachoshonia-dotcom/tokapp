@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { useApp } from '../auth';
 import { api } from '../api';
 import { enablePush, pushState } from '../push';
-import { Avatar, Icon } from './ui';
+import { Avatar, Icon, TintIcon } from './ui';
 import { t } from '../i18n';
 import InviteButton from './InviteButton';
 import { CONTACT_EMAIL } from '../legal/config';
@@ -18,16 +18,16 @@ function CreateMenu() {
   // fresh: remount the page so its create form opens even if we're already on it
   const go = (to) => { setOpen(false); nav(to, { state: { fresh: Date.now() } }); };
   const items = [
-    ['/?compose=1', '📝', t('პოსტი')], ['/?story=1', '📖', t('ისტორია')], ['/watch?compose=1', '🎬', t('ვიდეო')],
-    ['/events?new=1', '📅', t('ღონისძიება')], ['/pages?new=1', '🏳️', t('გვერდი')], ['/groups?new=1', '👥', t('ჯგუფი')], ['/marketplace?sell=1', '🛍️', t('განცხადება')],
+    ['/?compose=1', 'edit', '#3b82f6', t('პოსტი')], ['/?story=1', 'story', '#d946ef', t('ისტორია')], ['/watch?compose=1', 'video', '#ef4444', t('ვიდეო')],
+    ['/events?new=1', 'calendar', '#ef4444', t('ღონისძიება')], ['/pages?new=1', 'flag', '#f97316', t('გვერდი')], ['/groups?new=1', 'groups', '#2563eb', t('ჯგუფი')], ['/marketplace?sell=1', 'shop', '#0d9488', t('განცხადება')],
   ];
   return (
     <div className="menu-wrap">
-      <button className="round-btn create-btn" onClick={() => setOpen((o) => !o)} aria-label={t('შექმნა')} title={t('შექმნა')} aria-expanded={open}>＋</button>
+      <button className="round-btn create-btn" onClick={() => setOpen((o) => !o)} aria-label={t('შექმნა')} title={t('შექმნა')} aria-expanded={open}><Icon name="plus" size={22} /></button>
       {open && (
         <div className="dropdown card right create-menu" onMouseLeave={() => setOpen(false)}>
           <h4>{t('შექმნა')}</h4>
-          {items.map(([to, icon, label]) => <button key={to} className="dropdown-item" onClick={() => go(to)}><span className="create-icon">{icon}</span>{label}</button>)}
+          {items.map(([to, icon, color, label]) => <button key={to} className="dropdown-item" onClick={() => go(to)}><TintIcon name={icon} color={color} round />{label}</button>)}
         </div>
       )}
     </div>
@@ -134,24 +134,24 @@ function TopBar() {
 export function LeftNav() {
   const { user } = useApp();
   const items = [
-    ['/friends', '👥', t('მეგობრები')],
-    ['/memories', '🕰️', t('მოგონებები')],
-    ['/watch', '🎬', t('ვიდეოები')],
-    ['/groups', '👥', t('ჯგუფები')],
-    ['/marketplace', '🛍️', t('მარკეტი')],
-    ['/events', '📅', t('ღონისძიებები')],
-    ['/pages', '🏳️', t('გვერდები')],
-    ['/messages', '💬', t('მესენჯერი')],
-    ['/notifications', '🔔', t('შეტყობინებები')],
-    ['/saved', '🔖', t('შენახული')],
-    ['/settings', '⚙️', t('პარამეტრები')],
-    ...(user.role === 'admin' ? [['/admin', '🛡️', t('ადმინისტრატორის პანელი')]] : []),
+    ['/friends', 'friends', '#3b82f6', t('მეგობრები')],
+    ['/memories', 'memories', '#6366f1', t('მოგონებები')],
+    ['/watch', 'play', '#0284c7', t('ვიდეოები')],
+    ['/groups', 'groups', '#2563eb', t('ჯგუფები')],
+    ['/marketplace', 'shop', '#0d9488', t('მარკეტი')],
+    ['/events', 'calendar', '#ef4444', t('ღონისძიებები')],
+    ['/pages', 'flag', '#f97316', t('გვერდები')],
+    ['/messages', 'chat', '#8b5cf6', t('მესენჯერი')],
+    ['/notifications', 'bell', '#f59e0b', t('შეტყობინებები')],
+    ['/saved', 'bookmark', '#d946ef', t('შენახული')],
+    ['/settings', 'settings', '#64748b', t('პარამეტრები')],
+    ...(user.role === 'admin' ? [['/admin', 'shield', '#059669', t('ადმინისტრატორის პანელი')]] : []),
   ];
   return (
     <aside className="leftnav">
       <Link to={`/profile/${user.id}`} className="side-item"><Avatar user={user} size={36} link={false} /> <span>{user.name}</span></Link>
-      {items.map(([to, icon, label]) => (
-        <NavLink key={to} to={to} className="side-item"><span className="side-icon">{icon}</span><span>{label}</span></NavLink>
+      {items.map(([to, icon, color, label]) => (
+        <NavLink key={to} to={to} className="side-item"><TintIcon name={icon} color={color} /><span>{label}</span></NavLink>
       ))}
       <div className="pad"><InviteButton className="btn primary block" /></div>
       <p className="footer-note">TokApp © 2026 · <Link to="/privacy">{t('კონფიდენციალურობა')}</Link> · <Link to="/terms">{t('წესები')}</Link> · <a href={`mailto:${CONTACT_EMAIL}`}>{t('კონტაქტი')}</a></p>
@@ -217,7 +217,7 @@ function Contacts() {
           <h4>{t('ჯგუფური საუბრები')}</h4>
           {chats.map((c) => (
             <Link key={c.id} to={`/messages/g/${c.id}`} className="side-item">
-              <span className="avatar" style={{ width: 36, height: 36, background: 'var(--accent-soft)', color: 'var(--accent)', fontSize: 16 }}>👥</span><span className="ellipsis">{c.name}</span>
+              <TintIcon name="groups" color="#2563eb" round size={18} /><span className="ellipsis">{c.name}</span>
             </Link>
           ))}
         </section>

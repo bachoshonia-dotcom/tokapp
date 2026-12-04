@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { api, media } from '../api';
 import { useApp } from '../auth';
 import { FEELINGS, PRIVACY, REACTIONS, timeAgo } from '../util';
-import { Avatar, Icon, Modal } from './ui';
+import { Avatar, Icon, Modal, TintIcon } from './ui';
 import { t } from '../i18n';
 import ReportDialog from './Report';
 import { decodeMentions, encodeMentions, LinkPreview, MentionInput, postEmbed, RichText, VideoEmbed } from './Rich';
@@ -155,9 +155,9 @@ export function Composer({ onPost, groupId, page, placeholder, autoOpen, videoFi
       </div>
       <hr />
       <div className="composer-actions">
-        <button onClick={() => { setOpen(true); setTimeout(() => fileRef.current?.click(), 50); }}><span>🖼️</span> {t('ფოტო/ვიდეო')}</button>
-        <button onClick={() => { setOpen(true); setPoll(['', '']); }}><span>📊</span> {t('გამოკითხვა')}</button>
-        {!page && <button onClick={() => setOpen(true)}><span>😊</span> {t('განწყობა')}</button>}
+        <button onClick={() => { setOpen(true); setTimeout(() => fileRef.current?.click(), 50); }}><TintIcon name="photo" color="#16a34a" round /> {t('ფოტო/ვიდეო')}</button>
+        <button onClick={() => { setOpen(true); setPoll(['', '']); }}><TintIcon name="poll" color="#ef4444" round /> {t('გამოკითხვა')}</button>
+        {!page && <button onClick={() => setOpen(true)}><TintIcon name="smile" color="#f59e0b" round /> {t('განწყობა')}</button>}
       </div>
       {open && (
         <Modal title={t('პოსტის შექმნა')} onClose={() => setOpen(false)}>
