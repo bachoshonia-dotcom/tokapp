@@ -245,6 +245,8 @@ function Conversation({ kind, id }) {
   // grow the text box with its content (up to the CSS max-height), for browsers without field-sizing
   useEffect(() => { const el = inputRef.current; if (!el || el.tagName !== 'TEXTAREA') return; el.style.height = 'auto'; el.style.height = `${Math.min(el.scrollHeight + 2, 140)}px`; }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
   const [typing, setTyping] = useState({}); // userId -> true
+  const typingOff = useRef({});
+  const typingSentAt = useRef(0);
   const [seen, setSeen] = useState(false);
   const [replyTo, setReplyTo] = useState(null);
   const [sheet, setSheet] = useState(null);
@@ -279,6 +281,9 @@ function Conversation({ kind, id }) {
     const onTyping = ({ from, chatId, typing: on }) => {
       if (isGroup ? chatId !== id : chatId || from !== id) return;
       setTyping((tp) => ({ ...tp, [from]: on }));
+      // the sender repeats "typing" every ~2s; if it stops coming (closed app, lost signal) hide the dots
+      clearTimeout(typingOff.current[from]);
+      if (on) typingOff.current[from] = setTimeout(() => setTyping((tp) => ({ ...tp, [from]: false })), 4500);
     };
     const onRead = ({ by }) => !isGroup && by === id && setSeen(true);
     const onChat = (c) => { if (isGroup && c.id === id) setOther(c); };
@@ -310,9 +315,10 @@ function Conversation({ kind, id }) {
   const onType = (v) => {
     setText(v);
     const target = isGroup ? { chatId: id } : { to: id };
-    socket?.emit('typing', { ...target, typing: true });
+    // tell the other side at most every 2 s, not on every letter
+    if (Date.now() - typingSentAt.current > 2000) { typingSentAt.current = Date.now(); socket?.emit('typing', { ...target, typing: true }); }
     clearTimeout(typingTimer.current);
-    typingTimer.current = setTimeout(() => socket?.emit('typing', { ...target, typing: false }), 1500);
+    typingTimer.current = setTimeout(() => { typingSentAt.current = 0; socket?.emit('typing', { ...target, typing: false }); }, 1500);
   };
   const react = async (m, emoji) => { try { upsert(await api(`/messages/${m.id}/react`, { method: 'POST', body: { emoji } })); } catch (e) { showToast(e.message); } };
   const remove = async (m, scope) => {

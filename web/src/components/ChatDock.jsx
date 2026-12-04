@@ -41,6 +41,8 @@ function ChatWindow({ other, minimized, onToggle, onClose }) {
   const fileRef = useRef(null);
   const inputRef = useRef(null);
   const typingSent = useRef(0);
+  const typingOff = useRef(null);
+  const idleTimer = useRef(null);
   const nav = useNavigate();
   const { startCall } = useCalls();
 
@@ -53,7 +55,11 @@ function ChatWindow({ other, minimized, onToggle, onClose }) {
       setMsgs((l) => (l.some((x) => x.id === m.id) ? l.map((x) => (x.id === m.id ? m : x)) : [...l, m]));
       if (m.sender_id === other.id) { setTyping(false); setSeen(false); if (!minimized) api(`/messages/${other.id}?before=1`).then(refreshCounts).catch(() => {}); }
     };
-    const onTyping = ({ from, chatId, typing: on }) => { if (!chatId && from === other.id) setTyping(on); };
+    const onTyping = ({ from, chatId, typing: on }) => {
+      if (chatId || from !== other.id) return;
+      setTyping(on); clearTimeout(typingOff.current);
+      if (on) typingOff.current = setTimeout(() => setTyping(false), 4500); // hide the dots if the signal stops
+    };
     const onRead = ({ by }) => { if (by === other.id) setSeen(true); };
     socket.on('message', onMsg); socket.on('typing', onTyping); socket.on('messages_read', onRead);
     return () => { socket.off('message', onMsg); socket.off('typing', onTyping); socket.off('messages_read', onRead); };
@@ -73,7 +79,9 @@ function ChatWindow({ other, minimized, onToggle, onClose }) {
   };
   const onType = (v) => {
     setText(v);
-    if (Date.now() - typingSent.current > 2500) { typingSent.current = Date.now(); socket?.emit('typing', { to: other.id, typing: !!v }); }
+    if (Date.now() - typingSent.current > 2000) { typingSent.current = Date.now(); socket?.emit('typing', { to: other.id, typing: !!v }); }
+    clearTimeout(idleTimer.current);
+    idleTimer.current = setTimeout(() => { typingSent.current = 0; socket?.emit('typing', { to: other.id, typing: false }); }, 1500);
   };
   const last = msgs[msgs.length - 1];
 
