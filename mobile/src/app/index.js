@@ -2,7 +2,7 @@
 // has every feature of the website. Native parts: permissions for calls and photos,
 // the Android back button, a no-connection screen and links that open outside.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, Linking, Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Linking, Pressable, StyleSheet, Text, useColorScheme, Vibration, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
@@ -75,6 +75,13 @@ export default function App() {
           onLoadEnd={loaded}
           onError={() => { setFailed(true); loaded(); }}
           onHttpError={(e) => { if (e.nativeEvent.statusCode >= 500 && !ready) { setFailed(true); loaded(); } }}
+          onMessage={(e) => {
+            // the site asks for vibration (incoming call ring); 0 / [] stops it
+            try {
+              const m = JSON.parse(e.nativeEvent.data);
+              if (m?.type === 'vibrate') { if (Array.isArray(m.pattern) && m.pattern.length) Vibration.vibrate([0, ...m.pattern.slice(0, 20).map(Number)]); else Vibration.cancel(); }
+            } catch { /* not ours */ }
+          }}
           onNavigationStateChange={(s) => { canGoBack.current = s.canGoBack; }}
           // our pages stay in the app; other sites (YouTube, maps, mail, phone) open outside
           onShouldStartLoadWithRequest={(req) => {

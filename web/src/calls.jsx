@@ -15,53 +15,59 @@ export const fmtDuration = (s) => {
   return h ? `${h}:${pad(m % 60)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`;
 };
 
-// Ring tones made with the Web Audio API, so no sound files are needed.
-// Incoming: a bright repeating melody like a phone ringtone. Outgoing: the classic ringback tone.
+// Ring tones: short seamless loops played through Web Audio (loaded once, then cached).
+// Incoming: "Tech Pulse" + vibration. Outgoing (while waiting for an answer): "Dots".
 let sharedCtx = null;
 const audioCtx = () => {
   try { sharedCtx = sharedCtx || new (window.AudioContext || window.webkitAudioContext)(); } catch { return null; }
   if (sharedCtx.state === 'suspended') sharedCtx.resume().catch(() => {});
   return sharedCtx;
 };
-// Unlock audio on the first tap anywhere, so a later incoming call can ring out loud.
+const TONES = {
+  incoming: { url: '/sounds/ring-techpulse.wav', gain: 0.9, vibrate: [90, 60, 90, 60, 220, 1080] },
+  outgoing: { url: '/sounds/ringback-dots.wav', gain: 0.45 },
+};
+const buffers = {};
+function loadTone(kind) {
+  const ctx = audioCtx();
+  if (!ctx) return Promise.resolve(null);
+  buffers[kind] = buffers[kind] || fetch(TONES[kind].url).then((r) => r.arrayBuffer())
+    .then((a) => new Promise((ok, fail) => ctx.decodeAudioData(a, ok, fail)))
+    .catch(() => { delete buffers[kind]; return null; });
+  return buffers[kind];
+}
+// Vibration: the browser API, or the TokApp Android app through its WebView bridge.
+function vibrate(pattern) {
+  try { if (window.ReactNativeWebView) { window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'vibrate', pattern })); return; } } catch { /* ignore */ }
+  try { navigator.vibrate?.(pattern); } catch { /* ignore */ }
+}
+// Unlock audio on the first tap anywhere (and fetch the tones), so a later incoming call can ring out loud.
 if (typeof window !== 'undefined') {
-  const unlock = () => { audioCtx(); window.removeEventListener('pointerdown', unlock); };
+  const unlock = () => { audioCtx(); loadTone('incoming'); loadTone('outgoing'); window.removeEventListener('pointerdown', unlock); };
   window.addEventListener('pointerdown', unlock);
 }
 
 function makeTone(kind) {
-  let timer; let ctx; let master;
-  const note = (freq, at, len, vol) => {
-    const o = ctx.createOscillator(); const o2 = ctx.createOscillator(); const g = ctx.createGain();
-    o.type = 'sine'; o2.type = 'triangle';
-    o.frequency.value = freq; o2.frequency.value = freq * 2;
-    o.connect(g); o2.connect(g); g.connect(master);
-    const t = ctx.currentTime + at;
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(vol, t + 0.02);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-    o.start(t); o2.start(t); o.stop(t + len + 0.05); o2.stop(t + len + 0.05);
-  };
-  const incoming = () => {
-    // "ti-ri-ri-ring" x2, then a pause
-    const seq = [988, 1319, 1568, 1319, 988, 1319, 1568, 1319];
-    seq.forEach((f, i) => note(f, i * 0.13 + (i >= 4 ? 0.25 : 0), 0.16, 0.35));
-    navigator.vibrate?.([700, 300, 700]);
-  };
-  const outgoing = () => { note(440, 0, 1.6, 0.12); note(480, 0, 1.6, 0.12); };
+  const cfg = TONES[kind];
+  let stopped = false; let src = null; let gain = null; let vibTimer = null;
   return {
     start() {
-      ctx = audioCtx();
-      if (!ctx) return;
-      master = ctx.createGain(); master.gain.value = 1; master.connect(ctx.destination);
-      const play = kind === 'incoming' ? incoming : outgoing;
-      play();
-      timer = setInterval(play, kind === 'incoming' ? 2600 : 4000);
+      if (cfg.vibrate) {
+        const period = cfg.vibrate.reduce((a, b) => a + b, 0);
+        vibrate(cfg.vibrate); vibTimer = setInterval(() => vibrate(cfg.vibrate), period);
+      }
+      loadTone(kind).then((buf) => {
+        const ctx = audioCtx();
+        if (stopped || !buf || !ctx) return;
+        gain = ctx.createGain(); gain.gain.value = cfg.gain; gain.connect(ctx.destination);
+        src = ctx.createBufferSource(); src.buffer = buf; src.loop = true; src.connect(gain); src.start();
+      });
     },
     stop() {
-      clearInterval(timer);
-      if (master) { try { master.gain.setValueAtTime(0, ctx.currentTime); master.disconnect(); } catch { /* ignore */ } }
-      master = null; navigator.vibrate?.(0);
+      stopped = true; clearInterval(vibTimer);
+      if (cfg.vibrate) vibrate(0);
+      try { src?.stop(); src?.disconnect(); gain?.disconnect(); } catch { /* ignore */ }
+      src = null; gain = null;
     },
   };
 }
