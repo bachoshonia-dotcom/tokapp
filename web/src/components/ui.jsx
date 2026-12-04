@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { media } from '../api';
 import { locale, t } from '../i18n';
+import { EMOJI_FILES } from '../emojiList';
 
 const COLORS = ['#7c3aed', '#db2777', '#0d9488', '#d97706', '#2563eb', '#16a34a', '#dc2626'];
 
@@ -102,6 +103,22 @@ export function useDismiss(open, close) {
     return () => { document.removeEventListener('pointerdown', outside, true); document.removeEventListener('keydown', esc); };
   }, [open, close]);
   return ref;
+}
+
+// Emoji drawn as a picture so it looks the same on every phone; unknown ones stay as text
+const emojiCode = (e) => [...e].map((c) => c.codePointAt(0)).filter((c) => c !== 0xfe0f).map((c) => c.toString(16)).join('_');
+export function Emoji({ e, size, className = '' }) {
+  const code = emojiCode(e);
+  if (!EMOJI_FILES.has(code)) return <span className={`emoji-txt ${className}`}>{e}</span>;
+  return <img src={`/emoji/${code}.svg`} alt={e} className={`emoji-img ${className}`} style={size ? { width: size, height: size } : undefined} draggable="false" onError={(ev) => { ev.currentTarget.replaceWith(document.createTextNode(e)); }} />;
+}
+const EMOJI_RE = /(\p{Regional_Indicator}{2}|\p{Extended_Pictographic}(?:\uFE0F|[\u{1F3FB}-\u{1F3FF}]|\u200D\p{Extended_Pictographic}\uFE0F?)*)/gu;
+// True when a message is only a few emoji (shown big, without a bubble)
+export const onlyEmoji = (text) => !!text && text.replace(EMOJI_RE, '').trim() === '' && (text.match(EMOJI_RE) || []).length <= 3;
+// Text with every emoji in it swapped for its picture
+export function EmojiText({ text }) {
+  if (!text) return null;
+  return text.split(EMOJI_RE).map((part, i) => (i % 2 ? <Emoji key={i} e={part} /> : part));
 }
 
 // A reaction as a picture (same look on every device); falls back to the emoji if the picture can't load

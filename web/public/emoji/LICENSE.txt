@@ -1,0 +1,2 @@
+Reaction pictures from Noto Emoji by Google (https://github.com/googlefonts/noto-emoji),
+licensed under the Apache License 2.0.

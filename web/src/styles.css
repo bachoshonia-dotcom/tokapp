@@ -1204,3 +1204,17 @@ img, video, iframe { max-width: 100%; }
 /* not found */
 .not-found { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 40px 20px; }
 .nf-icon { width: 80px; height: 80px; border-radius: 50%; display: grid; place-items: center; color: var(--accent); background: var(--accent-soft); }
+
+/* chat emoji drawn as pictures */
+.emoji-img { display: inline-block; width: 1.3em; height: 1.3em; vertical-align: -0.3em; margin: 0 1px; user-select: none; -webkit-user-drag: none; }
+.big-emoji { display: inline-flex; gap: 2px; padding: 2px 0; }
+.big-emoji .emoji-img, .big-emoji .emoji-txt { width: 44px; height: 44px; font-size: 40px; line-height: 44px; vertical-align: middle; margin: 0; }
+.msg.mine .big-emoji { align-self: flex-end; }
+.cw-msg .big-emoji .emoji-img { width: 34px; height: 34px; }
+.msg-reacts .emoji-img { width: 16px; height: 16px; vertical-align: -3px; margin: 0; }
+.sheet-reacts button .emoji-img { width: 36px; height: 36px; margin: 0; }
+.emoji-picker button .emoji-img { width: 24px; height: 24px; margin: 0; vertical-align: middle; }
+.emoji-picker button { display: grid; place-items: center; }
+.chat-input { position: relative; }
+.chat-input .emoji-picker { bottom: 58px; right: 10px; width: min(300px, calc(100vw - 20px)); }
+.icon-btn .emoji-img { width: 24px; height: 24px; margin: 0; vertical-align: middle; }

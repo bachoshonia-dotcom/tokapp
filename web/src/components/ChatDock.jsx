@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { api, media } from '../api';
 import { useApp } from '../auth';
 import { timeAgo } from '../util';
-import { Avatar, Icon } from './ui';
+import { Avatar, Emoji, EmojiText, Icon, onlyEmoji } from './ui';
 import { useCalls } from '../calls';
 import { t } from '../i18n';
 
@@ -23,7 +23,7 @@ export function EmojiPicker({ onPick, onClose }) {
   }, [onClose]);
   return (
     <div className="emoji-picker card" role="listbox" aria-label={t('ემოჯი')}>
-      {EMOJIS.map((e) => <button key={e} type="button" onClick={() => onPick(e)} aria-label={e}>{e}</button>)}
+      {EMOJIS.map((e) => <button key={e} type="button" onClick={() => onPick(e)} aria-label={e}><Emoji e={e} /></button>)}
     </div>
   );
 }
@@ -97,7 +97,7 @@ function ChatWindow({ other, minimized, onToggle, onClose }) {
                     {m.image && <img src={media(m.image)} alt="" className="cw-img" />}
                     {m.audio && <audio src={media(m.audio)} controls className="cw-audio" />}
                     {m.type === 'call' && <span className="cw-bubble">📞 {t('ზარი')}</span>}
-                    {m.content && m.type !== 'call' && <span className="cw-bubble">{m.content}</span>}
+                    {m.content && m.type !== 'call' && (onlyEmoji(m.content) ? <span className="big-emoji"><EmojiText text={m.content} /></span> : <span className="cw-bubble"><EmojiText text={m.content} /></span>)}
                     {(m.post || m.listing || m.story) && !m.content && <span className="cw-bubble">↗️ {t('გაზიარება')}</span>}
                   </>}
                 </div>
@@ -108,11 +108,11 @@ function ChatWindow({ other, minimized, onToggle, onClose }) {
             <div ref={endRef} />
           </div>
           <form className="chat-win-input" onSubmit={send}>
-            <button type="button" className="icon-btn" onClick={() => fileRef.current?.click()} aria-label={t('ფოტო')}>🖼️</button>
+            <button type="button" className="icon-btn" onClick={() => fileRef.current?.click()} aria-label={t('ფოტო')}><Icon name="photo" size={20} /></button>
             <input ref={inputRef} value={text} onChange={(e) => onType(e.target.value)} placeholder="Aa" aria-label={t('მესიჯი')} />
-            <button type="button" className="icon-btn emoji-btn" onClick={() => setEmoji((x) => !x)} aria-label={t('ემოჯი')}>😊</button>
+            <button type="button" className="icon-btn emoji-btn" onClick={() => setEmoji((x) => !x)} aria-label={t('ემოჯი')}><Icon name="smile" size={20} /></button>
             {text.trim() ? <button className="icon-btn send" aria-label={t('გაგზავნა')}>➤</button>
-              : <button type="button" className="icon-btn" onClick={() => send(null, null, '👍')} aria-label="👍">👍</button>}
+              : <button type="button" className="icon-btn" onClick={() => send(null, null, '👍')} aria-label="👍"><Emoji e="👍" size={24} /></button>}
             {emoji && <EmojiPicker onPick={(e) => { setText((x) => x + e); inputRef.current?.focus(); }} onClose={() => setEmoji(false)} />}
             <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) send(null, f); }} />
           </form>

@@ -3,7 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, media } from '../api';
 import { useApp } from '../auth';
 import { timeAgo } from '../util';
-import { Avatar, Icon, Modal } from '../components/ui';
+import { Avatar, Emoji, EmojiText, Icon, Modal, onlyEmoji } from '../components/ui';
+import { EmojiPicker } from '../components/ChatDock';
 import { useCalls } from '../calls';
 import { CallLog, messagePreview, VoicePlayer, VoiceRecorder } from '../components/Voice';
 import { t } from '../i18n';
@@ -111,18 +112,18 @@ function Message({ m, mine, isGroup, showAvatar, showName, onAction, onReact, on
                   {m.post && <PostCardMini post={m.post} />}
                   {m.listing && <ListingCardMini listing={m.listing} />}
                   {m.image && <img src={media(m.image)} alt="" className="msg-img" />}
-                  {m.content && <span className="msg-bubble">{m.content}</span>}
+                  {m.content && (onlyEmoji(m.content) ? <span className="big-emoji"><EmojiText text={m.content} /></span> : <span className="msg-bubble"><EmojiText text={m.content} /></span>)}
                 </>}
           {reacts.length > 0 && (
             <button className="msg-reacts" onClick={() => onReact(m, m.myReaction || reacts[0][0])} aria-label={t('რეაქციები')}>
-              {reacts.map(([e]) => e).join('')}{reacts.reduce((s, [, c]) => s + c, 0) > 1 && <b>{reacts.reduce((s, [, c]) => s + c, 0)}</b>}
+              {reacts.map(([e]) => <Emoji key={e} e={e} />)}{reacts.reduce((s, [, c]) => s + c, 0) > 1 && <b>{reacts.reduce((s, [, c]) => s + c, 0)}</b>}
             </button>
           )}
         </div>
       </div>
       {canAct && (
         <div className="msg-tools">
-          <button onClick={() => onAction(m, 'react')} aria-label={t('რეაქცია')} title={t('რეაქცია')}>😊</button>
+          <button onClick={() => onAction(m, 'react')} aria-label={t('რეაქცია')} title={t('რეაქცია')}><Icon name="smile" size={17} /></button>
           <button onClick={() => onAction(m, 'reply')} aria-label={t('პასუხი')} title={t('პასუხი')}>↩</button>
           <button onClick={() => onAction(m)} aria-label={t('მეტი')} title={t('მეტი')}>⋯</button>
         </div>
@@ -138,7 +139,7 @@ function MessageSheet({ m, mine, onClose, onReact, onReply, onDelete }) {
       <div className="sheet card" role="dialog" aria-label={t('მესიჯი')}>
         <div className="sheet-reacts">
           {QUICK.map((e) => (
-            <button key={e} className={m.myReaction === e ? 'active' : ''} onClick={() => { onReact(m, e); onClose(); }} aria-label={e}>{e}</button>
+            <button key={e} className={m.myReaction === e ? 'active' : ''} onClick={() => { onReact(m, e); onClose(); }} aria-label={e}><Emoji e={e} /></button>
           ))}
         </div>
         <button className="sheet-item" onClick={() => { onReply(m); onClose(); }}>↩ {t('პასუხი')}</button>
@@ -232,6 +233,7 @@ function Conversation({ kind, id }) {
   const { user, socket, online, refreshCounts, showToast } = useApp();
   const { startCall } = useCalls();
   const [recording, setRecording] = useState(false);
+  const [emoji, setEmoji] = useState(false);
   const [other, setOther] = useState(null); // person (1:1) or chat (group)
   const [msgs, setMsgs] = useState([]);
   const [text, setText] = useState('');
@@ -394,11 +396,13 @@ function Conversation({ kind, id }) {
             <div className="chat-input"><VoiceRecorder onSend={sendVoice} onCancel={() => setRecording(false)} onError={showToast} /></div>
           ) : (
             <form className="chat-input" onSubmit={send}>
-              <button type="button" className="icon-btn" onClick={() => fileRef.current.click()} aria-label={t('ფოტო')}>🖼️</button>
+              <button type="button" className="icon-btn" onClick={() => fileRef.current.click()} aria-label={t('ფოტო')}><Icon name="photo" size={22} /></button>
               {!text.trim() && <button type="button" className="icon-btn accent-icon" onClick={() => setRecording(true)} aria-label={t('ხმოვანი შეტყობინება')} title={t('ხმოვანი შეტყობინება')}>🎤</button>}
               <input ref={inputRef} value={text} onChange={(e) => onType(e.target.value)} placeholder="Aa" aria-label={t('შეტყობინება')} />
+              <button type="button" className="icon-btn emoji-btn" onClick={() => setEmoji((x) => !x)} aria-label={t('ემოჯი')}><Icon name="smile" size={22} /></button>
+              {emoji && <EmojiPicker onPick={(e) => { setText((x) => x + e); inputRef.current?.focus(); }} onClose={() => setEmoji(false)} />}
               {text.trim() ? <button className="icon-btn send" aria-label={t('გაგზავნა')}>➤</button>
-                : <button type="button" className="icon-btn" onClick={() => send(null, null, '👍')} aria-label={t('მოწონება')}>👍</button>}
+                : <button type="button" className="icon-btn" onClick={() => send(null, null, '👍')} aria-label={t('მოწონება')}><Emoji e="👍" size={26} /></button>}
               <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) send(null, f); e.target.value = ''; }} />
             </form>
           )}
