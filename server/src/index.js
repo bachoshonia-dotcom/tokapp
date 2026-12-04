@@ -19,6 +19,7 @@ import { registerRestore } from './restore.js';
 import { registerSocial, afterPostSaved, afterCommentSaved, parsePoll, savePoll } from './social.js';
 import { registerPages } from './pages.js';
 import { markVisitor, registerVisitors } from './visitors.js';
+import { registerTestUsers } from './testusers.js';
 import { deleteAccount } from './account.js';
 import { aboutFor, registerProfile } from './profile.js';
 import crypto from 'node:crypto';
@@ -589,6 +590,7 @@ registerRestore(api, { bad });
 registerSocial(api, { bad });
 registerPages(api, { bad, PAGE });
 registerVisitors(api);
+registerTestUsers(api, { bad });
 
 // ---------- Messenger (1:1 and group chats) ----------
 registerChat(api, { bad, shownOnline });

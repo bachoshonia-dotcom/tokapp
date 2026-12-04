@@ -953,3 +953,10 @@ span.msg-card { padding: 8px 10px; }
 /* the advert next to the login form only fits on wide screens */
 @media (max-width: 960px) { .login-banner { display: none; } }
 .join-inline { font-weight: 700; color: var(--accent); padding: 0; }
+.testusers { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+.testusers h3, .testusers p { margin: 0; }
+.test-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px 12px; align-items: end; }
+.test-form .field { margin: 0; }
+.test-form input[type=checkbox] { width: 18px; height: 18px; flex: none; }
+.test-pill { background: #fef3c7; color: #92400e; }
+:root[data-theme="dark"] .test-pill { background: #3a2e0b; color: #fcd34d; }

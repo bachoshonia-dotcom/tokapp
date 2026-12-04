@@ -291,6 +291,8 @@ export function registerAdmin(api, { bad }) {
     let where = '(name LIKE ? OR email LIKE ?)';
     if (filter === 'banned') where += ' AND banned_at IS NOT NULL';
     if (filter === 'admins') where += " AND role = 'admin'";
+    if (filter === 'test') where += ' AND is_test = 1';
+    if (filter === 'real') where += ' AND is_test = 0';
     if (filter === 'online') {
       const ids = onlineIds();
       where += ` AND id IN (${ids.map(() => '?').join(',') || 'NULL'})`;
@@ -299,7 +301,7 @@ export function registerAdmin(api, { bad }) {
     const total = one(`SELECT COUNT(*) AS c FROM users WHERE ${where}`, ...params).c;
     // online people first, then newest
     const rows = all(
-      `SELECT id, name, email, avatar, role, created_at, banned_at, ban_reason, last_seen_at FROM users WHERE ${where} ORDER BY id DESC`, ...params,
+      `SELECT id, name, email, avatar, role, created_at, banned_at, ban_reason, last_seen_at, is_test FROM users WHERE ${where} ORDER BY id DESC`, ...params,
     );
     rows.sort((a, b) => isOnline(b.id) - isOnline(a.id));
     const page = rows.slice(offset, offset + PAGE);

@@ -342,6 +342,63 @@ function Visitors() {
   );
 }
 
+// Test accounts: create many at once to try the app, remove them all with one button.
+function TestUsers() {
+  const { showToast } = useApp();
+  const [list, setList] = useState(null);
+  const [count, setCount] = useState(100);
+  const [password, setPassword] = useState('test1234');
+  const [friends, setFriends] = useState(true);
+  const [posts, setPosts] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(() => api('/admin/test-users').then(setList).catch(() => setList([])), []);
+  useEffect(() => { load(); }, [load]);
+  const create = async (e) => {
+    e.preventDefault(); setBusy(true);
+    try {
+      const r = await api('/admin/test-users', { method: 'POST', body: { count, password, friends, posts } });
+      showToast(t('შეიქმნა {n} სატესტო მომხმარებელი', { n: r.created }));
+      await load();
+    } catch (err) { showToast(err.message); }
+    setBusy(false);
+  };
+  const removeAll = async () => {
+    if (!confirm(t('წავშალოთ ყველა სატესტო მომხმარებელი ({n})? მათი პოსტები, მესიჯები და მეგობრობებიც წაიშლება. ნამდვილ მომხმარებლებს არაფერი მოუვა.', { n: list.length }))) return;
+    setBusy(true);
+    try { const r = await api('/admin/test-users', { method: 'DELETE' }); showToast(t('წაიშალა: {n}', { n: r.deleted })); await load(); } catch (err) { showToast(err.message); }
+    setBusy(false);
+  };
+  // spreadsheet-friendly list (UTF-8 with BOM so Excel shows Georgian letters)
+  const download = () => {
+    const rows = [[t('სახელი'), t('ელ-ფოსტა'), t('პაროლი'), t('ქალაქი')], ...list.map((u) => [u.name, u.email, password, u.city || ''])];
+    const csv = '﻿' + rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'tokapp-test-users.csv'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  return (
+    <section className="card pad testusers">
+      <h3>🧪 {t('სატესტო მომხმარებლები')}</h3>
+      <p className="muted small">{t('აპის გამოსაცდელად. ყველას ერთი პაროლი აქვს, შესვლა ელ-ფოსტით (მაგ. nino.beridze@test.tokapp.ge). სიაში 🧪 ნიშნით ჩანს და ერთი ღილაკით იშლება.')}</p>
+      <form className="test-form" onSubmit={create}>
+        <label className="field"><span>{t('რაოდენობა')}</span><input type="number" min="1" max="300" value={count} onChange={(e) => setCount(e.target.value)} /></label>
+        <label className="field"><span>{t('პაროლი ყველასთვის')}</span><input value={password} onChange={(e) => setPassword(e.target.value)} minLength={6} required /></label>
+        <label className="row gap small"><input type="checkbox" checked={friends} onChange={(e) => setFriends(e.target.checked)} /> {t('ერთმანეთს დაუმეგობრდნენ')}</label>
+        <label className="row gap small"><input type="checkbox" checked={posts} onChange={(e) => setPosts(e.target.checked)} /> {t('რამდენიმე პოსტი დაწერონ (ყველას ფიდში გამოჩნდება)')}</label>
+        <button className="btn primary" disabled={busy}>{busy ? t('მიმდინარეობს...') : `➕ ${t('შექმნა')}`}</button>
+      </form>
+      {list && list.length > 0 && (
+        <div className="row gap wrap">
+          <span className="strong">{t('ახლა არის: {n}', { n: list.length })}</span>
+          <button className="btn" onClick={download}>⬇️ {t('სიის ჩამოტვირთვა (Excel)')}</button>
+          <button className="btn danger-btn" disabled={busy} onClick={removeAll}>🗑️ {t('ყველას წაშლა')}</button>
+        </div>
+      )}
+    </section>
+  );
+}
+
 function Overview({ goReports, goOnline }) {
   const [s, setS] = useState(null);
   useEffect(() => { api('/admin/stats').then(setS).catch(() => {}); }, []);
@@ -365,6 +422,7 @@ function Overview({ goReports, goOnline }) {
       <Visitors />
       <Growth />
       <Storage s={s.storage} />
+      <TestUsers />
       <Backup storage={s.storage} />
       <Restore />
     </>
@@ -514,7 +572,7 @@ function Users({ initialFilter = 'all' }) {
       <div className="card pad col gap">
         <input className="search-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('სახელი ან ელ-ფოსტა')} aria-label={t('ძებნა')} />
         <div className="tabs">
-          {[['all', t('ყველა')], ['online', `🟢 ${t('ონლაინ')}`], ['banned', t('დაბლოკილი')], ['admins', t('ადმინისტრატორები')]].map(([k, l]) => (
+          {[['all', t('ყველა')], ['online', `🟢 ${t('ონლაინ')}`], ['banned', t('დაბლოკილი')], ['admins', t('ადმინისტრატორები')], ['real', `👤 ${t('ნამდვილი')}`], ['test', `🧪 ${t('სატესტო')}`]].map(([k, l]) => (
             <button key={k} className={filter === k ? 'active' : ''} onClick={() => setFilter(k)}>{l}</button>
           ))}
         </div>
@@ -529,6 +587,7 @@ function Users({ initialFilter = 'all' }) {
                 <div className="row gap wrap">
                   <Link to={`/profile/${u.id}`} className="strong">{u.name}</Link>
                   {u.role === 'admin' && <span className="pill">🛡️ {t('ადმინი')}</span>}
+                  {!!u.is_test && <span className="pill test-pill">🧪 {t('სატესტო')}</span>}
                   {u.banned_at && <span className="pill danger-pill">⛔ {t('დაბლოკილი')}</span>}
                 </div>
                 <div className="small">{lastSeen(u)}</div>
