@@ -11,7 +11,8 @@ function GoogleButton() {
   const box = useRef(null);
   const [cfg, setCfg] = useState(null);
   const lang = useLang();
-  useEffect(() => { api('/config').then(setCfg).catch(() => setCfg({})); }, []);
+  // Google refuses sign-in inside an app's embedded browser (WebView), so the button is web-only
+  useEffect(() => { if (/TokAppNative/.test(navigator.userAgent)) { setCfg({}); return; } api('/config').then(setCfg).catch(() => setCfg({})); }, []);
   useEffect(() => {
     if (!cfg?.googleClientId || !box.current) return undefined;
     const render = () => {
