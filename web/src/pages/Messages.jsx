@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, media } from '../api';
 import { useApp } from '../auth';
 import { timeAgo } from '../util';
-import { Avatar, Modal } from '../components/ui';
+import { Avatar, Icon, Modal } from '../components/ui';
 import { useCalls } from '../calls';
 import { CallLog, messagePreview, VoicePlayer, VoiceRecorder } from '../components/Voice';
 import { t } from '../i18n';
@@ -344,8 +344,8 @@ function Conversation({ kind, id }) {
         )}
         <span className="grow" />
         {!isGroup && !blocked && <>
-          <button className="icon-btn accent-icon" onClick={() => startCall(other, false)} aria-label={t('ხმოვანი ზარი')} title={t('ხმოვანი ზარი')}>📞</button>
-          <button className="icon-btn accent-icon" onClick={() => startCall(other, true)} aria-label={t('ვიდეოზარი')} title={t('ვიდეოზარი')}>🎥</button>
+          <button className="icon-btn accent-icon" onClick={() => startCall(other, false)} aria-label={t('ხმოვანი ზარი')} title={t('ხმოვანი ზარი')}><Icon name="phone" size={20} /></button>
+          <button className="icon-btn accent-icon" onClick={() => startCall(other, true)} aria-label={t('ვიდეოზარი')} title={t('ვიდეოზარი')}><Icon name="video" size={22} /></button>
         </>}
         {isGroup && <button className="icon-btn accent-icon" onClick={() => setInfo(true)} aria-label={t('ჯგუფის შესახებ')} title={t('ჯგუფის შესახებ')}>ⓘ</button>}
       </header>

@@ -4,7 +4,7 @@ import { api, media } from '../api';
 import { useApp } from '../auth';
 import { useCalls } from '../calls';
 import { Composer, PostCard, PostList } from '../components/Post';
-import { Avatar, Modal, Spinner } from '../components/ui';
+import { Avatar, Icon, Modal, Spinner } from '../components/ui';
 import { locale, t } from '../i18n';
 import ReportDialog from '../components/Report';
 import { AboutView, EditAbout } from '../components/About';
@@ -161,8 +161,8 @@ export default function Profile() {
                   <button className={`btn ${follow.following ? '' : 'primary-soft'}`} onClick={toggleFollow}>{follow.following ? `✓ ${t('გამოწერილია')}` : `➕ ${t('გამოწერა')}`}</button>
                 )}
                 <button className="btn" onClick={() => nav(`/messages/${profile.id}`)}>{t('💬 მესიჯი')}</button>
-                <button className="btn" onClick={() => startCall(profile, false)} aria-label={t('ხმოვანი ზარი')}>📞</button>
-                <button className="btn" onClick={() => startCall(profile, true)} aria-label={t('ვიდეოზარი')}>🎥</button>
+                <button className="btn" onClick={() => startCall(profile, false)} aria-label={t('ხმოვანი ზარი')} title={t('ხმოვანი ზარი')}><Icon name="phone" size={18} /></button>
+                <button className="btn" onClick={() => startCall(profile, true)} aria-label={t('ვიდეოზარი')} title={t('ვიდეოზარი')}><Icon name="video" size={19} /></button>
                 <div className="menu-wrap">
                   <button className="btn" onClick={() => setMoreOpen((o) => !o)} aria-label={t('მეტი')}>⋯</button>
                   {moreOpen && (

@@ -5,7 +5,8 @@ import { useNavigate } from 'react-router-dom';
 import { api, media } from '../api';
 import { useApp } from '../auth';
 import { timeAgo } from '../util';
-import { Avatar } from './ui';
+import { Avatar, Icon } from './ui';
+import { useCalls } from '../calls';
 import { t } from '../i18n';
 
 const MAX_OPEN = 3;
@@ -39,6 +40,7 @@ function ChatWindow({ other, minimized, onToggle, onClose }) {
   const inputRef = useRef(null);
   const typingSent = useRef(0);
   const nav = useNavigate();
+  const { startCall } = useCalls();
 
   useEffect(() => { api(`/messages/${other.id}`).then((m) => { setMsgs(m); refreshCounts(); }).catch(() => {}); }, [other.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -78,6 +80,8 @@ function ChatWindow({ other, minimized, onToggle, onClose }) {
       <header className="chat-win-head" onClick={onToggle}>
         <Avatar user={other} size={32} link={false} online={online.has(other.id)} />
         <div className="grow ellipsis"><strong>{other.name}</strong><div className="small muted">{online.has(other.id) ? t('ახლა აქტიურია') : ''}</div></div>
+        <button className="icon-btn accent-icon" onClick={(e) => { e.stopPropagation(); startCall(other, false); }} aria-label={t('ხმოვანი ზარი')} title={t('ხმოვანი ზარი')}><Icon name="phone" size={18} /></button>
+        <button className="icon-btn accent-icon" onClick={(e) => { e.stopPropagation(); startCall(other, true); }} aria-label={t('ვიდეოზარი')} title={t('ვიდეოზარი')}><Icon name="video" size={19} /></button>
         <button className="icon-btn" onClick={(e) => { e.stopPropagation(); nav(`/messages/${other.id}`); onClose(); }} aria-label={t('სრულად გახსნა')} title={t('სრულად გახსნა')}>⤢</button>
         <button className="icon-btn" onClick={(e) => { e.stopPropagation(); onClose(); }} aria-label={t('დახურვა')}>✕</button>
       </header>
