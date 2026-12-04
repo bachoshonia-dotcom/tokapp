@@ -24,7 +24,7 @@ function GoogleButton() {
       const th = document.documentElement.getAttribute('data-theme');
       const dark = th ? th === 'dark' : window.matchMedia?.('(prefers-color-scheme: dark)').matches;
       // square corners, full width of the form, and dark in dark mode (no white box around it)
-      window.google.accounts.id.renderButton(box.current, { theme: dark ? 'filled_black' : 'outline', size: 'large', shape: 'rectangular', text: 'continue_with', locale: lang, width: Math.min(400, Math.max(200, box.current.clientWidth || 300)) });
+      window.google.accounts.id.renderButton(box.current, { theme: dark ? 'filled_black' : 'outline', size: 'large', shape: 'rectangular', text: 'continue_with', locale: lang, width: Math.min(400, Math.max(200, box.current.parentElement?.clientWidth || 300)) });
     };
     if (window.google?.accounts?.id) { render(); return undefined; }
     const sc = document.createElement('script');
