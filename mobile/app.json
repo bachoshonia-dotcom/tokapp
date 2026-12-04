@@ -50,6 +50,11 @@
       ]
     ],
     "scheme": "tokapp",
-    "description": "TokApp — chats, video calls, stories, marketplace and events."
+    "description": "TokApp — chats, video calls, stories, marketplace and events.",
+    "extra": {
+      "eas": {
+        "projectId": "1b269367-849c-47a6-9bef-1197f4ed4b26"
+      }
+    }
   }
 }
