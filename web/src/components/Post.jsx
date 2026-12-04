@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, media } from '../api';
 import { useApp } from '../auth';
 import { FEELINGS, PRIVACY, REACTIONS, timeAgo } from '../util';
-import { Avatar, Icon, Modal, TintIcon } from './ui';
+import { Avatar, Icon, Modal, TintIcon, useDismiss } from './ui';
 import { t } from '../i18n';
 import ReportDialog from './Report';
 import { decodeMentions, encodeMentions, LinkPreview, MentionInput, postEmbed, RichText, VideoEmbed } from './Rich';
@@ -425,6 +425,7 @@ export function PostCard({ post: initial, onDelete, onShared, expanded }) {
   const [showComments, setShowComments] = useState(!!expanded);
   const [picker, setPicker] = useState(false);
   const [menu, setMenu] = useState(false);
+  const menuWrap = useDismiss(menu, useCallback(() => setMenu(false), []));
   const [editing, setEditing] = useState(false);
   const [editText, setEditText] = useState('');
   const [editMentions, setEditMentions] = useState([]);
@@ -500,7 +501,7 @@ export function PostCard({ post: initial, onDelete, onShared, expanded }) {
             <Link to={`/post/${post.id}`}>{timeAgo(post.created_at)}</Link> · <span title={PRIVACY[post.privacy]?.label}>{post.group ? '👥' : PRIVACY[post.privacy]?.icon}</span>
           </div>
         </div>
-        <div className="menu-wrap">
+        <div className="menu-wrap" ref={menuWrap}>
           <button className="icon-btn" onClick={() => setMenu((m) => !m)} aria-label={t('მენიუ')}>⋯</button>
           {menu && (
             <div className="dropdown card right" onMouseLeave={() => setMenu(false)}>

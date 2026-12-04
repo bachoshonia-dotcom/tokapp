@@ -1,9 +1,9 @@
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from '../auth';
 import { api } from '../api';
 import { enablePush, pushState } from '../push';
-import { Avatar, Icon, TintIcon } from './ui';
+import { Avatar, Icon, TintIcon, useDismiss } from './ui';
 import { t } from '../i18n';
 import InviteButton from './InviteButton';
 import { CONTACT_EMAIL } from '../legal/config';
@@ -17,12 +17,13 @@ function CreateMenu() {
   const nav = useNavigate();
   // fresh: remount the page so its create form opens even if we're already on it
   const go = (to) => { setOpen(false); nav(to, { state: { fresh: Date.now() } }); };
+  const wrap = useDismiss(open, useCallback(() => setOpen(false), []));
   const items = [
     ['/?compose=1', 'edit', '#3b82f6', t('პოსტი')], ['/?story=1', 'story', '#d946ef', t('ისტორია')], ['/watch?compose=1', 'video', '#ef4444', t('ვიდეო')],
     ['/events?new=1', 'calendar', '#ef4444', t('ღონისძიება')], ['/pages?new=1', 'flag', '#f97316', t('გვერდი')], ['/groups?new=1', 'groups', '#2563eb', t('ჯგუფი')], ['/marketplace?sell=1', 'shop', '#0d9488', t('განცხადება')],
   ];
   return (
-    <div className="menu-wrap">
+    <div className="menu-wrap" ref={wrap}>
       <button className="round-btn create-btn" onClick={() => setOpen((o) => !o)} aria-label={t('შექმნა')} title={t('შექმნა')} aria-expanded={open}><Icon name="plus" size={22} /></button>
       {open && (
         <div className="dropdown card right create-menu" onMouseLeave={() => setOpen(false)}>
@@ -50,12 +51,13 @@ function NotifBell() {
     if (!n.read) { api('/notifications/read', { method: 'POST', body: { id: n.id } }); setUnreadNotifs((c) => Math.max(0, c - 1)); }
     setOpen(false); nav(notifLink(n));
   };
+  const bellWrap = useDismiss(open, useCallback(() => setOpen(false), []));
   const markAll = async () => {
     await api('/notifications/read', { method: 'POST', body: {} });
     setList((l) => l?.map((n) => ({ ...n, read: 1 }))); setUnreadNotifs(0);
   };
   return (
-    <div className="menu-wrap">
+    <div className="menu-wrap" ref={bellWrap}>
       <NavLink to="/notifications" className="round-btn" aria-label={t('შეტყობინებები')} onClick={toggle}>
         <Icon name="bell" size={20} />{unreadNotifs > 0 && <b className="badge">{unreadNotifs > 99 ? '99+' : unreadNotifs}</b>}
       </NavLink>
@@ -81,6 +83,7 @@ function TopBar() {
   const { user, unreadNotifs, unreadMessages, logout, showToast } = useApp();
   const [q, setQ] = useState('');
   const [menu, setMenu] = useState(false);
+  const accWrap = useDismiss(menu, useCallback(() => setMenu(false), []));
   const nav = useNavigate();
   const submit = (e) => { e.preventDefault(); if (q.trim()) nav(`/search?q=${encodeURIComponent(q.trim())}`); };
   return (
@@ -109,7 +112,7 @@ function TopBar() {
           <Icon name="chat" size={20} />{unreadMessages > 0 && <b className="badge">{unreadMessages}</b>}
         </NavLink>
         <NotifBell />
-        <div className="menu-wrap">
+        <div className="menu-wrap" ref={accWrap}>
           <button className="avatar-btn" onClick={() => setMenu((m) => !m)} aria-label={t('ანგარიში')}>
             <Avatar user={user} size={40} link={false} />
           </button>

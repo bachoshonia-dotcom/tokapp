@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { media } from '../api';
 import { t } from '../i18n';
@@ -81,4 +81,19 @@ export function Icon({ name, size = 22 }) {
 // A coloured line icon on a soft tinted square (left menu, create menu, composer)
 export function TintIcon({ name, color, size = 20, round = false }) {
   return <span className={`tint-icon ${round ? 'round' : ''}`} style={{ '--c': color }}><Icon name={name} size={size} /></span>;
+}
+
+// Closes a dropdown when you tap or click anywhere outside it, or press Escape.
+// Put the returned ref on the element that holds both the button and the menu.
+export function useDismiss(open, close) {
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const outside = (e) => { if (ref.current && !ref.current.contains(e.target)) close(); };
+    const esc = (e) => { if (e.key === 'Escape') close(); };
+    document.addEventListener('pointerdown', outside, true);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('pointerdown', outside, true); document.removeEventListener('keydown', esc); };
+  }, [open, close]);
+  return ref;
 }

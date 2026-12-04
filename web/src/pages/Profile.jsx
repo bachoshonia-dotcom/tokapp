@@ -4,7 +4,7 @@ import { api, media } from '../api';
 import { useApp } from '../auth';
 import { useCalls } from '../calls';
 import { Composer, PostCard, PostList } from '../components/Post';
-import { Avatar, Icon, Modal, Spinner } from '../components/ui';
+import { Avatar, Icon, Modal, Spinner, useDismiss } from '../components/ui';
 import { locale, t } from '../i18n';
 import ReportDialog from '../components/Report';
 import { AboutView, EditAbout } from '../components/About';
@@ -32,6 +32,7 @@ export default function Profile() {
   const [follow, setFollow] = useState(null); // { following, followers }
   const [videos, setVideos] = useState(null);
   const [moreOpen, setMoreOpen] = useState(false);
+  const moreWrap = useDismiss(moreOpen, useCallback(() => setMoreOpen(false), []));
   const [reporting, setReporting] = useState(false);
   const { startCall } = useCalls();
   const nav = useNavigate();
@@ -163,7 +164,7 @@ export default function Profile() {
                 <button className="btn" onClick={() => nav(`/messages/${profile.id}`)}>{t('💬 მესიჯი')}</button>
                 <button className="btn" onClick={() => startCall(profile, false)} aria-label={t('ხმოვანი ზარი')} title={t('ხმოვანი ზარი')}><Icon name="phone" size={18} /></button>
                 <button className="btn" onClick={() => startCall(profile, true)} aria-label={t('ვიდეოზარი')} title={t('ვიდეოზარი')}><Icon name="video" size={19} /></button>
-                <div className="menu-wrap">
+                <div className="menu-wrap" ref={moreWrap}>
                   <button className="btn" onClick={() => setMoreOpen((o) => !o)} aria-label={t('მეტი')}>⋯</button>
                   {moreOpen && (
                     <div className="dropdown card right" onMouseLeave={() => setMoreOpen(false)}>
