@@ -155,9 +155,9 @@ export function Composer({ onPost, groupId, page, placeholder, autoOpen, videoFi
       </div>
       <hr />
       <div className="composer-actions">
-        <button onClick={() => { setOpen(true); setTimeout(() => fileRef.current?.click(), 50); }}><TintIcon name="photo" color="#16a34a" round /> {t('ფოტო/ვიდეო')}</button>
-        <button onClick={() => { setOpen(true); setPoll(['', '']); }}><TintIcon name="poll" color="#ef4444" round /> {t('გამოკითხვა')}</button>
-        {!page && <button onClick={() => setOpen(true)}><TintIcon name="smile" color="#f59e0b" round /> {t('განწყობა')}</button>}
+        <button onClick={() => { setOpen(true); setTimeout(() => fileRef.current?.click(), 50); }}><TintIcon name="photo" color="#16a34a" round /><span className="ca-label">{t('ფოტო/ვიდეო')}</span></button>
+        <button onClick={() => { setOpen(true); setPoll(['', '']); }}><TintIcon name="poll" color="#ef4444" round /><span className="ca-label">{t('გამოკითხვა')}</span></button>
+        {!page && <button onClick={() => setOpen(true)}><TintIcon name="smile" color="#f59e0b" round /><span className="ca-label">{t('განწყობა')}</span></button>}
       </div>
       {open && (
         <Modal title={t('პოსტის შექმნა')} onClose={() => setOpen(false)}>

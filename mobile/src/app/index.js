@@ -52,6 +52,13 @@ export default function App() {
           style={styles.web}
           // lets the site know it runs inside the app (no "install the app" prompt there)
           applicationNameForUserAgent="TokAppNative/1.0"
+          // same layout on every phone: ignore Android's system font-size setting inside the page
+          textZoom={100}
+          // no native scrollbars on top of the page
+          showsVerticalScrollIndicator={false}
+          showsHorizontalScrollIndicator={false}
+          overScrollMode="never"
+          bounces={false}
           javaScriptEnabled
           domStorageEnabled
           sharedCookiesEnabled
