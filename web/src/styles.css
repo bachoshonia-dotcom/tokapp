@@ -1103,8 +1103,8 @@ span.msg-card { padding: 8px 10px; }
 .onb-body { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; padding: 8px 0; }
 .onb-body.col { align-items: stretch; text-align: left; }
 .onb-body h2 { margin: 0; }
-.onb-avatar { position: relative; border-radius: 50%; padding: 0; }
-.onb-avatar > span { position: absolute; right: 6px; bottom: 6px; width: 42px; height: 42px; border-radius: 50%; background: var(--card); display: grid; place-items: center; box-shadow: 0 2px 8px rgba(0,0,0,.2); font-size: 20px; }
+.onb-avatar { position: relative; border-radius: 50%; padding: 0; display: inline-flex; }
+.onb-avatar > .onb-cam { position: absolute; right: 6px; bottom: 6px; width: 42px; height: 42px; border-radius: 50%; background: var(--card); display: grid; place-items: center; box-shadow: 0 2px 8px rgba(0,0,0,.2); font-size: 20px; }
 .onb-cover { width: 100%; aspect-ratio: 2.7 / 1; border-radius: 14px; background: linear-gradient(135deg, var(--accent), #db2777) center / cover; color: #fff; font-weight: 700; }
 .onb-body .list-row { width: 100%; text-align: left; }
 .onb-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }

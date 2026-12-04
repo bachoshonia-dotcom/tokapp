@@ -45,7 +45,7 @@ export default function Onboarding() {
           <div className="onb-body">
             <h2>{t('მოგესალმებით TokApp-ზე, {name}! 👋', { name: user.name.split(' ')[0] })}</h2>
             <p className="muted">{t('დაამატეთ პროფილის ფოტო, რომ მეგობრებმა გიცნონ.')}</p>
-            <button className="onb-avatar" onClick={() => avatarRef.current.click()} disabled={busy}><Avatar user={user} size={150} link={false} /><span>📷</span></button>
+            <button className="onb-avatar" onClick={() => avatarRef.current.click()} disabled={busy}><Avatar user={user} size={150} link={false} /><span className="onb-cam">📷</span></button>
             <input ref={avatarRef} type="file" accept="image/*" hidden onChange={upload('avatar')} />
           </div>
         )}
