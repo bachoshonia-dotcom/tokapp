@@ -27,6 +27,11 @@
 - **მესიჯზე რეაქციები** (❤️😆😮😢😡👍), **პასუხი კონკრეტულ მესიჯზე**, **წაშლა ყველასთვის / ჩემთვის**
 - **ჯგუფური ჩატი** — შექმნა, სახელის შეცვლა, წევრების დამატება, გასვლა; „წერს…“ და „ნანახია“ ჯგუფშიც
 - **ვიდეო პოსტებში** — ატვირთვა (მაქს. 60 MB) და ფიდში დაკვრა
+- **ფეისბუქის სტილის დამატებები:** პოსტში 10-მდე ფოტო (ბადე + გალერეა), 📍 ადგილის მონიშვნა (check-in), პოსტის დამალვა,
+  Follow/Unfollow, გაგზავნილი მოთხოვნები, სთორის ფილტრები/რეაქციები/პასუხი, მცურავი ჩატის ფანჯრები ემოჯით, 🔔 dropdown,
+  ➕ „შექმნა“ მენიუ, მარჯვენა სვეტი (სპონსორი, დაბადების დღეები, კონტაქტები, ჯგუფური საუბრები), Watch + Reels,
+  მოგონებები („ამ დღეს“), პროფილის „ვიდეოები“, ჯგუფის მართვა (რედაქტირება, ადმინები, წევრის წაშლა), რეგისტრაციის
+  შემდეგ onboarding, Google-ით შესვლა
 - **ფოტოების და ვიდეოების შეკუმშვა** — ფოტოები: ზომის შემცირება (მაქს. 2048px, პროფილის — 1080px), სწორი მობრუნება, EXIF/GPS მონაცემების წაშლა, JPEG/WebP (sharp); დიდი ფოტო ბრაუზერშივე მცირდება ატვირთვამდე. ვიდეოები: ფონურ რეჟიმში H.264 MP4, მაქს. 1280px (ffmpeg-static) — iPhone-ის .mov-იც ყველგან ეშვება. ადმინ პანელში „ძველი ფაილების შეკუმშვა“
 - **ფოტოს გადიდება** — პროფილის/ქავერის/პოსტის ფოტოზე დაჭერით სრულ ეკრანზე, მოწონება/რეაქციები და კომენტარები პირდაპირ იქიდან
 - **შეტყობინებები** — რეალურ დროში, წაუკითხავის მთვლელი
@@ -41,9 +46,20 @@
 ## სტრუქტურა
 
 ```
-server/   Node.js + Express + SQLite (node:sqlite) + Socket.io   — API, პორტი 4000
-web/      React 19 + Vite                                        — ვებ კლიენტი
-mobile/   Expo (React Native) + expo-router                      — iOS / Android აპი
+server/                Node.js 22 + Express 5 + SQLite (node:sqlite) + Socket.io — API, პორტი 4000
+  src/index.js         ავტორიზაცია, პროფილი, მეგობრები, ფიდი, პოსტები, სთორები, ჯგუფები
+  src/extras.js        Google შესვლა, onboarding, დამალვა, follow, სთორის რეაქციები, დაბადების დღეები,
+                       სპონსორი, მოგონებები, ვიდეოები, ჯგუფის ადმინი
+  src/chat.js          მესენჯერი (1:1 და ჯგუფური), src/realtime.js — Socket.io, ზარები, შეტყობინებები
+  src/social.js        @მონიშვნა, #ჰეშთეგები, გამოკითხვები, ბმულის გადახედვა
+  src/pages.js         გვერდები, ღონისძიებები, მარკეტი
+  src/admin.js …       ადმინ პანელი, რეპორტები, სარეზერვო ასლები, ვიზიტორები, სატესტო მომხმარებლები
+  src/media.js         ფოტოების/ვიდეოების შეკუმშვა
+web/                   React 19 + Vite — ვებ კლიენტი (ასევე PWA)
+  src/pages/           Home, Profile, Friends, Messages, Watch (Reels), Pages, Events, Marketplace, Admin…
+  src/components/      Post, Stories, ChatDock (მცურავი ჩატები), PhotoViewer, Layout…
+  src/i18n/            6 ენა: en, de, fr, sk, ru (ქართული — წყარო)
+mobile/                Expo აპი — tokapp.ge-ს ნატიური გარსი (WebView), აწყობა expo.dev-ზე
 ```
 
 ## გაშვება
@@ -53,19 +69,24 @@ mobile/   Expo (React Native) + expo-router                      — iOS / Andro
 ```bash
 npm run install:all     # დამოკიდებულებების დაყენება
 npm run seed            # სადემო მონაცემები (nino@tokapp.dev / password)
+                        # მეტი დემო: ადმინ პანელი → 🧪 სატესტო მომხმარებლები (+ 5 ჯგუფი, 20 პოსტი, 8 სთორი)
 npm run server          # API → http://localhost:4000
 npm run web             # ვები → http://localhost:5173
 ```
 
 ### მობილური
 
-```bash
-cd mobile
-EXPO_PUBLIC_API_URL=http://<თქვენი-კომპიუტერის-IP>:4000 npx expo start
-```
+მობილური აპი tokapp.ge-ს ტვირთავს (ყველა ფუნქცია ავტომატურად აპშიც ჩანს). აწყობა: expo.dev → პროექტი **tokapp** →
+**Build from GitHub** → Android, branch-ი, profile `preview` (APK). ხელახლა აწყობა საჭიროა მხოლოდ ხატულის, ნებართვების
+ან ნატიური ნაწილის შეცვლისას.
 
-QR კოდი დაასკანერეთ **Expo Go** აპით. ტელეფონზე `localhost` არ იმუშავებს — მიუთითეთ კომპიუტერის ლოკალური IP (მაგ. `192.168.1.20`).
-App Store / Play Store-ისთვის: `npx eas-cli@latest build`.
+### Google-ით შესვლა
+
+1. https://console.cloud.google.com → **APIs & Services → Credentials → Create credentials → OAuth client ID**
+2. ტიპი: **Web application**; **Authorized JavaScript origins**: `https://tokapp.ge` (და `http://localhost:4000` ტესტისთვის)
+3. მიღებული **Client ID** ჩაწერეთ Render-ში გარემოს ცვლადად: `GOOGLE_CLIENT_ID=…apps.googleusercontent.com`
+
+ცვლადის გარეშე „Google-ით გაგრძელება“ ღილაკი უბრალოდ არ ჩანს.
 
 ### Production
 
@@ -74,7 +95,7 @@ npm run build && JWT_SECRET=<გრძელი-საიდუმლო> npm st
 ```
 
 სერვერი თავად ემსახურება აწყობილ ვებ ვერსიას `web/dist`-დან, ასე რომ ყველაფერი ერთ პორტზეა.
-გარემოს ცვლადები: `PORT`, `JWT_SECRET`, `DB_PATH`.
+გარემოს ცვლადები: `PORT`, `JWT_SECRET`, `DB_PATH`, `UPLOAD_DIR`, `ADMIN_EMAILS`, `CANONICAL_HOST`, `GOOGLE_CLIENT_ID`, `SMTP_*`.
 
 ### ზარების შესახებ
 

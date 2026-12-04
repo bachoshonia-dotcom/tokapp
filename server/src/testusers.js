@@ -16,6 +16,10 @@ const CITIES = ['თბილისი', 'ბათუმი', 'ქუთაი�
 const BIOS = ['მიყვარს მოგზაურობა ✈️', 'ფოტოგრაფი 📷', 'სპორტი და მუსიკა 🎸', 'პროგრამისტი 💻', 'ყავის მოყვარული ☕', 'სტუდენტი 📚', 'მიყვარს ჩემი ქალაქი ❤️', 'ფეხბურთი ⚽', 'კულინარია 🍲', ''];
 const POSTS = ['დღეს მშვენიერი ამინდია ☀️', 'ვინ წამოვა საღამოს ყავაზე? ☕', 'ახალი ფოტო მთიდან 🏔️ #მოგზაურობა', 'გილოცავთ ყველას! 🎉', 'რომელი ფილმი ვნახო ამ შაბათ-კვირას? 🎬', 'ზღვაზე ვარ 🌊 #ბათუმი', 'ხინკალი თუ ხაჭაპური? 🥟', 'კარგი წიგნი წავიკითხე, გირჩევთ 📚', 'დილა მშვიდობისა! 😊', 'სპორტდარბაზიდან 💪'];
 
+const GROUPS = [['ქართული სამზარეულო', 'რეცეპტები და კერძები 🍲'], ['თბილისის მოგზაურები', 'ლაშქრობები და მოგზაურობა საქართველოში 🏔️'], ['ფეხბურთის ფანები', 'ყველაფერი ფეხბურთზე ⚽'], ['IT საქართველო', 'პროგრამისტები და ტექნოლოგიები 💻'], ['ფოტოგრაფია', 'გააზიარეთ თქვენი საუკეთესო კადრები 📷']];
+const LOCATIONS = ['თბილისი, რუსთაველის გამზირი', 'ბათუმი, ბულვარი', 'მესტია', 'კაზბეგი', 'ქუთაისი, ბაგრატის ტაძარი', 'სიღნაღი', 'ბორჯომი', null, null, null];
+const STORY_BG = ['#6d28d9', '#db2777', '#0f766e', '#b45309', '#1d4ed8', '#111827'];
+const STORY_TEXT = ['კარგი დილა ☀️', 'ყავა და მუსიკა ☕🎵', 'შაბათ-კვირა! 🎉', 'ზღვა 🌊', 'მთები 🏔️', 'ახალი დღე, ახალი გეგმები ✨', 'ვარჯიში 💪', 'ხინკალი 🥟'];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 export function registerTestUsers(api, { bad }) {
@@ -57,9 +61,25 @@ export function registerTestUsers(api, { bad }) {
           }
         }
       }
-      if (req.body?.posts) {
-        for (const id of created) {
-          if (Math.random() < 0.6) run(`INSERT INTO posts (user_id, content, privacy, created_at) VALUES (?, ?, 'public', datetime('now', ?))`, id, pick(POSTS), `-${Math.floor(Math.random() * 72)} hours`);
+      // demo content: 5 groups with members, 20 posts (some in groups, some with a place), 8 stories
+      if (req.body?.posts && created.length) {
+        const groups = GROUPS.map(([name, description]) => {
+          const owner = pick(created);
+          const g = Number(run(`INSERT INTO groups (name, description, privacy, owner_id) VALUES (?, ?, 'public', ?)`, name, description, owner).lastInsertRowid);
+          run(`INSERT INTO group_members (group_id, user_id, role) VALUES (?, ?, 'admin')`, g, owner);
+          for (const m of created) if (m !== owner && Math.random() < 0.3) run('INSERT OR IGNORE INTO group_members (group_id, user_id) VALUES (?, ?)', g, m);
+          return g;
+        });
+        for (let i = 0; i < 20; i += 1) {
+          const author = pick(created);
+          const inGroup = i % 4 === 0 ? pick(groups) : null;
+          if (inGroup) run('INSERT OR IGNORE INTO group_members (group_id, user_id) VALUES (?, ?)', inGroup, author);
+          const pid = Number(run(`INSERT INTO posts (user_id, content, privacy, group_id, location, created_at) VALUES (?, ?, 'public', ?, ?, datetime('now', ?))`,
+            author, pick(POSTS), inGroup, inGroup ? null : pick(LOCATIONS), `-${Math.floor(Math.random() * 72)} hours`).lastInsertRowid);
+          for (const r of created) if (r !== author && Math.random() < 0.08) run(`INSERT OR IGNORE INTO reactions (post_id, user_id, type) VALUES (?, ?, ?)`, pid, r, pick(['like', 'like', 'love', 'haha', 'wow']));
+        }
+        for (let i = 0; i < 8; i += 1) {
+          run(`INSERT INTO stories (user_id, text, background, created_at) VALUES (?, ?, ?, datetime('now', ?))`, pick(created), STORY_TEXT[i], pick(STORY_BG), `-${Math.floor(Math.random() * 20)} hours`);
         }
       }
       db.exec('COMMIT');

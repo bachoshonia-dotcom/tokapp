@@ -15,6 +15,8 @@ import { PageView, PagesList } from './pages/Pages';
 import { EventView, EventsList } from './pages/Events';
 import { ListingView, Marketplace } from './pages/Marketplace';
 import Menu from './pages/Menu';
+import Onboarding from './pages/Onboarding';
+import Watch, { Memories } from './pages/Watch';
 import Settings from './pages/Settings';
 import Admin from './pages/Admin';
 import Legal from './pages/Legal';
@@ -40,6 +42,7 @@ function Routed() {
   if (pathname === '/reset') return <ResetPassword />;
   if (loading) return <div className="boot"><Spinner /></div>;
   if (!user) { trackVisit(); return <Login />; }
+  if (user.onboarded === 0) return <Onboarding />;
   return (
     <CallProvider>
     <Routes>
@@ -65,6 +68,8 @@ function Routed() {
         <Route path="marketplace" element={<Marketplace />} />
         <Route path="marketplace/:id" element={<ListingView />} />
         <Route path="menu" element={<Menu />} />
+        <Route path="watch" element={<Watch />} />
+        <Route path="memories" element={<Memories />} />
         <Route path="admin" element={<Admin />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

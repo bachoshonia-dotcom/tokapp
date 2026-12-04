@@ -12,6 +12,8 @@ export default function Menu() {
   const items = [
     ['/friends', '👥', t('მეგობრები')],
     ['/groups', '🫂', t('ჯგუფები')],
+    ['/watch', '🎬', t('ვიდეოები')],
+    ['/memories', '🕰️', t('მოგონებები')],
     ['/marketplace', '🛍️', t('მარკეტი')],
     ['/events', '📅', t('ღონისძიებები')],
     ['/pages', '🏳️', t('გვერდები')],

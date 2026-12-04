@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, media } from '../api';
 import { useApp } from '../auth';
-import { formatWhen, PAGE_CATEGORIES, pageCategory } from '../util';
+import { formatWhen, PAGE_CATEGORIES, pageCategory, takeParam } from '../util';
 import { Composer, PostList } from '../components/Post';
 import { Avatar, Empty, Modal, Spinner } from '../components/ui';
 import { RichText } from '../components/Rich';
@@ -55,7 +55,7 @@ function PageRow({ p, onChange }) {
 export function PagesList() {
   const [tab, setTab] = useState('following');
   const [list, setList] = useState(null);
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(() => takeParam('new'));
   const nav = useNavigate();
   useEffect(() => { setList(null); api(`/pages?tab=${tab}`).then(setList); }, [tab]);
   const update = (p) => setList((l) => l.map((x) => (x.id === p.id ? p : x)));

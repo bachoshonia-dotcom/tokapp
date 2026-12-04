@@ -1,9 +1,42 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../auth';
 import { Link } from 'react-router-dom';
 import { Modal } from '../components/ui';
 import { api } from '../api';
 import { LANGUAGES, setLang, t, tc, useLang } from '../i18n';
+
+// "Continue with Google" — shown only when the server has a Google client ID configured.
+function GoogleButton() {
+  const { googleLogin, showToast } = useApp();
+  const box = useRef(null);
+  const [cfg, setCfg] = useState(null);
+  const lang = useLang();
+  useEffect(() => { api('/config').then(setCfg).catch(() => setCfg({})); }, []);
+  useEffect(() => {
+    if (!cfg?.googleClientId || !box.current) return undefined;
+    const render = () => {
+      window.google.accounts.id.initialize({
+        client_id: cfg.googleClientId,
+        callback: (r) => googleLogin(r.credential).catch((e) => showToast(e.message)),
+      });
+      box.current.innerHTML = '';
+      window.google.accounts.id.renderButton(box.current, { theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with', locale: lang, width: 300 });
+    };
+    if (window.google?.accounts?.id) { render(); return undefined; }
+    const sc = document.createElement('script');
+    sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true; sc.onload = render;
+    document.head.appendChild(sc);
+    return undefined;
+  }, [cfg, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!cfg?.googleClientId) return null;
+  return (
+    <div className="google-login">
+      <div className="or-line"><span>{t('ან')}</span></div>
+      <div ref={box} className="google-btn" />
+      <p className="muted small center">{t('Google-ით გაგრძელებით ეთანხმებით')} <Link to="/terms" target="_blank">{t('გამოყენების წესებს')}</Link> {tc('conj', 'და')} <Link to="/privacy" target="_blank">{t('კონფიდენციალურობის პოლიტიკას')}</Link></p>
+    </div>
+  );
+}
 
 export default function Login() {
   const { login, register } = useApp();
@@ -51,6 +84,7 @@ export default function Login() {
             <button type="button" className="linkish center forgot-link" onClick={() => { setForgot(true); setForgotSent(false); setForgotEmail(email); setError(''); }}>{t('პაროლი დაგავიწყდათ?')}</button>
             <hr />
             <button type="button" className="btn success big" onClick={() => { setSignup(true); setError(''); }}>{t('ახალი ანგარიშის შექმნა')}</button>
+            <GoogleButton />
           </form>
           <p className="login-legal small muted center"><Link to="/privacy">{t('კონფიდენციალურობა')}</Link> · <Link to="/terms">{t('წესები')}</Link></p>
           <div className="login-langs" role="group" aria-label="Language">

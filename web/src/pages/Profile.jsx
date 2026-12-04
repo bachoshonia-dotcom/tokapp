@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, media } from '../api';
 import { useApp } from '../auth';
 import { useCalls } from '../calls';
-import { Composer, PostList } from '../components/Post';
+import { Composer, PostCard, PostList } from '../components/Post';
 import { Avatar, Modal, Spinner } from '../components/ui';
 import { locale, t } from '../i18n';
 import ReportDialog from '../components/Report';
@@ -29,6 +29,8 @@ export default function Profile() {
   const [params, setParams] = useSearchParams();
   const { user, setUser, online, showToast } = useApp();
   const [viewing, setViewing] = useState(null); // 'avatar' | 'cover'
+  const [follow, setFollow] = useState(null); // { following, followers }
+  const [videos, setVideos] = useState(null);
   const [moreOpen, setMoreOpen] = useState(false);
   const [reporting, setReporting] = useState(false);
   const { startCall } = useCalls();
@@ -46,8 +48,17 @@ export default function Profile() {
     api(`/users/${id}`).then(setProfile).catch(() => setProfile('missing'));
     api(`/users/${id}/friends`).then(setFriends);
     api(`/users/${id}/photos`).then(setPhotos);
+    setVideos(null); setFollow(null);
+    api(`/users/${id}/follow`).then(setFollow).catch(() => {});
   }, [id]);
+  useEffect(() => { if (tab === 'videos' && videos === null) api(`/users/${id}/videos`).then(setVideos).catch(() => setVideos([])); }, [tab, id, videos]);
   const load = useCallback((qs) => api(`/users/${id}/posts?${qs}`), [id]);
+  const loadFollow = () => api(`/users/${id}/follow`).then(setFollow).catch(() => {});
+  const toggleFollow = async () => {
+    const r = await api(`/users/${id}/follow`, { method: 'POST' });
+    setFollow(r);
+    showToast(r.following ? t('გამოწერილია') : t('აღარ გამოწერთ'));
+  };
   if (profile === 'missing') return <div className="page narrow"><div className="card empty"><div className="empty-icon">🚫</div><p>{t('ეს პროფილი მიუწვდომელია')}</p></div></div>;
   if (!profile) return <Spinner />;
   const isMe = profile.id === user.id;
@@ -134,7 +145,7 @@ export default function Profile() {
           </div>
           <div className="profile-name">
             <h1>{profile.name}</h1>
-            <p className="muted">{t('{n} მეგობარი', { n: profile.friendCount })}{profile.mutualCount ? ` · ${t('{n} საერთო', { n: profile.mutualCount })}` : ''}</p>
+            <p className="muted">{t('{n} მეგობარი', { n: profile.friendCount })}{profile.mutualCount ? ` · ${t('{n} საერთო', { n: profile.mutualCount })}` : ''}{follow?.followers ? ` · ${t('{n} გამომწერი', { n: follow.followers })}` : ''}</p>
             <div className="mini-avatars">{friends.slice(0, 8).map((f) => <Avatar key={f.id} user={f} size={32} />)}</div>
           </div>
           <div className="profile-actions">
@@ -145,7 +156,10 @@ export default function Profile() {
                 <button className="btn primary" onClick={unblock}>{t('განბლოკვა')}</button>
               ) : (
               <>
-                <FriendButton userId={profile.id} status={profile.friendship} onChange={(s) => setProfile({ ...profile, friendship: s })} />
+                <FriendButton userId={profile.id} status={profile.friendship} onChange={(s) => { setProfile({ ...profile, friendship: s }); loadFollow(); }} />
+                {profile.friendship !== 'friends' && follow && (
+                  <button className={`btn ${follow.following ? '' : 'primary-soft'}`} onClick={toggleFollow}>{follow.following ? `✓ ${t('გამოწერილია')}` : `➕ ${t('გამოწერა')}`}</button>
+                )}
                 <button className="btn" onClick={() => nav(`/messages/${profile.id}`)}>{t('💬 მესიჯი')}</button>
                 <button className="btn" onClick={() => startCall(profile, false)} aria-label={t('ხმოვანი ზარი')}>📞</button>
                 <button className="btn" onClick={() => startCall(profile, true)} aria-label={t('ვიდეოზარი')}>🎥</button>
@@ -153,6 +167,11 @@ export default function Profile() {
                   <button className="btn" onClick={() => setMoreOpen((o) => !o)} aria-label={t('მეტი')}>⋯</button>
                   {moreOpen && (
                     <div className="dropdown card right" onMouseLeave={() => setMoreOpen(false)}>
+                      {profile.friendship === 'friends' && follow && (
+                        <button className="dropdown-item" onClick={() => { setMoreOpen(false); toggleFollow(); }}>
+                          {follow.following ? `🔕 ${t('პოსტების დამალვა ფიდიდან (Unfollow)')}` : `🔔 ${t('პოსტების ჩვენება ფიდში (Follow)')}`}
+                        </button>
+                      )}
                       <button className="dropdown-item" onClick={() => { setMoreOpen(false); setReporting(true); }}>🚩 {t('დარეპორტება')}</button>
                       <button className="dropdown-item danger" onClick={block}>🚫 {t('დაბლოკვა')}</button>
                     </div>
@@ -164,7 +183,7 @@ export default function Profile() {
           </div>
         </div>
         <nav className="tabs profile-tabs">
-          {[['posts', t('პოსტები')], ['about', t('შესახებ')], ['friends', t('მეგობრები')], ['photos', t('ფოტოები')]].map(([k, l]) => (
+          {[['posts', t('პოსტები')], ['about', t('შესახებ')], ['friends', t('მეგობრები')], ['photos', t('ფოტოები')], ['videos', t('ვიდეოები')]].map(([k, l]) => (
             <button key={k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>{l}</button>
           ))}
         </nav>
@@ -184,6 +203,12 @@ export default function Profile() {
         {tab === 'about' && <main className="wide-col"><About full /></main>}
         {tab === 'friends' && <main className="wide-col"><Friends /></main>}
         {tab === 'photos' && <main className="wide-col"><Photos /></main>}
+        {tab === 'videos' && (
+          <main className="center-col">
+            {videos === null ? <Spinner /> : videos.length === 0 ? <div className="card pad muted">{t('ვიდეოები ჯერ არ არის')}</div>
+              : videos.map((v) => <PostCard key={v.id} post={v} />)}
+          </main>
+        )}
       </div>
       {reporting && <ReportDialog type="user" id={profile.id} onClose={() => setReporting(false)} />}
       {editing && isMe && <EditAbout profile={profile} onClose={() => setParams({})} onSaved={() => { api(`/users/${id}`).then((p) => { setProfile(p); setUser((u) => ({ ...u, name: p.name })); }); }} />}

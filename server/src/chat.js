@@ -28,6 +28,10 @@ export function hydrateMessages(rows, meId) {
     }
     if (m.post_id && !m.deleted) out.post = postCard(m.post_id, meId);
     if (m.listing_id && !m.deleted) out.listing = listingCard(m.listing_id);
+    if (m.story_id && !m.deleted) {
+      const st = one(`SELECT id, image, text, background, filter, created_at > datetime('now', '-1 day') AS live FROM stories WHERE id = ?`, m.story_id);
+      out.story = st ? { id: st.id, image: st.live ? st.image : null, text: st.live ? st.text : '', background: st.background, filter: st.filter, expired: !st.live } : { expired: true };
+    }
     const reacts = all('SELECT user_id, emoji FROM message_reactions WHERE message_id = ?', m.id);
     out.reactions = reacts.reduce((acc, r) => { acc[r.emoji] = (acc[r.emoji] || 0) + 1; return acc; }, {});
     out.myReaction = reacts.find((r) => r.user_id === meId)?.emoji || null;
@@ -79,12 +83,14 @@ export function registerChat(api, { bad, shownOnline }) {
     const listing = listingId ? one('SELECT id, status FROM listings WHERE id = ?', listingId) : null;
     if (listingId && !listing) return bad(res, 'ვერ მოიძებნა', 404);
     if (!content && !image && !audio && !listing) return bad(res, 'შეტყობინება ცარიელია');
-    const raw = saveMessage(req.user, { to, chatId, content, image, audio, listingId: listing?.id || null, replyTo: req.body?.reply_to, duration: req.body?.duration });
+    // replying to someone's story: the message shows which story it was about
+    const storyRow = req.body?.story_id && to ? one('SELECT id FROM stories WHERE id = ? AND user_id = ?', num(req.body.story_id), to) : null;
+    const raw = saveMessage(req.user, { to, chatId, content, image, audio, listingId: listing?.id || null, storyId: storyRow?.id || null, replyTo: req.body?.reply_to, duration: req.body?.duration });
     res.json(hydrateMessages([raw], req.user.id)[0]);
   }
 
   // Stores a message and delivers it (socket + push). Used for typed messages and shared posts.
-  function saveMessage(sender, { to = null, chatId = null, content = '', image = null, audio = null, listingId = null, postId = null, replyTo: replyRaw = null, duration: durRaw = null }) {
+  function saveMessage(sender, { to = null, chatId = null, content = '', image = null, audio = null, listingId = null, postId = null, storyId = null, replyTo: replyRaw = null, duration: durRaw = null }) {
     const req = { user: sender, body: { reply_to: replyRaw, duration: durRaw } };
     const duration = audio ? Math.max(0, Math.min(3600, num(req.body?.duration) || 0)) : null;
     // a reply must point to a message in the same conversation
@@ -96,8 +102,8 @@ export function registerChat(api, { bad, shownOnline }) {
       if (!same) replyTo = null;
     }
     const info = run(
-      'INSERT INTO messages (sender_id, receiver_id, chat_id, content, image, audio, duration, type, reply_to_id, post_id, listing_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      req.user.id, to, chatId, content, image, audio, duration, audio ? 'voice' : 'text', replyTo, postId, listingId,
+      'INSERT INTO messages (sender_id, receiver_id, chat_id, content, image, audio, duration, type, reply_to_id, post_id, listing_id, story_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      req.user.id, to, chatId, content, image, audio, duration, audio ? 'voice' : 'text', replyTo, postId, listingId, storyId,
     );
     const raw = one('SELECT * FROM messages WHERE id = ?', info.lastInsertRowid);
     if (chatId) run('UPDATE chat_members SET last_read_id = ? WHERE chat_id = ? AND user_id = ?', raw.id, chatId, req.user.id);

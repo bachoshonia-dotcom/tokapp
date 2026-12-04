@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, media } from '../api';
 import { useApp } from '../auth';
-import { notifLink, notifText, pageCategory, timeAgo } from '../util';
+import { notifLink, notifText, pageCategory, takeParam, timeAgo } from '../util';
 import { ThreeColumn } from '../components/Layout';
 import { Composer, PostCard, PostList } from '../components/Post';
 import { Avatar, Empty, Modal, Spinner } from '../components/ui';
@@ -191,7 +191,7 @@ function CreateGroup({ onClose, onCreated }) {
 
 export function Groups() {
   const [data, setData] = useState(null);
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(() => takeParam('new'));
   const nav = useNavigate();
   useEffect(() => { api('/groups').then(setData); }, []);
   const load = useCallback((qs) => api(`/groups/feed?${qs}`), []);
@@ -234,13 +234,29 @@ export function Group() {
   const [tab, setTab] = useState('posts');
   const [members, setMembers] = useState([]);
   const [inviting, setInviting] = useState(false);
+  const [edit, setEdit] = useState({ name: '', description: '', privacy: 'public' });
+  const { user, showToast } = useApp();
+  const nav = useNavigate();
   const coverRef = useRef();
-  useEffect(() => { api(`/groups/${id}`).then(setG); api(`/groups/${id}/members`).then(setMembers); setTab('posts'); }, [id]);
+  useEffect(() => { api(`/groups/${id}`).then((x) => { setG(x); setEdit({ name: x.name, description: x.description || '', privacy: x.privacy }); }); api(`/groups/${id}/members`).then(setMembers); setTab('posts'); }, [id]);
   const load = useCallback((qs) => api(`/groups/${id}/posts?${qs}`), [id, g?.role]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!g) return <Spinner />;
   const join = async () => { setG(await api(`/groups/${id}/join`, { method: 'POST' })); api(`/groups/${id}/members`).then(setMembers); };
   const leave = async () => { if (confirm(t('დავტოვოთ ჯგუფი?'))) { setG(await api(`/groups/${id}/leave`, { method: 'POST' })); api(`/groups/${id}/members`).then(setMembers); } };
   const canSee = g.privacy === 'public' || g.role;
+  const reloadMembers = () => api(`/groups/${id}/members`).then(setMembers);
+  const setRole = async (m, role) => { await api(`/groups/${id}/members/${m.id}/role`, { method: 'POST', body: { role } }); reloadMembers(); };
+  const removeMember = async (m) => {
+    if (!confirm(t('წავშალოთ {name} ჯგუფიდან?', { name: m.name }))) return;
+    await api(`/groups/${id}/members/${m.id}`, { method: 'DELETE' }); reloadMembers();
+  };
+  const saveGroup = async () => {
+    try { const ng = await api(`/groups/${id}`, { method: 'PUT', body: edit }); setG({ ...g, ...ng }); showToast(t('შენახულია')); } catch (e) { showToast(e.message); }
+  };
+  const deleteGroup = async () => {
+    if (!confirm(t('წავშალოთ ჯგუფი „{name}“ მთლიანად? ყველა პოსტი წაიშლება.', { name: g.name }))) return;
+    await api(`/groups/${id}`, { method: 'DELETE' }); showToast(t('ჯგუფი წაიშალა')); nav('/groups');
+  };
   return (
     <div className="profile-page">
       <section className="profile-header">
@@ -260,7 +276,7 @@ export function Group() {
           </div>
         </div>
         <nav className="tabs profile-tabs">
-          {[['posts', t('დისკუსია')], ['members', t('წევრები')], ['about', t('შესახებ')]].map(([k, l]) => (
+          {[['posts', t('დისკუსია')], ['members', t('წევრები')], ['about', t('შესახებ')], ...(g.role === 'admin' ? [['manage', `⚙️ ${t('მართვა')}`]] : [])].map(([k, l]) => (
             <button key={k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>{l}</button>
           ))}
         </nav>
@@ -278,10 +294,38 @@ export function Group() {
         {tab === 'members' && (
           <main className="wide-col card pad">
             <h3>{t('წევრები ·')} {members.length}</h3>
-            {members.map((m) => <div key={m.id} className="list-row"><Avatar user={m} size={48} /><Link to={`/profile/${m.id}`} className="strong grow">{m.name}</Link>{m.role === 'admin' && <span className="pill">{t('ადმინი')}</span>}</div>)}
+            {members.map((m) => (
+              <div key={m.id} className="list-row">
+                <Avatar user={m} size={48} /><Link to={`/profile/${m.id}`} className="strong grow">{m.name}</Link>
+                {m.id === g.owner_id ? <span className="pill">{t('შემქმნელი')}</span> : m.role === 'admin' && <span className="pill">{t('ადმინი')}</span>}
+                {g.role === 'admin' && m.id !== g.owner_id && m.id !== user.id && (
+                  <>
+                    <button className="btn small-inline" onClick={() => setRole(m, m.role === 'admin' ? 'member' : 'admin')}>{m.role === 'admin' ? t('ადმინობის მოხსნა') : t('ადმინად დანიშვნა')}</button>
+                    <button className="btn small-inline danger-btn" onClick={() => removeMember(m)} aria-label={t('ჯგუფიდან წაშლა')}>✕</button>
+                  </>
+                )}
+              </div>
+            ))}
           </main>
         )}
         {tab === 'about' && <main className="wide-col card pad"><h3>{t('ამ ჯგუფის შესახებ')}</h3><p>{g.description}</p><p className="muted">{g.privacy === 'private' ? t('🔒 მხოლოდ წევრებს შეუძლიათ პოსტების ნახვა.') : t('🌐 ნებისმიერს შეუძლია ნახოს წევრები და პოსტები.')}</p></main>}
+        {tab === 'manage' && g.role === 'admin' && (
+          <main className="wide-col card pad col gap">
+            <h3>⚙️ {t('ჯგუფის მართვა')}</h3>
+            <label className="field"><span>{t('ჯგუფის სახელი')}</span><input value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} maxLength={80} /></label>
+            <label className="field"><span>{t('აღწერა')}</span><textarea rows={3} value={edit.description} onChange={(e) => setEdit({ ...edit, description: e.target.value })} /></label>
+            <label className="field"><span>{t('ხილვადობა')}</span>
+              <select value={edit.privacy} onChange={(e) => setEdit({ ...edit, privacy: e.target.value })}>
+                <option value="public">{t('🌐 საჯარო — ყველას შეუძლია პოსტების ნახვა')}</option>
+                <option value="private">{t('🔒 დახურული — მხოლოდ წევრები')}</option>
+              </select>
+            </label>
+            <div className="row gap wrap">
+              <button className="btn primary" onClick={saveGroup}>{t('შენახვა')}</button>
+              {g.owner_id === user.id && <button className="btn danger-btn" onClick={deleteGroup}>🗑️ {t('ჯგუფის წაშლა')}</button>}
+            </div>
+          </main>
+        )}
       </div>
       {inviting && <InviteDialog groupId={g.id} members={members} onClose={() => setInviting(false)} />}
     </div>

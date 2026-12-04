@@ -8,6 +8,7 @@ import { useCalls } from '../calls';
 import { CallLog, messagePreview, VoicePlayer, VoiceRecorder } from '../components/Voice';
 import { t } from '../i18n';
 import { plainText } from '../components/Rich';
+import { STORY_FILTERS } from '../components/Stories';
 import { formatPrice } from '../util';
 
 const QUICK = ['❤️', '😆', '😮', '😢', '😡', '👍'];
@@ -96,6 +97,17 @@ function Message({ m, mine, isGroup, showAvatar, showName, onAction, onReact, on
             : m.type === 'call' ? <CallLog msg={m} mine={mine} onCallBack={onCallBack} />
               : m.type === 'voice' ? <VoicePlayer msg={m} mine={mine} />
                 : <>
+                  {m.story && (
+                    <span className="msg-story-wrap">
+                      <span className="msg-story-label">↩️ {mine ? t('უპასუხეთ სთორის') : t('უპასუხა თქვენს სთორის')}</span>
+                      {m.story.expired ? <span className="msg-card muted small">{t('სთორი აღარ არის ხელმისაწვდომი')}</span> : (
+                        <span className="msg-story" style={{ background: m.story.background }}>
+                          {m.story.image && <img src={media(m.story.image)} alt="" style={{ filter: STORY_FILTERS[m.story.filter] || 'none' }} />}
+                          {!m.story.image && m.story.text}
+                        </span>
+                      )}
+                    </span>
+                  )}
                   {m.post && <PostCardMini post={m.post} />}
                   {m.listing && <ListingCardMini listing={m.listing} />}
                   {m.image && <img src={media(m.image)} alt="" className="msg-img" />}

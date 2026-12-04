@@ -32,8 +32,10 @@ export default function Friends() {
   const [requests, setRequests] = useState([]);
   const [suggestions, setSuggestions] = useState([]);
   const [friends, setFriends] = useState([]);
+  const [sent, setSent] = useState([]);
   useEffect(() => {
     api('/friends/requests').then(setRequests);
+    api('/friends/requests/sent').then(setSent).catch(() => {});
     api('/friends/suggestions').then(setSuggestions);
     api('/friends').then(setFriends);
   }, []);
@@ -44,6 +46,7 @@ export default function Friends() {
         <div className="row between wrap gap"><h2>{t('მეგობრები')}</h2><InviteButton /></div>
         <div className="tabs">
           <button className={tab === 'requests' ? 'active' : ''} onClick={() => setTab('requests')}>{t('მოთხოვნები')} {requests.length > 0 && <b className="badge static">{requests.length}</b>}</button>
+          <button className={tab === 'sent' ? 'active' : ''} onClick={() => setTab('sent')}>{t('გაგზავნილი')} {sent.length > 0 && <span className="muted">{sent.length}</span>}</button>
           <button className={tab === 'suggestions' ? 'active' : ''} onClick={() => setTab('suggestions')}>{t('შეიძლება იცნობდეთ')}</button>
           <button className={tab === 'all' ? 'active' : ''} onClick={() => setTab('all')}>{t('ყველა მეგობარი')}</button>
         </div>
@@ -52,6 +55,12 @@ export default function Friends() {
         <div className="tile-grid">
           {requests.length === 0 && <p className="muted">{t('ახალი მოთხოვნები არ არის')}</p>}
           {requests.map((r) => <Tile key={r.id} person={r.user} status="request_received" sub={mutual(r.mutualCount)} />)}
+        </div>
+      )}
+      {tab === 'sent' && (
+        <div className="tile-grid">
+          {sent.length === 0 && <p className="muted">{t('გაგზავნილი მოთხოვნები არ არის')}</p>}
+          {sent.map((r) => <Tile key={r.id} person={r.user} status="request_sent" sub={t('მოთხოვნა გაგზავნილია')} />)}
         </div>
       )}
       {tab === 'suggestions' && (

@@ -20,6 +20,7 @@ import { registerSocial, afterPostSaved, afterCommentSaved, parsePoll, savePoll 
 import { registerPages } from './pages.js';
 import { markVisitor, registerVisitors } from './visitors.js';
 import { registerTestUsers } from './testusers.js';
+import { registerExtras, savePostImages, mutedIds, hiddenPostIds } from './extras.js';
 import { deleteAccount } from './account.js';
 import { aboutFor, registerProfile } from './profile.js';
 import crypto from 'node:crypto';
@@ -81,7 +82,7 @@ api.post('/auth/register', (req, res) => {
   const normalized = email.trim().toLowerCase();
   if (one('SELECT 1 FROM users WHERE email = ?', normalized)) return bad(res, 'ეს ელ-ფოსტა უკვე დარეგისტრირებულია');
   const info = run(
-    `INSERT INTO users (name, email, password_hash, language, terms_accepted_at) VALUES (?, ?, ?, ?, datetime('now'))`,
+    `INSERT INTO users (name, email, password_hash, language, terms_accepted_at, onboarded) VALUES (?, ?, ?, ?, datetime('now'), 0)`,
     name.trim(), normalized, bcrypt.hashSync(password, 10), normLang(language || req.lang),
   );
   const user = one('SELECT * FROM users WHERE id = ?', info.lastInsertRowid);
@@ -377,37 +378,49 @@ api.delete('/friends/:id', auth, (req, res) => {
 });
 
 // ---------- Posts / feed ----------
-api.get('/feed', auth, (req, res) => {
-  const me = req.user.id;
-  const before = num(req.query.before) || Number.MAX_SAFE_INTEGER;
+// Like Facebook: everyone's public posts, friends' "friends" posts, your own,
+// posts of your groups and of public groups. "Only me" stays private.
+// Hidden posts and friends you unfollowed are left out. videoOnly = the Watch page.
+function feedRows(me, before, { videoOnly = false } = {}) {
   const friends = friendIds(me);
   const groupIds = all('SELECT group_id FROM group_members WHERE user_id = ?', me).map((r) => r.group_id);
-  const hidden = blockedIds(me); // blocked either way, or suspended by an admin
+  const hidden = [...blockedIds(me), ...mutedIds(me)]; // blocked either way, suspended, or unfollowed
+  const hiddenPosts = hiddenPostIds(me);
   const ph = (a) => a.map(() => '?').join(',') || 'NULL';
-  // Like Facebook: everyone's public posts, friends' "friends" posts, your own,
-  // posts of your groups and of public groups. "Only me" stays private.
-  const rows = all(
+  const notIn = (a) => a.map(() => '?').join(',') || '-1';
+  return all(
     `SELECT p.* FROM posts p LEFT JOIN groups g ON g.id = p.group_id
-     WHERE p.id < ? AND p.user_id NOT IN (${hidden.map(() => '?').join(',') || '-1'}) AND (
+     WHERE p.id < ? AND p.user_id NOT IN (${notIn(hidden)}) AND p.id NOT IN (${notIn(hiddenPosts)})
+     ${videoOnly ? `AND (p.video IS NOT NULL OR p.link_preview LIKE '%"embed":%')` : ''} AND (
         (p.group_id IS NULL AND p.user_id = ?)
         OR (p.group_id IS NULL AND p.privacy = 'public')
         OR (p.group_id IS NULL AND p.page_id IS NULL AND p.privacy = 'friends' AND p.user_id IN (${ph(friends)}))
         OR (p.group_id IN (${ph(groupIds)}))
         OR (p.group_id IS NOT NULL AND g.privacy = 'public')
      ) ORDER BY p.id DESC LIMIT ?`,
-    before, ...hidden, me, ...friends, ...groupIds, PAGE,
+    before, ...hidden, ...hiddenPosts, me, ...friends, ...groupIds, PAGE,
   );
-  res.json(hydratePosts(rows, me));
+}
+
+api.get('/feed', auth, (req, res) => {
+  res.json(hydratePosts(feedRows(req.user.id, num(req.query.before) || Number.MAX_SAFE_INTEGER), req.user.id));
 });
 
-api.post('/posts', auth, upload.fields([{ name: 'image', maxCount: 1 }, { name: 'video', maxCount: 1 }]), async (req, res) => {
+// Watch: only posts with a video (uploaded, YouTube or TikTok)
+api.get('/watch', auth, (req, res) => {
+  res.json(hydratePosts(feedRows(req.user.id, num(req.query.before) || Number.MAX_SAFE_INTEGER, { videoOnly: true }), req.user.id));
+});
+
+api.post('/posts', auth, upload.fields([{ name: 'image', maxCount: 10 }, { name: 'video', maxCount: 1 }]), async (req, res) => {
   const { content = '', privacy = 'public', feeling = null, group_id = null, page_id = null } = req.body || {};
-  const image = fileUrl(req.files?.image?.[0]);
+  const images = (req.files?.image || []).map(fileUrl);
+  const image = images[0] || null;
+  const location = String(req.body?.location || '').trim().slice(0, 120) || null;
   const video = fileUrl(req.files?.video?.[0]);
   const poll = parsePoll(req.body?.poll);
   if (poll.error) return bad(res, poll.error);
   if (poll.options && !content.trim()) return bad(res, 'დაწერეთ გამოკითხვის კითხვა');
-  if (!content.trim() && !image && !video) return bad(res, 'პოსტი ცარიელია');
+  if (!content.trim() && !image && !video && !location) return bad(res, 'პოსტი ცარიელია');
   const gid = group_id ? num(group_id) : null;
   if (gid && !one('SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?', gid, req.user.id)) {
     return bad(res, 'ჯერ შეუერთდით ჯგუფს', 403);
@@ -417,9 +430,10 @@ api.post('/posts', auth, upload.fields([{ name: 'image', maxCount: 1 }, { name: 
   if (pid && !one('SELECT 1 FROM pages WHERE id = ? AND owner_id = ?', pid, req.user.id)) return bad(res, 'არ გაქვთ უფლება', 403);
   const p = pid ? 'public' : ['public', 'friends', 'only_me'].includes(privacy) ? privacy : 'public';
   const info = run(
-    'INSERT INTO posts (user_id, content, image, video, feeling, privacy, group_id, page_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-    req.user.id, content.trim(), image, video, feeling || null, p, gid, pid,
+    'INSERT INTO posts (user_id, content, image, video, feeling, privacy, group_id, page_id, location) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    req.user.id, content.trim(), image, video, feeling || null, p, gid, pid, location,
   );
+  if (images.length > 1) savePostImages(info.lastInsertRowid, images);
   savePoll(info.lastInsertRowid, poll.options);
   await afterPostSaved(one('SELECT * FROM posts WHERE id = ?', info.lastInsertRowid), req.user.id);
   const post = one('SELECT * FROM posts WHERE id = ?', info.lastInsertRowid);
@@ -552,7 +566,9 @@ api.get('/saved', auth, (req, res) => {
 
 // ---------- Stories ----------
 api.get('/stories', auth, (req, res) => {
-  const ids = [req.user.id, ...friendIds(req.user.id)];
+  const hiddenIds = new Set(blockedIds(req.user.id));
+  const followed = all('SELECT followee_id AS id FROM follows WHERE follower_id = ?', req.user.id).map((r) => r.id);
+  const ids = [...new Set([req.user.id, ...friendIds(req.user.id), ...followed])].filter((i) => !hiddenIds.has(i));
   const rows = all(
     `SELECT * FROM stories WHERE created_at > datetime('now', '-1 day')
      AND user_id IN (${ids.map(() => '?').join(',')}) ORDER BY id ASC`, ...ids,
@@ -560,7 +576,11 @@ api.get('/stories', auth, (req, res) => {
   const byUser = new Map();
   for (const s of rows) {
     if (!byUser.has(s.user_id)) byUser.set(s.user_id, { user: brief(one('SELECT * FROM users WHERE id = ?', s.user_id)), stories: [] });
-    byUser.get(s.user_id).stories.push(s);
+    const myR = one('SELECT emoji FROM story_reactions WHERE story_id = ? AND user_id = ?', s.id, req.user.id);
+    byUser.get(s.user_id).stories.push({
+      ...s, myReaction: myR?.emoji || null,
+      reactionCount: s.user_id === req.user.id ? one('SELECT COUNT(*) AS c FROM story_reactions WHERE story_id = ?', s.id).c : undefined,
+    });
   }
   const list = [...byUser.values()];
   list.sort((a, b) => (a.user.id === req.user.id ? -1 : b.user.id === req.user.id ? 1 : 0));
@@ -571,8 +591,9 @@ api.post('/stories', auth, upload.single('image'), (req, res) => {
   const image = fileUrl(req.file);
   const text = (req.body?.text || '').trim();
   if (!image && !text) return bad(res, 'ისტორია ცარიელია');
-  const info = run('INSERT INTO stories (user_id, image, text, background) VALUES (?, ?, ?, ?)',
-    req.user.id, image, text, req.body?.background || '#6d28d9');
+  const FILTERS = ['', 'warm', 'cool', 'bw', 'vintage', 'vivid', 'fade'];
+  const info = run('INSERT INTO stories (user_id, image, text, background, filter) VALUES (?, ?, ?, ?, ?)',
+    req.user.id, image, text, req.body?.background || '#6d28d9', FILTERS.includes(req.body?.filter) ? req.body.filter : '');
   res.json(one('SELECT * FROM stories WHERE id = ?', info.lastInsertRowid));
 });
 
@@ -591,6 +612,7 @@ registerSocial(api, { bad });
 registerPages(api, { bad, PAGE });
 registerVisitors(api);
 registerTestUsers(api, { bad });
+registerExtras(api, { bad });
 
 // ---------- Messenger (1:1 and group chats) ----------
 registerChat(api, { bad, shownOnline });

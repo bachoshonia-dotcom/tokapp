@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, media } from '../api';
 import { useApp } from '../auth';
-import { formatPrice, LISTING_CATEGORIES, listingCategory, timeAgo } from '../util';
+import { formatPrice, LISTING_CATEGORIES, listingCategory, takeParam, timeAgo } from '../util';
 import { Avatar, Empty, Modal, Spinner } from '../components/ui';
 import ReportDialog from '../components/Report';
 import { t } from '../i18n';
@@ -89,7 +89,7 @@ export function Marketplace() {
   const [more, setMore] = useState(false);
   const [q, setQ] = useState(params.get('q') || '');
   const [showFilters, setShowFilters] = useState(false);
-  const [selling, setSelling] = useState(false);
+  const [selling, setSelling] = useState(() => takeParam('sell'));
   const mine = params.get('tab') === 'mine';
   const qs = params.toString();
   const query = (offset) => {

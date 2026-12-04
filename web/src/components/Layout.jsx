@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Fragment, useEffect, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from '../auth';
 import { api } from '../api';
 import { enablePush, pushState } from '../push';
@@ -7,6 +7,75 @@ import { Avatar, Icon } from './ui';
 import { t } from '../i18n';
 import InviteButton from './InviteButton';
 import { CONTACT_EMAIL } from '../legal/config';
+import ChatDock, { openChat, wideScreen } from './ChatDock';
+import { media } from '../api';
+import { notifLink, notifText, timeAgo } from '../util';
+
+// ➕ menu: create a post, story, event, page, group or listing from anywhere
+function CreateMenu() {
+  const [open, setOpen] = useState(false);
+  const nav = useNavigate();
+  // fresh: remount the page so its create form opens even if we're already on it
+  const go = (to) => { setOpen(false); nav(to, { state: { fresh: Date.now() } }); };
+  const items = [
+    ['/?compose=1', '📝', t('პოსტი')], ['/?story=1', '📖', t('ისტორია')], ['/watch?compose=1', '🎬', t('ვიდეო')],
+    ['/events?new=1', '📅', t('ღონისძიება')], ['/pages?new=1', '🏳️', t('გვერდი')], ['/groups?new=1', '🫂', t('ჯგუფი')], ['/marketplace?sell=1', '🛍️', t('განცხადება')],
+  ];
+  return (
+    <div className="menu-wrap">
+      <button className="round-btn create-btn" onClick={() => setOpen((o) => !o)} aria-label={t('შექმნა')} title={t('შექმნა')} aria-expanded={open}>＋</button>
+      {open && (
+        <div className="dropdown card right create-menu" onMouseLeave={() => setOpen(false)}>
+          <h4>{t('შექმნა')}</h4>
+          {items.map(([to, icon, label]) => <button key={to} className="dropdown-item" onClick={() => go(to)}><span className="create-icon">{icon}</span>{label}</button>)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// 🔔: a dropdown with the latest notifications on wide screens, the full page on phones
+function NotifBell() {
+  const { unreadNotifs, setUnreadNotifs } = useApp();
+  const [open, setOpen] = useState(false);
+  const [list, setList] = useState(null);
+  const nav = useNavigate();
+  const toggle = (e) => {
+    if (!window.matchMedia('(min-width: 700px)').matches) return; // phones: plain link
+    e.preventDefault();
+    if (!open) api('/notifications').then((l) => setList(l.slice(0, 12))).catch(() => setList([]));
+    setOpen((o) => !o);
+  };
+  const openOne = (n) => {
+    if (!n.read) { api('/notifications/read', { method: 'POST', body: { id: n.id } }); setUnreadNotifs((c) => Math.max(0, c - 1)); }
+    setOpen(false); nav(notifLink(n));
+  };
+  const markAll = async () => {
+    await api('/notifications/read', { method: 'POST', body: {} });
+    setList((l) => l?.map((n) => ({ ...n, read: 1 }))); setUnreadNotifs(0);
+  };
+  return (
+    <div className="menu-wrap">
+      <NavLink to="/notifications" className="round-btn" aria-label={t('შეტყობინებები')} onClick={toggle}>
+        <Icon name="bell" size={20} />{unreadNotifs > 0 && <b className="badge">{unreadNotifs > 99 ? '99+' : unreadNotifs}</b>}
+      </NavLink>
+      {open && (
+        <div className="dropdown card right notif-drop" onMouseLeave={() => setOpen(false)}>
+          <div className="row between"><h3>{t('შეტყობინებები')}</h3><button className="linkish small" onClick={markAll}>{t('ყველას წაკითხულად მონიშვნა')}</button></div>
+          {list === null ? <p className="muted small pad">{t('იტვირთება…')}</p> : list.length === 0 ? <p className="muted pad">{t('შეტყობინებები არ არის')}</p>
+            : list.map((n) => (
+              <button key={n.id} className={`list-row notif ${n.read ? '' : 'unread'}`} onClick={() => openOne(n)}>
+                <Avatar user={n.actor} size={44} link={false} />
+                <div className="grow"><div><strong>{n.actor?.name}</strong> {notifText(n.type)}</div><div className={`small ${n.read ? 'muted' : 'accent'}`}>{timeAgo(n.created_at)}</div></div>
+                {!n.read && <i className="unread-dot" />}
+              </button>
+            ))}
+          <Link to="/notifications" className="btn block" onClick={() => setOpen(false)}>{t('ყველას ნახვა')}</Link>
+        </div>
+      )}
+    </div>
+  );
+}
 
 function TopBar() {
   const { user, unreadNotifs, unreadMessages, logout, showToast } = useApp();
@@ -29,17 +98,17 @@ function TopBar() {
       <nav className="topbar-center">
         <NavLink to="/" end title={t('მთავარი')}><Icon name="home" size={26} /></NavLink>
         <NavLink to="/friends" title={t('მეგობრები')}><Icon name="friends" size={26} /></NavLink>
+        <NavLink to="/watch" title={t('ვიდეოები')}><Icon name="play" size={26} /></NavLink>
         <NavLink to="/groups" title={t('ჯგუფები')}><Icon name="groups" size={26} /></NavLink>
         <NavLink to="/marketplace" title={t('მარკეტი')}><Icon name="shop" size={26} /></NavLink>
       </nav>
       <div className="topbar-right">
         <Link to="/search" className="round-btn only-mobile" aria-label={t('ძებნა')}><Icon name="search" size={20} /></Link>
+        <CreateMenu />
         <NavLink to="/messages" className="round-btn" aria-label={t('მესენჯერი')}>
           <Icon name="chat" size={20} />{unreadMessages > 0 && <b className="badge">{unreadMessages}</b>}
         </NavLink>
-        <NavLink to="/notifications" className="round-btn" aria-label={t('შეტყობინებები')}>
-          <Icon name="bell" size={20} />{unreadNotifs > 0 && <b className="badge">{unreadNotifs > 99 ? '99+' : unreadNotifs}</b>}
-        </NavLink>
+        <NotifBell />
         <div className="menu-wrap">
           <button className="avatar-btn" onClick={() => setMenu((m) => !m)} aria-label={t('ანგარიში')}>
             <Avatar user={user} size={40} link={false} />
@@ -66,6 +135,8 @@ export function LeftNav() {
   const { user } = useApp();
   const items = [
     ['/friends', '👥', t('მეგობრები')],
+    ['/memories', '🕰️', t('მოგონებები')],
+    ['/watch', '🎬', t('ვიდეოები')],
     ['/groups', '🫂', t('ჯგუფები')],
     ['/marketplace', '🛍️', t('მარკეტი')],
     ['/events', '📅', t('ღონისძიებები')],
@@ -88,20 +159,69 @@ export function LeftNav() {
   );
 }
 
+// Right column: sponsored, birthdays, contacts (online first), group chats
 function Contacts() {
   const { online } = useApp();
   const [friends, setFriends] = useState([]);
-  useEffect(() => { api('/friends').then(setFriends).catch(() => {}); }, []);
+  const [birthdays, setBirthdays] = useState(null);
+  const [sponsored, setSponsored] = useState([]);
+  const [chats, setChats] = useState([]);
+  useEffect(() => {
+    api('/friends').then(setFriends).catch(() => {});
+    api('/birthdays').then(setBirthdays).catch(() => {});
+    api('/sponsored').then(setSponsored).catch(() => {});
+    api('/chats/mine').then(setChats).catch(() => {});
+  }, []);
   const sorted = [...friends].sort((a, b) => online.has(b.id) - online.has(a.id));
+  const chat = (e, f) => { if (wideScreen()) { e.preventDefault(); openChat(f); } };
   return (
     <aside className="contacts">
-      <h4>{t('კონტაქტები')}</h4>
-      {sorted.length === 0 && <p className="muted small">{t('ჯერ მეგობრები არ გყავთ')}</p>}
-      {sorted.map((f) => (
-        <Link key={f.id} to={`/messages/${f.id}`} className="side-item">
-          <Avatar user={f} size={36} online={online.has(f.id)} link={false} /><span>{f.name}</span>
-        </Link>
-      ))}
+      {sponsored.length > 0 && (
+        <section className="rc-section">
+          <h4>{t('სპონსორი')}</h4>
+          {sponsored.map((sp) => {
+            const inner = <>{sp.image && <img src={media(sp.image)} alt="" />}<span><strong>{sp.title}</strong>{sp.text && <span className="small muted">{sp.text}</span>}</span></>;
+            return sp.url?.startsWith('/') ? <Link key={sp.id} to={sp.url} className="sponsored">{inner}</Link>
+              : <a key={sp.id} href={sp.url || '#'} target="_blank" rel="noopener noreferrer sponsored" className="sponsored">{inner}</a>;
+          })}
+        </section>
+      )}
+      {birthdays && (birthdays.today.length > 0 || birthdays.upcoming.length > 0) && (
+        <section className="rc-section">
+          <h4>{t('დაბადების დღეები')}</h4>
+          {birthdays.today.length > 0 && (
+            <Link to={`/profile/${birthdays.today[0].id}`} className="birthday-row">
+              <span className="bd-icon">🎁</span>
+              <span>{birthdays.today.length === 1 ? t('დღეს {name}-ის დაბადების დღეა', { name: birthdays.today[0].name })
+                : t('დღეს {name}-ის და კიდევ {n} მეგობრის დაბადების დღეა', { name: birthdays.today[0].name, n: birthdays.today.length - 1 })}</span>
+            </Link>
+          )}
+          {birthdays.upcoming.slice(0, 3).map((b) => (
+            <Link key={b.id} to={`/profile/${b.id}`} className="birthday-row small">
+              <Avatar user={b} size={28} link={false} /><span>{b.name} · {b.days === 1 ? t('ხვალ') : t('{n} დღეში', { n: b.days })}</span>
+            </Link>
+          ))}
+        </section>
+      )}
+      <section className="rc-section">
+        <h4>{t('კონტაქტები')}</h4>
+        {sorted.length === 0 && <p className="muted small">{t('ჯერ მეგობრები არ გყავთ')}</p>}
+        {sorted.map((f) => (
+          <Link key={f.id} to={`/messages/${f.id}`} className="side-item" onClick={(e) => chat(e, f)}>
+            <Avatar user={f} size={36} online={online.has(f.id)} link={false} /><span>{f.name}</span>
+          </Link>
+        ))}
+      </section>
+      {chats.length > 0 && (
+        <section className="rc-section">
+          <h4>{t('ჯგუფური საუბრები')}</h4>
+          {chats.map((c) => (
+            <Link key={c.id} to={`/messages/g/${c.id}`} className="side-item">
+              <span className="avatar" style={{ width: 36, height: 36, background: 'var(--accent-soft)', color: 'var(--accent)', fontSize: 16 }}>👥</span><span className="ellipsis">{c.name}</span>
+            </Link>
+          ))}
+        </section>
+      )}
     </aside>
   );
 }
@@ -121,11 +241,13 @@ function BottomNav() {
 
 export default function Layout() {
   const { toast } = useApp();
+  const location = useLocation();
   return (
     <>
       <TopBar />
-      <Outlet />
+      <Fragment key={location.state?.fresh ?? 'page'}><Outlet /></Fragment>
       <BottomNav />
+      <ChatDock />
       {toast && <div className="toast card" role="status">{toast}</div>}
     </>
   );

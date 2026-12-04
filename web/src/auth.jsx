@@ -82,11 +82,17 @@ export function AppProvider({ children }) {
     const r = await api('/auth/register', { method: 'POST', body: { name, email, password, language: getLang(), accept_terms: acceptTerms, visitor_id: visitorId() } });
     setToken(r.token); setUser(r.user);
   };
+  // Google: the browser gets a signed token from Google, the server checks it
+  const googleLogin = async (credential) => {
+    const r = await api('/auth/google', { method: 'POST', body: { credential, language: getLang(), visitor_id: visitorId() } });
+    setToken(r.token); setUser(r.user);
+    if (!r.created && r.user.language && !langPicked()) setLang(r.user.language, { picked: false });
+  };
   const logout = async () => { await disablePush({ remember: false }).catch(() => {}); setToken(null); setUser(null); };
 
   return (
     <Ctx.Provider value={{
-      user, setUser, loading, login, register, logout, socket, online,
+      user, setUser, loading, login, register, googleLogin, logout, socket, online,
       unreadNotifs, setUnreadNotifs, unreadMessages, refreshCounts, toast, showToast,
     }}>
       {children}

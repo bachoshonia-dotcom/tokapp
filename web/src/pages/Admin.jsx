@@ -385,7 +385,7 @@ function TestUsers() {
         <label className="field"><span>{t('რაოდენობა')}</span><input type="number" min="1" max="300" value={count} onChange={(e) => setCount(e.target.value)} /></label>
         <label className="field"><span>{t('პაროლი ყველასთვის')}</span><input value={password} onChange={(e) => setPassword(e.target.value)} minLength={6} required /></label>
         <label className="row gap small"><input type="checkbox" checked={friends} onChange={(e) => setFriends(e.target.checked)} /> {t('ერთმანეთს დაუმეგობრდნენ')}</label>
-        <label className="row gap small"><input type="checkbox" checked={posts} onChange={(e) => setPosts(e.target.checked)} /> {t('რამდენიმე პოსტი დაწერონ (ყველას ფიდში გამოჩნდება)')}</label>
+        <label className="row gap small"><input type="checkbox" checked={posts} onChange={(e) => setPosts(e.target.checked)} /> {t('დემო კონტენტი: 5 ჯგუფი, 20 პოსტი, 8 სთორი (ყველას ფიდში გამოჩნდება)')}</label>
         <button className="btn primary" disabled={busy}>{busy ? t('მიმდინარეობს...') : `➕ ${t('შექმნა')}`}</button>
       </form>
       {list && list.length > 0 && (
@@ -395,6 +395,40 @@ function TestUsers() {
           <button className="btn danger-btn" disabled={busy} onClick={removeAll}>🗑️ {t('ყველას წაშლა')}</button>
         </div>
       )}
+    </section>
+  );
+}
+
+// "Sponsored" cards in the right column: your own promos or partners' ads.
+function Sponsored() {
+  const { showToast } = useApp();
+  const [list, setList] = useState([]);
+  const [f, setF] = useState({ title: '', text: '', url: '' });
+  const [img, setImg] = useState(null);
+  useEffect(() => { api('/admin/sponsored').then(setList).catch(() => {}); }, []);
+  const add = async (e) => {
+    e.preventDefault();
+    try { setList(await api('/admin/sponsored', { method: 'POST', form: { ...f, image: img } })); setF({ title: '', text: '', url: '' }); setImg(null); e.target.reset(); showToast(t('დაემატა')); } catch (err) { showToast(err.message); }
+  };
+  return (
+    <section className="card pad sponsored-admin">
+      <h3>📣 {t('სპონსორი (რეკლამა მარჯვენა სვეტში)')}</h3>
+      <p className="muted small">{t('აქ დამატებული ბარათები ჩანს მთავარ გვერდზე, მარჯვნივ, „სპონსორი“ სათაურით. გამოიყენეთ საკუთარი გვერდების, მარკეტის ან პარტნიორების რეკლამისთვის.')}</p>
+      <form className="test-form" onSubmit={add}>
+        <label className="field"><span>{t('სათაური')}</span><input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} maxLength={80} required /></label>
+        <label className="field"><span>{t('ტექსტი')}</span><input value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} maxLength={200} /></label>
+        <label className="field"><span>{t('ბმული')}</span><input value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} placeholder="https://… / /marketplace" /></label>
+        <label className="field"><span>{t('სურათი')}</span><input type="file" accept="image/*" onChange={(e) => setImg(e.target.files?.[0] || null)} /></label>
+        <button className="btn primary">➕ {t('დამატება')}</button>
+      </form>
+      {list.map((sp) => (
+        <div key={sp.id} className="list-row">
+          {sp.image && <img src={media(sp.image)} alt="" className="sp-thumb" />}
+          <div className="grow"><strong>{sp.title}</strong><div className="small muted ellipsis">{sp.text} {sp.url && `· ${sp.url}`}</div></div>
+          <button className="btn small-inline" onClick={async () => setList(await api(`/admin/sponsored/${sp.id}/toggle`, { method: 'POST' }))}>{sp.active ? `⏸ ${t('გამორთვა')}` : `▶ ${t('ჩართვა')}`}</button>
+          <button className="btn small-inline danger-btn" onClick={async () => { if (confirm(t('წავშალოთ?'))) setList(await api(`/admin/sponsored/${sp.id}`, { method: 'DELETE' })); }} aria-label={t('წაშლა')}>✕</button>
+        </div>
+      ))}
     </section>
   );
 }
@@ -422,6 +456,7 @@ function Overview({ goReports, goOnline }) {
       <Visitors />
       <Growth />
       <Storage s={s.storage} />
+      <Sponsored />
       <TestUsers />
       <Backup storage={s.storage} />
       <Restore />

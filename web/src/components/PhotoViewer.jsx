@@ -8,7 +8,11 @@ import { useApp } from '../auth';
 import { REACTIONS } from '../util';
 import { t } from '../i18n';
 
-export default function PhotoViewer({ src, post: initialPost, loadPost, onClose }) {
+export default function PhotoViewer({ src, images, start = 0, post: initialPost, loadPost, onClose }) {
+  const list = images?.length ? images : [src];
+  const [idx, setIdx] = useState(Math.min(start, list.length - 1));
+  const touchX = useRef(null);
+  const go = (d) => setIdx((i) => (i + d + list.length) % list.length);
   const { showToast } = useApp();
   const [post, setPost] = useState(initialPost || null);
   const [picker, setPicker] = useState(false);
@@ -16,7 +20,11 @@ export default function PhotoViewer({ src, post: initialPost, loadPost, onClose 
   const hold = useRef();
   useEffect(() => { if (!initialPost && loadPost) loadPost().then(setPost).catch(() => {}); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && onClose();
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+      if (e.key === 'ArrowRight' && list.length > 1) setIdx((i) => (i + 1) % list.length);
+      if (e.key === 'ArrowLeft' && list.length > 1) setIdx((i) => (i - 1 + list.length) % list.length);
+    };
     window.addEventListener('keydown', onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -34,7 +42,14 @@ export default function PhotoViewer({ src, post: initialPost, loadPost, onClose 
     <div className="viewer" role="dialog" aria-label={t('ფოტო')} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <button className="viewer-close" onClick={onClose} aria-label={t('დახურვა')}>✕</button>
       <div className={`viewer-stage ${zoom ? 'zoom' : ''}`} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-        <img src={media(src)} alt="" onClick={() => setZoom((z) => !z)} />
+        <img src={media(list[idx])} alt="" onClick={() => setZoom((z) => !z)}
+          onTouchStart={(e) => { touchX.current = e.touches[0].clientX; }}
+          onTouchEnd={(e) => { const dx = e.changedTouches[0].clientX - (touchX.current ?? 0); if (list.length > 1 && Math.abs(dx) > 50) go(dx < 0 ? 1 : -1); }} />
+        {list.length > 1 && <>
+          <button className="viewer-nav prev" onClick={() => go(-1)} aria-label={t('წინა')}>‹</button>
+          <button className="viewer-nav next" onClick={() => go(1)} aria-label={t('შემდეგი')}>›</button>
+          <span className="viewer-count">{idx + 1} / {list.length}</span>
+        </>}
       </div>
       {post && (
         <div className="viewer-bar">

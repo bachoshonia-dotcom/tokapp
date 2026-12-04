@@ -53,6 +53,8 @@ const NOTIF = {
   event_going: 'მოდის თქვენს ღონისძიებაზე',
   event_interested: 'დაინტერესდა თქვენი ღონისძიებით',
   event_invite: 'მოგიწვიათ ღონისძიებაზე',
+  follow: 'გამოგიწერათ',
+  story_reaction: 'რეაგირება მოახდინა თქვენს სთორიზე',
 };
 export const notifText = (type) => (NOTIF[type] ? t(NOTIF[type]) : type);
 
@@ -92,4 +94,13 @@ export function formatWhen(iso, opts = {}) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
   return d.toLocaleString(locale(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', ...opts });
+}
+
+// Reads a one-time flag from the address (e.g. ?compose=1) and removes it, so a reload doesn't repeat it.
+export function takeParam(name) {
+  const u = new URL(window.location.href);
+  if (!u.searchParams.has(name)) return false;
+  u.searchParams.delete(name);
+  window.history.replaceState(window.history.state, '', u.pathname + u.search + u.hash);
+  return true;
 }

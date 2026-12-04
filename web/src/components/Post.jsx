@@ -34,6 +34,22 @@ function AuthorName({ post }) {
   return <Link to={`/profile/${post.author.id}`} className="strong">{post.author.name}</Link>;
 }
 
+// 1–10 photos in a Facebook-style grid; the 5th and later show as "+N" on the 4th tile.
+export function PhotoGrid({ images, onOpen }) {
+  const shown = images.slice(0, 4);
+  const extra = images.length - shown.length;
+  return (
+    <div className={`photo-grid n${Math.min(images.length, 4)}`}>
+      {shown.map((u, i) => (
+        <button key={u + i} type="button" className="pg-cell" onClick={() => onOpen?.(i)} aria-label={t('ფოტო')}>
+          <img src={media(u)} alt="" loading="lazy" />
+          {i === 3 && extra > 0 && <span className="pg-more">+{extra}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function Poll({ post, onChange }) {
   const { user, showToast } = useApp();
   const poll = post.poll;
@@ -78,43 +94,53 @@ function PollEditor({ options, setOptions }) {
 // Posts the server writes itself (stored in Georgian) are shown in the reader's language.
 const AUTO_POSTS = ['განაახლა პროფილის სურათი', 'განაახლა ქავერ ფოტო'];
 
-export function Composer({ onPost, groupId, page, placeholder }) {
+export function Composer({ onPost, groupId, page, placeholder, autoOpen, videoFirst }) {
   const { user, showToast } = useApp();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!!autoOpen);
   const [content, setContent] = useState('');
   const [mentions, setMentions] = useState([]);
   const [poll, setPoll] = useState(null); // null or list of option texts
-  const [file, setFile] = useState(null);
+  const [files, setFiles] = useState([]); // up to 10 photos, or one video
+  const [location, setLocation] = useState(null); // null = no check-in; '' = typing
   const [privacy, setPrivacy] = useState(user.default_privacy || 'public');
   const [feeling, setFeeling] = useState('');
   const [busy, setBusy] = useState(false);
   const fileRef = useRef();
-  const [preview, setPreview] = useState(null);
+  const [previews, setPreviews] = useState([]);
+  const file = files[0] || null;
   const isVideo = !!file?.type.startsWith('video/');
-  const fetchedPrev = useLinkPreview(content, !!file);
+  const fetchedPrev = useLinkPreview(content, files.length > 0);
   // a YouTube/TikTok link shows right away, even before the preview arrives
-  const typedEmbed = !file ? postEmbed({ content }) : null;
+  const typedEmbed = !files.length ? postEmbed({ content }) : null;
   const linkPrev = fetchedPrev || (typedEmbed && { url: typedEmbed.url, site: typedEmbed.provider === 'youtube' ? 'YouTube' : 'TikTok', title: `▶ ${t('ვიდეო ჩაიტვირთება პოსტშივე')}`, image: typedEmbed.thumb });
   const pollOk = !poll || poll.filter((o) => o.trim()).length >= 2;
   useEffect(() => {
-    if (!file) { setPreview(null); return undefined; }
-    const url = URL.createObjectURL(file); setPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
-  const pick = (f) => {
-    if (f && f.size > 60 * 1024 * 1024) { showToast(t('ვიდეო ძალიან დიდია (მაქს. 60 MB)')); return; }
-    setFile(f || null);
+    const urls = files.map((f) => URL.createObjectURL(f)); setPreviews(urls);
+    return () => urls.forEach((u) => URL.revokeObjectURL(u));
+  }, [files]);
+  const pick = (list) => {
+    const picked = [...(list || [])];
+    const video = picked.find((f) => f.type.startsWith('video/'));
+    if (video) {
+      if (video.size > 60 * 1024 * 1024) { showToast(t('ვიდეო ძალიან დიდია (მაქს. 60 MB)')); return; }
+      setFiles([video]); return; // a video goes alone
+    }
+    const imgs = picked.filter((f) => f.type.startsWith('image/'));
+    const next = [...(isVideo ? [] : files), ...imgs];
+    if (next.length > 10) showToast(t('მაქსიმუმ {n} ფოტო', { n: 10 }));
+    setFiles(next.slice(0, 10));
   };
 
   const submit = async () => {
     setBusy(true);
     try {
       const post = await api('/posts', { method: 'POST', form: {
-        content: encodeMentions(content, mentions), privacy, feeling: feeling || null, [isVideo ? 'video' : 'image']: file, group_id: groupId, page_id: page?.id,
+        content: encodeMentions(content, mentions), privacy, feeling: feeling || null, [isVideo ? 'video' : 'image']: isVideo ? file : files, group_id: groupId, page_id: page?.id,
+        location: location?.trim() || undefined,
         poll: poll ? JSON.stringify(poll.filter((o) => o.trim())) : undefined,
       } });
       onPost?.(post);
-      setContent(''); setMentions([]); setPoll(null); setFile(null); setFeeling(''); setOpen(false);
+      setContent(''); setMentions([]); setPoll(null); setFiles([]); setLocation(null); setFeeling(''); setOpen(false);
     } catch (e) { showToast(e.message); } finally { setBusy(false); }
   };
 
@@ -139,6 +165,7 @@ export function Composer({ onPost, groupId, page, placeholder }) {
             <Avatar user={who} link={false} />
             <div>
               <strong>{page?.name || user.name}</strong>{feeling && <span className="muted"> — {t(feeling)}</span>}
+              {location?.trim() && <span className="muted"> — 📍 {location.trim()}</span>}
               {!groupId && !page && (
                 <select value={privacy} onChange={(e) => setPrivacy(e.target.value)} className="pill-select" aria-label={t('ხილვადობა')}>
                   {Object.entries(PRIVACY).map(([k, v]) => <option key={k} value={k}>{v.icon} {v.label}</option>)}
@@ -149,24 +176,41 @@ export function Composer({ onPost, groupId, page, placeholder }) {
           <MentionInput multiline autoFocus className="composer-text" value={content} onChange={setContent} mentions={mentions} onMentions={setMentions}
             placeholder={poll ? t('დასვით კითხვა…') : t('რას ფიქრობ, {name}?', { name: (page?.name || user.name).split(' ')[0] })} rows={4} />
           {poll && <PollEditor options={poll} setOptions={setPoll} />}
-          {!preview && !poll && <LinkPreview p={linkPrev} compact />}
-          {preview && (
+          {!previews.length && !poll && <LinkPreview p={linkPrev} compact />}
+          {isVideo && previews[0] && (
             <div className="composer-preview">
-              {isVideo ? <video src={preview} controls playsInline muted /> : <img src={preview} alt="" />}
-              <button className="icon-btn floating" onClick={() => setFile(null)} aria-label={t('წაშლა')}>✕</button>
+              <video src={previews[0]} controls playsInline muted />
+              <button className="icon-btn floating" onClick={() => setFiles([])} aria-label={t('წაშლა')}>✕</button>
+            </div>
+          )}
+          {!isVideo && previews.length > 0 && (
+            <div className="composer-thumbs">
+              {previews.map((u, i) => (
+                <span key={u} className="composer-thumb"><img src={u} alt="" />
+                  <button type="button" onClick={() => setFiles((l) => l.filter((_, j) => j !== i))} aria-label={t('წაშლა')}>✕</button></span>
+              ))}
+              {files.length < 10 && <button type="button" className="composer-add" onClick={() => fileRef.current?.click()} aria-label={t('ფოტო')}>＋</button>}
+            </div>
+          )}
+          {location !== null && (
+            <div className="checkin-row">
+              <span>📍</span>
+              <input autoFocus value={location} onChange={(e) => setLocation(e.target.value)} maxLength={120} placeholder={t('სად ხართ? მაგ. თბილისი, ვაკის პარკი')} aria-label={t('ადგილი')} />
+              <button type="button" className="icon-btn" onClick={() => setLocation(null)} aria-label={t('წაშლა')}>✕</button>
             </div>
           )}
           <div className="composer-tools">
             <span>{t('დაამატე პოსტს')}</span>
             <button className="icon-btn" onClick={() => fileRef.current?.click()} title={t('ფოტო')} disabled={!!poll}>🖼️</button>
-            <button className={`icon-btn ${poll ? 'on' : ''}`} onClick={() => { setPoll(poll ? null : ['', '']); setFile(null); }} title={t('გამოკითხვა')} aria-label={t('გამოკითხვა')}>📊</button>
+            <button className={`icon-btn ${poll ? 'on' : ''}`} onClick={() => { setPoll(poll ? null : ['', '']); setFiles([]); }} title={t('გამოკითხვა')} aria-label={t('გამოკითხვა')}>📊</button>
+            <button className={`icon-btn ${location !== null ? 'on' : ''}`} onClick={() => setLocation(location === null ? '' : null)} title={t('ადგილის მონიშვნა')} aria-label={t('ადგილის მონიშვნა')}>📍</button>
             {!page && <select value={feeling} onChange={(e) => setFeeling(e.target.value)} className="pill-select" aria-label={t('განწყობა')}>
               <option value="">{t('😊 განწყობა')}</option>
               {FEELINGS.map((f) => <option key={f} value={f}>{t(f)}</option>)}
             </select>}
           </div>
-          <input ref={fileRef} type="file" accept="image/*,video/*" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
-          <button className="btn primary block" disabled={busy || (!content.trim() && !file) || !pollOk || (poll && !content.trim())} onClick={submit}>
+          <input ref={fileRef} type="file" accept="image/*,video/*" multiple hidden onChange={(e) => { pick(e.target.files); e.target.value = ''; }} />
+          <button className="btn primary block" disabled={busy || (!content.trim() && !files.length && !location?.trim()) || !pollOk || (poll && !content.trim())} onClick={submit}>
             {busy ? t('იგზავნება…') : t('გამოქვეყნება')}
           </button>
         </Modal>
@@ -359,7 +403,7 @@ function SharedInner({ shared }) {
   if (shared.unavailable) return <div className="shared muted pad">{t('ეს კონტენტი ამჟამად მიუწვდომელია')}</div>;
   return (
     <div className="shared">
-      {shared.image && <img className="post-image" src={media(shared.image)} alt="" />}
+      {shared.images?.length > 0 && <PhotoGrid images={shared.images} />}
       {shared.video && <PostVideo src={shared.video} />}
       <div className="pad">
         <div className="post-head compact">
@@ -420,6 +464,9 @@ export function PostCard({ post: initial, onDelete, onShared, expanded }) {
   const mine = post.user_id === user.id;
   const r = post.myReaction ? REACTIONS[post.myReaction] : null;
   const embed = postEmbed(post);
+  const [hidden, setHidden] = useState(false);
+  const hide = async () => { setMenu(false); await api(`/posts/${post.id}/hide`, { method: 'POST' }); setHidden(true); };
+  const unhide = async () => { await api(`/posts/${post.id}/hide`, { method: 'DELETE' }); setHidden(false); };
   const joinGroup = async () => {
     try {
       await api(`/groups/${post.group.id}/join`, { method: 'POST' });
@@ -428,6 +475,14 @@ export function PostCard({ post: initial, onDelete, onShared, expanded }) {
     } catch (e) { showToast(e.message); }
   };
 
+  if (hidden) {
+    return (
+      <div className="card pad post-hidden">
+        <span>🙈 {t('პოსტი დამალულია. ამ პოსტს თქვენს ფიდში აღარ ნახავთ.')}</span>
+        <button className="btn" onClick={unhide}>{t('დაბრუნება')}</button>
+      </div>
+    );
+  }
   return (
     <article className="card post">
       <div className="post-head">
@@ -439,6 +494,7 @@ export function PostCard({ post: initial, onDelete, onShared, expanded }) {
             {post.group && <> <span className="muted">▸</span> <Link to={`/groups/${post.group.id}`} className="strong">{post.group.name}</Link></>}
             {post.group && post.group.member === false && <> · <button className="linkish join-inline" onClick={joinGroup}>{t('შეერთება')}</button></>}
             {post.shared && <span className="muted"> {t('გააზიარა პოსტი')}</span>}
+            {post.location && <span className="muted"> — 📍 <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(post.location)}`} target="_blank" rel="noopener noreferrer" className="loc-link">{post.location}</a></span>}
           </div>
           <div className="muted small">
             <Link to={`/post/${post.id}`}>{timeAgo(post.created_at)}</Link> · <span title={PRIVACY[post.privacy]?.label}>{post.group ? '🫂' : PRIVACY[post.privacy]?.icon}</span>
@@ -454,6 +510,7 @@ export function PostCard({ post: initial, onDelete, onShared, expanded }) {
                 <button key={k} className="dropdown-item" onClick={() => changePrivacy(k)}>{v.icon} {v.label}{post.privacy === k ? ' ✓' : ''}</button>
               ))}
               {(mine || onDelete) && mine && <button className="dropdown-item danger" onClick={del}>{t('🗑️ წაშლა')}</button>}
+              {!mine && <button className="dropdown-item" onClick={hide}>🙈 {t('პოსტის დამალვა')}</button>}
               {!mine && <button className="dropdown-item" onClick={() => { setMenu(false); setReporting(true); }}>🚩 {t('პოსტის დარეპორტება')}</button>}
               {!mine && user.role === 'admin' && <button className="dropdown-item danger" onClick={adminRemove}>🛡️ {t('წაშლა (ადმინი)')}</button>}
             </div>
@@ -469,10 +526,10 @@ export function PostCard({ post: initial, onDelete, onShared, expanded }) {
         ? <p className="post-text">{t(post.content)}</p>
         : <RichText text={post.content} hideUrl={embed?.url} className={`post-text ${!post.image && !post.shared && !post.poll && !post.link_preview && !embed && post.content.length < 90 ? 'big' : ''}`} />)}
       <Poll post={post} onChange={setPost} />
-      {post.image && <img className="post-image clickable" src={media(post.image)} alt="" loading="lazy" onClick={() => setViewer(true)} />}
+      {post.images?.length > 0 && <PhotoGrid images={post.images} onOpen={(i) => setViewer(i + 1)} />}
       {post.video && <PostVideo src={post.video} />}
       {embed ? <VideoEmbed e={embed} /> : !post.image && !post.video && !post.shared && <LinkPreview p={post.link_preview} />}
-      {viewer && <PhotoViewer src={post.image} post={post} onClose={() => { setViewer(false); api(`/posts/${post.id}`).then(setPost).catch(() => {}); }} />}
+      {viewer && <PhotoViewer images={post.images} start={viewer - 1} post={post} onClose={() => { setViewer(false); api(`/posts/${post.id}`).then(setPost).catch(() => {}); }} />}
       <SharedInner shared={post.shared} />
       <ReactionSummary post={post} onClick={() => setShowReactions(true)} />
       <div className="post-actions">

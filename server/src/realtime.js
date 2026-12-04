@@ -23,6 +23,8 @@ const NOTIF_TEXT = {
   event_going: 'მოდის თქვენს ღონისძიებაზე',
   event_interested: 'დაინტერესდა თქვენი ღონისძიებით',
   event_invite: 'მოგიწვიათ ღონისძიებაზე',
+  follow: 'გამოგიწერათ',
+  story_reaction: 'რეაგირება მოახდინა თქვენს სთორიზე',
 };
 const langOf = (id) => normLang(one('SELECT language FROM users WHERE id = ?', id)?.language);
 const showsOnline = (id) => !!one('SELECT show_online FROM users WHERE id = ?', id)?.show_online;

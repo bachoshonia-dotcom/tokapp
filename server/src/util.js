@@ -153,6 +153,7 @@ export function hydratePosts(rows, meId, depth = 0) {
       page,
       link_preview: linkPreview,
       poll: pollFor(p.id, meId),
+      images: (() => { const r = all('SELECT url FROM post_images WHERE post_id = ? ORDER BY position', p.id).map((x) => x.url); return r.length ? r : p.image ? [p.image] : []; })(),
     };
   });
 }
