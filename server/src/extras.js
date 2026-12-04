@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 // More Facebook-style features: hide post, follow/unfollow, story likes & replies,
 // birthdays, sponsored cards, memories, profile videos, group admin tools,
 // sent friend requests, onboarding and Google sign-in.
@@ -13,10 +14,25 @@ import { markVisitor } from './visitors.js';
 
 // GOOGLE_CLIENT_ID, forgiving small typos made in the hosting panel: a space or a different
 // letter case in the name, quotes or spaces around the value.
+// Also read from a Render "Secret File" named GOOGLE_CLIENT_ID (/etc/secrets/… or the app folder).
+let secretFileId;
+function fromSecretFile() {
+  if (secretFileId !== undefined) return secretFileId;
+  secretFileId = '';
+  for (const f of ['/etc/secrets/GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_ID', '../GOOGLE_CLIENT_ID']) {
+    try {
+      const txt = fs.readFileSync(f, 'utf8');
+      const m = txt.match(/[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com/i);
+      if (m) { secretFileId = m[0]; break; }
+    } catch { /* not there */ }
+  }
+  return secretFileId;
+}
 export function googleClientId() {
   const key = Object.keys(process.env).find((k) => k.replace(/[^a-z0-9]/gi, '').toUpperCase() === 'GOOGLECLIENTID');
   const v = key ? String(process.env[key]).trim().replace(/^["']|["']$/g, '').trim() : '';
-  return /\.apps\.googleusercontent\.com$/.test(v) ? v : null;
+  if (/\.apps\.googleusercontent\.com$/.test(v)) return v;
+  return fromSecretFile() || null;
 }
 {
   const names = Object.keys(process.env).filter((k) => /google/i.test(k));
