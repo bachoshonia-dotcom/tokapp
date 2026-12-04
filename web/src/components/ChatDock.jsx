@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { api, media } from '../api';
 import { useApp } from '../auth';
 import { timeAgo } from '../util';
-import { Avatar, Emoji, EmojiText, Icon, onlyEmoji, useStickToBottom } from './ui';
+import { Avatar, Emoji, EmojiText, Icon, onlyEmoji, openImage, useStickToBottom } from './ui';
 import { useCalls } from '../calls';
 import { t } from '../i18n';
 
@@ -96,7 +96,7 @@ function ChatWindow({ other, minimized, onToggle, onClose }) {
               return (
                 <div key={m.id} className={`cw-msg ${me ? 'mine' : ''}`} title={timeAgo(m.created_at)}>
                   {m.deleted ? <span className="cw-bubble deleted">🚫 {t('მესიჯი წაიშალა')}</span> : <>
-                    {m.image && <img src={media(m.image)} alt="" className="cw-img" />}
+                    {m.image && <img src={media(m.image)} alt="" className="cw-img" onClick={() => openImage(media(m.image))} />}
                     {m.audio && <audio src={media(m.audio)} controls className="cw-audio" />}
                     {m.type === 'call' && <span className="cw-bubble">📞 {t('ზარი')}</span>}
                     {m.content && m.type !== 'call' && (onlyEmoji(m.content) ? <span className="big-emoji"><EmojiText text={m.content} /></span> : <span className="cw-bubble"><EmojiText text={m.content} /></span>)}

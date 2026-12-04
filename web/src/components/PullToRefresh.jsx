@@ -8,7 +8,7 @@ const TRIGGER = 70; // px to pull before it refreshes
 const MAX = 110;
 
 // places with their own scrolling or gestures, where a pull must not refresh the page
-const SKIP = '.modal, .reels, .chat-body, .chat-win, .story-viewer, .viewer, .call-overlay, [class^="call-"], .messenger.has-chat, input, textarea, select, [contenteditable]';
+const SKIP = '.modal, .lightbox, .reels, .chat-body, .chat-win, .story-viewer, .viewer, .call-overlay, [class^="call-"], .messenger.has-chat, input, textarea, select, [contenteditable]';
 
 export default function PullToRefresh() {
   const nav = useNavigate();
@@ -22,7 +22,7 @@ export default function PullToRefresh() {
 
   useEffect(() => {
     const start = (e) => {
-      if (busy || e.touches.length !== 1 || window.scrollY > 0 || document.querySelector('.modal-backdrop, .viewer, .story-viewer')) { st.current.y0 = null; return; }
+      if (busy || e.touches.length !== 1 || window.scrollY > 0 || document.querySelector('.modal-backdrop, .viewer, .story-viewer, .lightbox')) { st.current.y0 = null; return; }
       if (e.target.closest?.(SKIP)) { st.current.y0 = null; return; }
       st.current = { y0: e.touches[0].clientY, x0: e.touches[0].clientX, pull: 0 };
     };

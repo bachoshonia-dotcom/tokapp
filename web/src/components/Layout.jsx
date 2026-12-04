@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { useApp } from '../auth';
 import { api } from '../api';
 import { enablePush, pushState } from '../push';
-import { Avatar, Icon, TintIcon, useDismiss } from './ui';
+import { Avatar, Icon, ImageLightbox, TintIcon, useDismiss } from './ui';
 import { t } from '../i18n';
 import InviteButton from './InviteButton';
 import { CONTACT_EMAIL } from '../legal/config';
@@ -253,6 +253,7 @@ export default function Layout() {
     <>
       <TopBar />
       <PullToRefresh />
+      <ImageLightbox />
       <Fragment key={location.state?.fresh ?? 'page'}><Outlet /></Fragment>
       <BottomNav />
       <ChatDock />

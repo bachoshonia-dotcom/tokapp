@@ -860,4 +860,5 @@ export default {
   "ვიდეოები ხმით": "Videos mit Ton",
   "ფიდში ვიდეო თავისით ირთვება, როცა ეკრანზე გამოჩნდება. გამორთეთ მობილური ინტერნეტის დასაზოგად.": "Videos im Feed starten von selbst, wenn sie auf dem Bildschirm erscheinen. Ausschalten, um mobile Daten zu sparen.",
   "ვიდეო ხმით ირთვება. ბრაუზერი ხმას საიტზე პირველი შეხების შემდეგ რთავს.": "Videos laufen mit Ton. Der Browser erlaubt Ton nach deinem ersten Tippen auf der Seite.",
+  "ჩამოტვირთვა": "Herunterladen",
 };

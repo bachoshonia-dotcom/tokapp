@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, media } from '../api';
 import { useApp } from '../auth';
 import { timeAgo } from '../util';
-import { Avatar, Emoji, EmojiText, Icon, Modal, onlyEmoji, useStickToBottom } from '../components/ui';
+import { Avatar, Emoji, EmojiText, Icon, Modal, onlyEmoji, openImage, useStickToBottom } from '../components/ui';
 import { EmojiPicker } from '../components/ChatDock';
 import { useCalls } from '../calls';
 import { CallLog, messagePreview, VoicePlayer, VoiceRecorder } from '../components/Voice';
@@ -111,7 +111,7 @@ function Message({ m, mine, isGroup, showAvatar, showName, onAction, onReact, on
                   )}
                   {m.post && <PostCardMini post={m.post} />}
                   {m.listing && <ListingCardMini listing={m.listing} />}
-                  {m.image && <img src={media(m.image)} alt="" className="msg-img" />}
+                  {m.image && <img src={media(m.image)} alt="" className="msg-img" onClick={() => openImage(media(m.image))} />}
                   {m.content && (onlyEmoji(m.content) ? <span className="big-emoji"><EmojiText text={m.content} /></span> : <span className="msg-bubble"><EmojiText text={m.content} /></span>)}
                 </>}
           {reacts.length > 0 && (

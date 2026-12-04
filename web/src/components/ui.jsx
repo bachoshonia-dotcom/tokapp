@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { media } from '../api';
 import { locale, t } from '../i18n';
@@ -159,4 +159,36 @@ export function useStickToBottom(bodyRef) {
     return () => { el.removeEventListener('scroll', onScroll); el.removeEventListener('load', onLoad, true); el.removeEventListener('loadedmetadata', onLoad, true); };
   });
   return stick;
+}
+
+// Full-screen photo (chat pictures): openImage(url) from anywhere; one <ImageLightbox /> lives in the layout.
+// Closes with ✕, a tap on the background, Escape or the phone's back button. Pinch to zoom works on phones.
+export const openImage = (src) => window.dispatchEvent(new CustomEvent('tokapp:image', { detail: src }));
+export function ImageLightbox() {
+  const [src, setSrc] = useState(null);
+  useEffect(() => {
+    const open = (e) => { setSrc(e.detail); try { window.history.pushState({ ...window.history.state, lightbox: true }, ''); } catch { /* ignore */ } };
+    window.addEventListener('tokapp:image', open);
+    return () => window.removeEventListener('tokapp:image', open);
+  }, []);
+  useEffect(() => {
+    if (!src) return undefined;
+    const onPop = () => setSrc(null);
+    const onKey = (e) => { if (e.key === 'Escape') window.history.back(); };
+    window.addEventListener('popstate', onPop); window.addEventListener('keydown', onKey);
+    return () => { window.removeEventListener('popstate', onPop); window.removeEventListener('keydown', onKey); };
+  }, [src]);
+  if (!src) return null;
+  const close = () => window.history.back();
+  return (
+    <div className="lightbox" role="dialog" aria-label={t('ფოტო')} onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
+      <img src={src} alt="" />
+      <div className="lightbox-bar">
+        <a className="lightbox-btn" href={src} download target="_blank" rel="noopener noreferrer" aria-label={t('ჩამოტვირთვა')} title={t('ჩამოტვირთვა')}>
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14" /></svg>
+        </a>
+        <button type="button" className="lightbox-btn" onClick={close} aria-label={t('დახურვა')} title={t('დახურვა')}>✕</button>
+      </div>
+    </div>
+  );
 }

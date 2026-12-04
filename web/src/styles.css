@@ -1242,3 +1242,12 @@ img, video, iframe { max-width: 100%; }
 .pv-sound { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
   color: #fff; background: rgba(0,0,0,.5); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); z-index: 2; }
 .pv-sound:hover { background: rgba(0,0,0,.7); }
+
+/* full-screen photo */
+.lightbox { position: fixed; inset: 0; z-index: 300; background: rgba(0,0,0,.94); display: grid; place-items: center; touch-action: pinch-zoom; animation: lb-in .15s ease-out; }
+.lightbox img { max-width: 100vw; max-height: 100vh; max-height: 100dvh; object-fit: contain; user-select: none; }
+.lightbox-bar { position: absolute; top: max(10px, env(safe-area-inset-top)); right: 10px; display: flex; gap: 8px; }
+.lightbox-btn { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.14); color: #fff; font-size: 20px; text-decoration: none; }
+.lightbox-btn:hover { background: rgba(255,255,255,.25); text-decoration: none; }
+.msg-img, .cw-img { cursor: zoom-in; }
+@keyframes lb-in { from { opacity: 0; } to { opacity: 1; } }
