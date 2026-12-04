@@ -1112,6 +1112,7 @@ span.msg-card { padding: 8px 10px; }
 .or-line { width: 100%; display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; }
 .or-line::before, .or-line::after { content: ''; flex: 1; height: 1px; background: var(--line); }
 .google-btn { min-height: 44px; display: flex; justify-content: center; }
+.google-btn iframe { border-radius: 4px; color-scheme: normal; }
 .google-login p { margin: 0; }
 @media (max-width: 700px) {
   .watch-page.reels { background: #000; min-height: calc(100dvh - var(--top)); }
