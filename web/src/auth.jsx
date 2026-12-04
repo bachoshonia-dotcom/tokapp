@@ -4,6 +4,7 @@ import { notifText } from './util';
 import { disablePush, syncPush } from './push';
 import { getLang, langPicked, setLang, t } from './i18n';
 import { visitorId } from './visit';
+import { rememberDesign } from './theme';
 
 const Ctx = createContext(null);
 export const useApp = () => useContext(Ctx);
@@ -50,6 +51,7 @@ export function AppProvider({ children }) {
       setUnreadNotifs((c) => c + 1);
       showToast(`${n.actor?.name} ${notifText(n.type)}`);
     });
+    s.on('design', ({ design }) => rememberDesign(design));
     s.on('message', (m) => { if (m.sender_id !== user.id) refreshCounts(); });
     s.on('force_reload', () => {
       // An admin restored a backup: reload so everyone sees the restored data.

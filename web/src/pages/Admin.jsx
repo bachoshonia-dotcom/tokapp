@@ -7,6 +7,7 @@ import { formatPrice, timeAgo } from '../util';
 import { plainText } from '../components/Rich';
 import { Avatar, Empty, Modal, PageTitle, Spinner } from '../components/ui';
 import { reasonLabel } from '../components/Report';
+import { applyDesign, rememberDesign } from '../theme';
 
 function Stat({ icon, label, value, sub }) {
   return (
@@ -651,6 +652,51 @@ function Users({ initialFilter = 'all' }) {
   );
 }
 
+const DESIGN_OPTIONS = [
+  ['classic', 'კლასიკური', 'ახლანდელი, ნაცნობი იერსახე'],
+  ['aurora', 'Aurora Glass', 'გამჭვირვალე მინის ბარათები ფერად ნათებაზე, მცურავი ქვედა მენიუ'],
+  ['neon', 'Midnight Neon', 'ყოველთვის მუქი, ნეონის ნათებით და გრადიენტებით'],
+  ['minimal', 'Pure Minimal', 'სუფთა, თეთრი და ელეგანტური, შავი მცურავი მენიუ'],
+];
+
+function Design() {
+  const [current, setCurrent] = useState(null);
+  const [preview, setPreview] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  useEffect(() => { api('/config').then((c) => setCurrent(c.design || 'classic')).catch(() => setCurrent('classic')); }, []);
+  // leaving the tab undoes an unsaved preview
+  useEffect(() => () => { try { applyDesign(localStorage.getItem('tokapp_design')); } catch { /* ignore */ } }, []);
+  const show = (k) => { setPreview(k); applyDesign(k); setMsg(''); };
+  const save = async (k) => {
+    setBusy(true);
+    try { const r = await api('/admin/design', { method: 'POST', body: { design: k } }); rememberDesign(r.design); setCurrent(r.design); setPreview(null); setMsg(t('დიზაინი დაყენდა ყველა მომხმარებლისთვის')); } catch (e) { setMsg(e.message); }
+    setBusy(false);
+  };
+  if (!current) return <Spinner />;
+  return (
+    <div className="design-admin">
+      <p className="muted pad-x">{t('აირჩიეთ საიტის დიზაინი. „ნახვა“ მხოლოდ თქვენთან ცვლის, „დაყენება“ ყველასთან ერთად.')}</p>
+      {msg && <p className="design-msg pad-x">{msg}</p>}
+      <div className="design-grid">
+        {DESIGN_OPTIONS.map(([k, name, desc]) => (
+          <div key={k} className={`card design-opt ${current === k ? 'current' : ''} ${preview === k ? 'previewing' : ''}`}>
+            <img src={`/designs/${k}.jpg`} alt="" loading="lazy" />
+            <div className="design-info">
+              <div className="row gap"><b className="grow">{t(name)}</b>{current === k && <span className="design-tag">✓ {t('აქტიური')}</span>}</div>
+              <p className="muted small">{t(desc)}</p>
+              <div className="row gap">
+                <button className="btn" onClick={() => show(k)} disabled={preview === k}>{preview === k ? t('ნახვის რეჟიმი') : t('ნახვა')}</button>
+                <button className="btn primary" onClick={() => save(k)} disabled={busy || (current === k && !preview)}>{t('დაყენება')}</button>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function Admin() {
   const { user } = useApp();
   const [tab, setTab] = useState('overview');
@@ -661,7 +707,7 @@ export default function Admin() {
       <div className="page-head">
         <PageTitle icon="shield" color="#059669">{t('ადმინისტრატორის პანელი')}</PageTitle>
         <div className="tabs">
-          {[['overview', t('მიმოხილვა')], ['reports', t('რეპორტები')], ['users', t('მომხმარებლები')]].map(([k, l]) => (
+          {[['overview', t('მიმოხილვა')], ['reports', t('რეპორტები')], ['users', t('მომხმარებლები')], ['design', t('დიზაინი')]].map(([k, l]) => (
             <button key={k} className={tab === k ? 'active' : ''} onClick={() => { if (k === 'users') setUserFilter('all'); setTab(k); }}>{l}</button>
           ))}
         </div>
@@ -669,6 +715,7 @@ export default function Admin() {
       {tab === 'overview' && <Overview goReports={() => setTab('reports')} goOnline={() => { setUserFilter('online'); setTab('users'); }} />}
       {tab === 'reports' && <Reports />}
       {tab === 'users' && <Users key={userFilter} initialFilter={userFilter} />}
+      {tab === 'design' && <Design />}
     </div>
   );
 }

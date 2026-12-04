@@ -24,14 +24,16 @@ import Legal from './pages/Legal';
 import ResetPassword from './pages/ResetPassword';
 import { useLocation } from 'react-router-dom';
 import { useLang } from './i18n';
-import { applyTheme } from './theme';
+import { applyTheme, loadDesign } from './theme';
 import './styles.css';
+import './designs.css';
 import './install';
 import InstallPrompt from './components/InstallPrompt';
 import UpdateBanner from './components/UpdateBanner';
 import { trackVisit } from './visit';
 
 applyTheme();
+loadDesign();
 window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', () => applyTheme());
 
 function Routed() {

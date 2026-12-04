@@ -9,7 +9,7 @@ import {
   auth, adminOnly, upload, fileUrl, brief, friendIds, friendshipStatus, isBlocked, hydratePosts, canSeePost, isAdmin,
   publicUser, signToken,
 } from './util.js';
-import { notify, emitTo } from './realtime.js';
+import { notify, emitTo, broadcastAll } from './realtime.js';
 import { markVisitor } from './visitors.js';
 
 // GOOGLE_CLIENT_ID, forgiving small typos made in the hosting panel: a space or a different
@@ -126,7 +126,18 @@ async function verifyGoogle(credential) {
 
 export function registerExtras(api, { bad }) {
   // ----- config the browser needs (public) -----
-  api.get('/config', (_req, res) => res.json({ googleClientId: googleClientId() || null }));
+  // ----- site-wide design (chosen by an admin, applied for everyone) -----
+  db.exec('CREATE TABLE IF NOT EXISTS site_settings (key TEXT PRIMARY KEY, value TEXT)');
+  const DESIGNS = ['classic', 'aurora', 'neon', 'minimal'];
+  const siteDesign = () => { const v = one("SELECT value FROM site_settings WHERE key = 'design'")?.value; return DESIGNS.includes(v) ? v : 'classic'; };
+  api.get('/config', (_req, res) => res.json({ googleClientId: googleClientId() || null, design: siteDesign() }));
+  api.post('/admin/design', auth, adminOnly, (req, res) => {
+    const design = String(req.body?.design || '');
+    if (!DESIGNS.includes(design)) return bad(res, 'უცნობი დიზაინი');
+    run("INSERT INTO site_settings (key, value) VALUES ('design', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", design);
+    broadcastAll('design', { design });
+    res.json({ design });
+  });
 
   // ----- Google sign-in / sign-up -----
   api.post('/auth/google', async (req, res) => {
