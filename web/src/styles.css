@@ -1251,3 +1251,15 @@ img, video, iframe { max-width: 100%; }
 .lightbox-btn:hover { background: rgba(255,255,255,.25); text-decoration: none; }
 .msg-img, .cw-img { cursor: zoom-in; }
 @keyframes lb-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* chat text box: wide while typing, grows up to ~5 lines */
+.chat-input { align-items: flex-end; }
+.chat-input .icon-btn { flex: none; }
+.chat-text { flex: 1; min-width: 0; resize: none; border: 0; border-radius: 20px; background: var(--input); color: var(--text);
+  font: inherit; font-size: 16px; line-height: 1.35; padding: 10px 14px; min-height: 42px; max-height: 140px; overflow-y: auto;
+  field-sizing: content; }
+.chat-text:focus { outline: none; box-shadow: 0 0 0 2px var(--accent-soft); }
+.chat-input { padding: 8px 8px; gap: 2px; }
+.chat-text-wrap { flex: 1; min-width: 0; position: relative; display: flex; }
+.chat-text-wrap .chat-text { padding-right: 42px; }
+.chat-text-wrap .emoji-btn { position: absolute; right: 2px; bottom: 1px; width: 40px; height: 40px; }

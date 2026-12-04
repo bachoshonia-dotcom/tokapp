@@ -236,10 +236,14 @@ function Conversation({ kind, id }) {
   const { startCall } = useCalls();
   const [recording, setRecording] = useState(false);
   const [emoji, setEmoji] = useState(false);
+  const [tools, setTools] = useState(false); // show photo/mic again while typing
   const [forwardId, setForwardId] = useState(null);
   const [other, setOther] = useState(null); // person (1:1) or chat (group)
   const [msgs, setMsgs] = useState([]);
   const [text, setText] = useState('');
+  const typingNow = !!text.trim();
+  // grow the text box with its content (up to the CSS max-height), for browsers without field-sizing
+  useEffect(() => { const el = inputRef.current; if (!el || el.tagName !== 'TEXTAREA') return; el.style.height = 'auto'; el.style.height = `${Math.min(el.scrollHeight + 2, 140)}px`; }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
   const [typing, setTyping] = useState({}); // userId -> true
   const [seen, setSeen] = useState(false);
   const [replyTo, setReplyTo] = useState(null);
@@ -401,10 +405,21 @@ function Conversation({ kind, id }) {
             <div className="chat-input"><VoiceRecorder onSend={sendVoice} onCancel={() => setRecording(false)} onError={showToast} /></div>
           ) : (
             <form className="chat-input" onSubmit={send}>
-              <button type="button" className="icon-btn" onClick={() => fileRef.current.click()} aria-label={t('ფოტო')}><Icon name="photo" size={22} /></button>
-              {!text.trim() && <button type="button" className="icon-btn accent-icon" onClick={() => setRecording(true)} aria-label={t('ხმოვანი შეტყობინება')} title={t('ხმოვანი შეტყობინება')}>🎤</button>}
-              <input ref={inputRef} value={text} onChange={(e) => onType(e.target.value)} placeholder="Aa" aria-label={t('შეტყობინება')} />
-              <button type="button" className="icon-btn emoji-btn" onClick={() => setEmoji((x) => !x)} aria-label={t('ემოჯი')}><Icon name="smile" size={22} /></button>
+              {typingNow && !tools
+                ? <button type="button" className="icon-btn accent-icon" onClick={() => setTools(true)} aria-label={t('მეტი')} title={t('მეტი')}>
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m9 6 6 6-6 6" /></svg>
+                </button>
+                : <>
+                  <button type="button" className="icon-btn" onClick={() => fileRef.current.click()} aria-label={t('ფოტო')}><Icon name="photo" size={22} /></button>
+                  <button type="button" className="icon-btn accent-icon" onClick={() => setRecording(true)} aria-label={t('ხმოვანი შეტყობინება')} title={t('ხმოვანი შეტყობინება')}>🎤</button>
+                </>}
+              <div className="chat-text-wrap">
+                <textarea ref={inputRef} rows={1} className="chat-text" value={text} onChange={(e) => { onType(e.target.value); setTools(false); }}
+                  onFocus={() => setTools(false)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && window.matchMedia?.('(hover: hover)').matches) send(e); }}
+                  placeholder="Aa" aria-label={t('შეტყობინება')} />
+                <button type="button" className="icon-btn emoji-btn" onClick={() => setEmoji((x) => !x)} aria-label={t('ემოჯი')}><Icon name="smile" size={22} /></button>
+              </div>
               {emoji && <EmojiPicker onPick={(e) => { setText((x) => x + e); inputRef.current?.focus(); }} onClose={() => setEmoji(false)} />}
               {text.trim() ? <button className="icon-btn send" aria-label={t('გაგზავნა')}>➤</button>
                 : <button type="button" className="icon-btn" onClick={() => send(null, null, '👍')} aria-label={t('მოწონება')}><Emoji e="👍" size={26} /></button>}
