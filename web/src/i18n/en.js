@@ -861,4 +861,8 @@ export default {
   "ფიდში ვიდეო თავისით ირთვება, როცა ეკრანზე გამოჩნდება. გამორთეთ მობილური ინტერნეტის დასაზოგად.": "Videos in the feed start by themselves when they appear on screen. Turn off to save mobile data.",
   "ვიდეო ხმით ირთვება. ბრაუზერი ხმას საიტზე პირველი შეხების შემდეგ რთავს.": "Videos play with sound. The browser allows sound after your first tap on the site.",
   "ჩამოტვირთვა": "Download",
+  "გადაგზავნა": "Forward",
+  "აირჩიეთ ვისთვის გაგზავნოთ": "Choose who to send it to",
+  "ძალიან ბევრი მიმღები": "Too many recipients",
+  "მესიჯი ვერ მოიძებნა": "Message not found",
 };

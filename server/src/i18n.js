@@ -61,6 +61,7 @@ const D = {
   'გააზიარა თქვენი პოსტი': { en: 'shared your post', ru: 'поделился(-ась) вашей публикацией', fr: 'a partagé votre publication', sk: 'zdieľal(a) váš príspevok', de: "hat deinen Beitrag geteilt" },
   'შეუერთდა თქვენს ჯგუფს': { en: 'joined your group', ru: 'вступил(а) в вашу группу', fr: 'a rejoint votre groupe', sk: 'sa pridal(a) do vašej skupiny', de: "ist deiner Gruppe beigetreten" },
   'ძალიან ბევრი მიმღები': { en: 'Too many recipients', ru: 'Слишком много получателей', fr: 'Trop de destinataires', sk: 'Príliš veľa príjemcov', de: "Zu viele Empfänger" },
+  'მესიჯი ვერ მოიძებნა': { en: 'Message not found', ru: 'Сообщение не найдено', fr: 'Message introuvable', sk: 'Správa sa nenašla', de: 'Nachricht nicht gefunden' },
   'აირჩიეთ ვისთვის გაგზავნოთ': { en: 'Choose who to send it to', ru: 'Выберите, кому отправить', fr: 'Choisissez à qui l’envoyer', sk: 'Vyberte, komu to poslať', de: "Wähle aus, an wen du es senden möchtest" },
   'ძალიან ბევრი გვერდი': { en: 'Too many pages', ru: 'Слишком много страниц', fr: 'Trop de pages', sk: 'Príliš veľa stránok', de: "Zu viele Seiten" },
   "მხოლოდ შემქმნელს შეუძლია ჯგუფის წაშლა": { en: "Only the creator can delete the group", de: "Nur der Ersteller kann die Gruppe löschen", fr: "Seul le créateur peut supprimer le groupe", sk: "Skupinu môže odstrániť len zakladateľ", ru: "Удалить группу может только создатель" },

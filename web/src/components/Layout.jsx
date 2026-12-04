@@ -4,6 +4,7 @@ import { useApp } from '../auth';
 import { api } from '../api';
 import { enablePush, pushState } from '../push';
 import { Avatar, Icon, ImageLightbox, TintIcon, useDismiss } from './ui';
+import ForwardDialog, { shareImageOut } from './Forward';
 import { t } from '../i18n';
 import InviteButton from './InviteButton';
 import { CONTACT_EMAIL } from '../legal/config';
@@ -247,13 +248,15 @@ function BottomNav() {
 }
 
 export default function Layout() {
-  const { toast } = useApp();
+  const { toast, showToast } = useApp();
+  const [forwardId, setForwardId] = useState(null);
   const location = useLocation();
   return (
     <>
       <TopBar />
       <PullToRefresh />
-      <ImageLightbox />
+      <ImageLightbox onForward={setForwardId} onShareOut={(src) => shareImageOut(src, showToast)} />
+      {forwardId && <ForwardDialog messageId={forwardId} onClose={() => setForwardId(null)} />}
       <Fragment key={location.state?.fresh ?? 'page'}><Outlet /></Fragment>
       <BottomNav />
       <ChatDock />

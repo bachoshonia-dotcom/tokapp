@@ -861,4 +861,8 @@ export default {
   "ფიდში ვიდეო თავისით ირთვება, როცა ეკრანზე გამოჩნდება. გამორთეთ მობილური ინტერნეტის დასაზოგად.": "Videá vo feede sa spustia samy, keď sa objavia na obrazovke. Vypnite, ak chcete šetriť mobilné dáta.",
   "ვიდეო ხმით ირთვება. ბრაუზერი ხმას საიტზე პირველი შეხების შემდეგ რთავს.": "Videá sa prehrávajú so zvukom. Prehliadač povolí zvuk po vašom prvom ťuknutí na stránku.",
   "ჩამოტვირთვა": "Stiahnuť",
+  "გადაგზავნა": "Preposlať",
+  "აირჩიეთ ვისთვის გაგზავნოთ": "Vyberte, komu to poslať",
+  "ძალიან ბევრი მიმღები": "Príliš veľa príjemcov",
+  "მესიჯი ვერ მოიძებნა": "Správa sa nenašla",
 };

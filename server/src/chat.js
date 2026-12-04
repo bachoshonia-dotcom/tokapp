@@ -90,6 +90,26 @@ export function registerChat(api, { bad, shownOnline }) {
   }
 
   // Stores a message and delivers it (socket + push). Used for typed messages and shared posts.
+  // Forward one of my visible messages (text, photo, voice, shared post/listing) to friends / group chats.
+  api.post('/messages/:id/forward', auth, (req, res) => {
+    const me = req.user.id;
+    const m = one('SELECT * FROM messages WHERE id = ?', num(req.params.id));
+    const visible = m && !m.deleted && !['call', 'system'].includes(m.type)
+      && (m.chat_id ? isMember(m.chat_id, me) : [m.sender_id, m.receiver_id].includes(me))
+      && !one('SELECT 1 FROM message_hidden WHERE message_id = ? AND user_id = ?', m.id, me);
+    if (!visible) return bad(res, 'მესიჯი ვერ მოიძებნა', 404);
+    const hidden = new Set(blockedIds(me));
+    const friends = new Set(friendIds(me));
+    const people = [...new Set((req.body?.users || []).map(num))].filter((id) => id !== me && !hidden.has(id) && (friends.has(id)
+      || one('SELECT 1 FROM messages WHERE chat_id IS NULL AND ((sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?))', me, id, id, me)));
+    const chats = [...new Set((req.body?.chats || []).map(num))].filter((id) => isMember(id, me));
+    if (!people.length && !chats.length) return bad(res, 'აირჩიეთ ვისთვის გაგზავნოთ');
+    if (people.length + chats.length > 30) return bad(res, 'ძალიან ბევრი მიმღები');
+    const copy = { content: m.content || '', image: m.image, audio: m.audio, duration: m.duration, postId: m.post_id, listingId: m.listing_id };
+    for (const to of people) saveMessage(req.user, { to, ...copy });
+    for (const chatId of chats) saveMessage(req.user, { chatId, ...copy });
+    res.json({ ok: true, sent: people.length + chats.length });
+  });
   function saveMessage(sender, { to = null, chatId = null, content = '', image = null, audio = null, listingId = null, postId = null, storyId = null, replyTo: replyRaw = null, duration: durRaw = null }) {
     const req = { user: sender, body: { reply_to: replyRaw, duration: durRaw } };
     const duration = audio ? Math.max(0, Math.min(3600, num(req.body?.duration) || 0)) : null;

@@ -5,6 +5,7 @@ import { useApp } from '../auth';
 import { timeAgo } from '../util';
 import { Avatar, Emoji, EmojiText, Icon, Modal, onlyEmoji, openImage, useStickToBottom } from '../components/ui';
 import { EmojiPicker } from '../components/ChatDock';
+import ForwardDialog from '../components/Forward';
 import { useCalls } from '../calls';
 import { CallLog, messagePreview, VoicePlayer, VoiceRecorder } from '../components/Voice';
 import { t } from '../i18n';
@@ -111,7 +112,7 @@ function Message({ m, mine, isGroup, showAvatar, showName, onAction, onReact, on
                   )}
                   {m.post && <PostCardMini post={m.post} />}
                   {m.listing && <ListingCardMini listing={m.listing} />}
-                  {m.image && <img src={media(m.image)} alt="" className="msg-img" onClick={() => openImage(media(m.image))} />}
+                  {m.image && <img src={media(m.image)} alt="" className="msg-img" onClick={() => openImage(media(m.image), m.id)} />}
                   {m.content && (onlyEmoji(m.content) ? <span className="big-emoji"><EmojiText text={m.content} /></span> : <span className="msg-bubble"><EmojiText text={m.content} /></span>)}
                 </>}
           {reacts.length > 0 && (
@@ -133,7 +134,7 @@ function Message({ m, mine, isGroup, showAvatar, showName, onAction, onReact, on
 }
 
 // Bottom sheet with reactions and actions for one message.
-function MessageSheet({ m, mine, onClose, onReact, onReply, onDelete }) {
+function MessageSheet({ m, mine, onClose, onReact, onReply, onDelete, onForward }) {
   return (
     <div className="sheet-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="sheet card" role="dialog" aria-label={t('მესიჯი')}>
@@ -143,6 +144,7 @@ function MessageSheet({ m, mine, onClose, onReact, onReply, onDelete }) {
           ))}
         </div>
         <button className="sheet-item" onClick={() => { onReply(m); onClose(); }}>↩ {t('პასუხი')}</button>
+        <button className="sheet-item" onClick={() => { onForward(m); onClose(); }}>↪ {t('გადაგზავნა')}</button>
         {m.content && <button className="sheet-item" onClick={() => { navigator.clipboard?.writeText(m.content); onClose(); }}>📋 {t('კოპირება')}</button>}
         {mine && <button className="sheet-item danger" onClick={() => { onDelete(m, 'everyone'); onClose(); }}>🗑️ {t('წაშლა ყველასთვის')}</button>}
         <button className="sheet-item danger" onClick={() => { onDelete(m, 'me'); onClose(); }}>🙈 {t('წაშლა ჩემთვის')}</button>
@@ -234,6 +236,7 @@ function Conversation({ kind, id }) {
   const { startCall } = useCalls();
   const [recording, setRecording] = useState(false);
   const [emoji, setEmoji] = useState(false);
+  const [forwardId, setForwardId] = useState(null);
   const [other, setOther] = useState(null); // person (1:1) or chat (group)
   const [msgs, setMsgs] = useState([]);
   const [text, setText] = useState('');
@@ -410,7 +413,8 @@ function Conversation({ kind, id }) {
           )}
         </>
       )}
-      {sheet && <MessageSheet m={sheet.m} mine={sheet.m.sender_id === user.id} onClose={() => setSheet(null)} onReact={react} onReply={reply} onDelete={remove} />}
+      {sheet && <MessageSheet m={sheet.m} mine={sheet.m.sender_id === user.id} onClose={() => setSheet(null)} onReact={react} onReply={reply} onDelete={remove} onForward={(x) => setForwardId(x.id)} />}
+      {forwardId && <ForwardDialog messageId={forwardId} onClose={() => setForwardId(null)} />}
       {info && isGroup && <GroupInfo chat={other} onClose={() => setInfo(false)} onChanged={setOther} />}
     </div>
   );

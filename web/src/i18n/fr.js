@@ -861,4 +861,8 @@ export default {
   "ფიდში ვიდეო თავისით ირთვება, როცა ეკრანზე გამოჩნდება. გამორთეთ მობილური ინტერნეტის დასაზოგად.": "Les vidéos du fil démarrent toutes seules quand elles apparaissent à l’écran. Désactivez pour économiser les données mobiles.",
   "ვიდეო ხმით ირთვება. ბრაუზერი ხმას საიტზე პირველი შეხების შემდეგ რთავს.": "Les vidéos se lisent avec le son. Le navigateur autorise le son après votre premier appui sur le site.",
   "ჩამოტვირთვა": "Télécharger",
+  "გადაგზავნა": "Transférer",
+  "აირჩიეთ ვისთვის გაგზავნოთ": "Choisissez à qui l’envoyer",
+  "ძალიან ბევრი მიმღები": "Trop de destinataires",
+  "მესიჯი ვერ მოიძებნა": "Message introuvable",
 };
