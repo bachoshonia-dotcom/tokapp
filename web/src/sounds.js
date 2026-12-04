@@ -17,7 +17,7 @@ const load = (url) => {
   return cache[url];
 };
 if (typeof window !== 'undefined') {
-  const unlock = () => { getCtx(); load('/sounds/message.wav'); window.removeEventListener('pointerdown', unlock); };
+  const unlock = () => { getCtx(); load('/sounds/message.wav?v=2'); window.removeEventListener('pointerdown', unlock); };
   window.addEventListener('pointerdown', unlock);
 }
 
@@ -29,7 +29,7 @@ export function playMessageSound({ quiet = false } = {}) {
   last = now;
   if (document.querySelector('.call-overlay, [class^="call-"]')) return; // not during a call
   if (document.hidden) { try { navigator.vibrate?.(60); } catch { /* ignore */ } }
-  load('/sounds/message.wav').then((buf) => {
+  load('/sounds/message.wav?v=2').then((buf) => {
     const c = getCtx();
     if (!buf || !c) return;
     const g = c.createGain(); g.gain.value = quiet ? 0.75 : 1; g.connect(c.destination);
