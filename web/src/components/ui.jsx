@@ -143,3 +143,20 @@ export function CoverDate({ iso, big = false }) {
     </span>
   );
 }
+
+// Chat lists: when a photo/voice/video inside finishes loading it grows taller; if the person was
+// at the bottom, keep them there so the newest message doesn't end up hidden below.
+export function useStickToBottom(bodyRef) {
+  const stick = useRef(true);
+  useEffect(() => {
+    const el = bodyRef.current;
+    if (!el) return undefined;
+    const onScroll = () => { stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120; };
+    const onLoad = () => { if (stick.current) el.scrollTop = el.scrollHeight; };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    el.addEventListener('load', onLoad, true); // images (load doesn't bubble, so capture it)
+    el.addEventListener('loadedmetadata', onLoad, true); // voice / video
+    return () => { el.removeEventListener('scroll', onScroll); el.removeEventListener('load', onLoad, true); el.removeEventListener('loadedmetadata', onLoad, true); };
+  });
+  return stick;
+}

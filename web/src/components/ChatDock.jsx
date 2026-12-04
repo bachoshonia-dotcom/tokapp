@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { api, media } from '../api';
 import { useApp } from '../auth';
 import { timeAgo } from '../util';
-import { Avatar, Emoji, EmojiText, Icon, onlyEmoji } from './ui';
+import { Avatar, Emoji, EmojiText, Icon, onlyEmoji, useStickToBottom } from './ui';
 import { useCalls } from '../calls';
 import { t } from '../i18n';
 
@@ -36,6 +36,8 @@ function ChatWindow({ other, minimized, onToggle, onClose }) {
   const [seen, setSeen] = useState(false);
   const [emoji, setEmoji] = useState(false);
   const endRef = useRef(null);
+  const bodyRef = useRef(null);
+  useStickToBottom(bodyRef);
   const fileRef = useRef(null);
   const inputRef = useRef(null);
   const typingSent = useRef(0);
@@ -87,7 +89,7 @@ function ChatWindow({ other, minimized, onToggle, onClose }) {
       </header>
       {!minimized && (
         <>
-          <div className="chat-win-body">
+          <div className="chat-win-body" ref={bodyRef}>
             {msgs.map((m) => {
               const me = m.sender_id === user.id;
               if (m.type === 'system') return null;

@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, media } from '../api';
 import { useApp } from '../auth';
 import { timeAgo } from '../util';
-import { Avatar, Emoji, EmojiText, Icon, Modal, onlyEmoji } from '../components/ui';
+import { Avatar, Emoji, EmojiText, Icon, Modal, onlyEmoji, useStickToBottom } from '../components/ui';
 import { EmojiPicker } from '../components/ChatDock';
 import { useCalls } from '../calls';
 import { CallLog, messagePreview, VoicePlayer, VoiceRecorder } from '../components/Voice';
@@ -243,6 +243,8 @@ function Conversation({ kind, id }) {
   const [sheet, setSheet] = useState(null);
   const [info, setInfo] = useState(false);
   const endRef = useRef();
+  const bodyRef = useRef(null);
+  useStickToBottom(bodyRef);
   const fileRef = useRef();
   const inputRef = useRef();
   const typingTimer = useRef();
@@ -351,7 +353,7 @@ function Conversation({ kind, id }) {
         </>}
         {isGroup && <button className="icon-btn accent-icon" onClick={() => setInfo(true)} aria-label={t('ჯგუფის შესახებ')} title={t('ჯგუფის შესახებ')}>ⓘ</button>}
       </header>
-      <div className="chat-body">
+      <div className="chat-body" ref={bodyRef}>
         <div className="chat-intro">
           {isGroup ? <GroupAvatar chat={other} size={72} /> : <Avatar user={other} size={72} link={false} />}
           <h3>{other.name}</h3>
