@@ -11,6 +11,9 @@ import ChatDock, { openChat, wideScreen } from './ChatDock';
 import { media } from '../api';
 import { notifLink, notifText, timeAgo } from '../util';
 
+// labels that carry an emoji in their translation key, shown here next to a line icon instead
+const noEmoji = (s) => s.replace(/^[^\p{L}\p{N}]+/u, '');
+
 // ➕ menu: create a post, story, event, page, group or listing from anywhere
 function CreateMenu() {
   const [open, setOpen] = useState(false);
@@ -120,12 +123,12 @@ function TopBar() {
             <div className="dropdown card" onClick={() => setMenu(false)}>
               <Link to={`/profile/${user.id}`} className="dropdown-item strong"><Avatar user={user} size={36} link={false} /> {user.name}</Link>
               <hr />
-              <Link to="/saved" className="dropdown-item">{t('🔖 შენახული')}</Link>
-              {pushState() === 'default' && <button className="dropdown-item" onClick={() => enablePush().then((r) => showToast(r === 'granted' ? t('შეტყობინებები ჩართულია 🔔') : t('შეტყობინებები არ ჩაირთო'))).catch(() => {})}>{t('🔔 შეტყობინებების ჩართვა')}</button>}
-              <Link to={`/profile/${user.id}?edit=1`} className="dropdown-item">✏️ {t('პროფილის რედაქტირება')}</Link>
-              <Link to="/settings" className="dropdown-item">⚙️ {t('პარამეტრები')}</Link>
-              {user.role === 'admin' && <Link to="/admin" className="dropdown-item">🛡️ {t('ადმინისტრატორის პანელი')}</Link>}
-              <button className="dropdown-item" onClick={logout}>{t('🚪 გასვლა')}</button>
+              <Link to="/saved" className="dropdown-item"><TintIcon name="bookmark" color="#d946ef" round size={18} />{noEmoji(t('🔖 შენახული'))}</Link>
+              {pushState() === 'default' && <button className="dropdown-item" onClick={() => enablePush().then((r) => showToast(r === 'granted' ? t('შეტყობინებები ჩართულია 🔔') : t('შეტყობინებები არ ჩაირთო'))).catch(() => {})}><TintIcon name="bell" color="#f59e0b" round size={18} />{noEmoji(t('🔔 შეტყობინებების ჩართვა'))}</button>}
+              <Link to={`/profile/${user.id}?edit=1`} className="dropdown-item"><TintIcon name="edit" color="#3b82f6" round size={18} />{t('პროფილის რედაქტირება')}</Link>
+              <Link to="/settings" className="dropdown-item"><TintIcon name="settings" color="#64748b" round size={18} />{t('პარამეტრები')}</Link>
+              {user.role === 'admin' && <Link to="/admin" className="dropdown-item"><TintIcon name="shield" color="#059669" round size={18} />{t('ადმინისტრატორის პანელი')}</Link>}
+              <button className="dropdown-item" onClick={logout}><TintIcon name="logout" color="#ef4444" round size={18} />{noEmoji(t('🚪 გასვლა'))}</button>
             </div>
           )}
         </div>

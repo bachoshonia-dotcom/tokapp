@@ -1130,7 +1130,7 @@ span.msg-card { padding: 8px 10px; }
 .side-item.active .tint-icon { background: color-mix(in srgb, var(--c) 20%, transparent); }
 .composer-actions button { align-items: center; }
 .menu-tile .tint-icon { width: 40px; height: 40px; }
-.create-menu .dropdown-item { display: flex; align-items: center; gap: 10px; }
+.create-menu .dropdown-item, .topbar .dropdown-item { display: flex; align-items: center; gap: 10px; }
 .topbar-right .round-btn { color: var(--text); }
 
 /* the page always fits the phone's width: no sideways scrolling, no text zoom per phone */
