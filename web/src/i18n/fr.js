@@ -746,4 +746,5 @@ export default {
   "ვიდეოების ავტომატური ჩართვა": "Lecture automatique des vidéos",
   "ფიდში ვიდეო თავისით ირთვება (ხმის გარეშე), როცა ეკრანზე გამოჩნდება. გამორთეთ მობილური ინტერნეტის დასაზოგად.": "Les vidéos du fil démarrent seules (sans son) lorsqu’elles apparaissent à l’écran. Désactivez pour économiser vos données mobiles.",
   "შეუერთდით ჯგუფს „{name}“": "Vous avez rejoint « {name} »",
+  "აპში შეტყობინებები მალე დაემატება. მანამდე ზარებისა და მესიჯების შეტყობინებებისთვის tokapp.ge გახსენით Chrome-ში.": "Les notifications dans l’application arrivent bientôt. En attendant, ouvrez tokapp.ge dans Chrome pour être averti des appels et messages.",
 };

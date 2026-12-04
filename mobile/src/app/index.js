@@ -1,0 +1,94 @@
+// TokApp for Android/iOS: the full tokapp.ge inside a native shell, so the app always
+// has every feature of the website. Native parts: permissions for calls and photos,
+// the Android back button, a no-connection screen and links that open outside.
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, BackHandler, Linking, Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
+import * as SplashScreen from 'expo-splash-screen';
+import { WebView } from 'react-native-webview';
+
+const SITE = 'https://tokapp.ge';
+const OWN_HOSTS = ['tokapp.ge', 'www.tokapp.ge', 'tokapp.onrender.com'];
+const isOwn = (url) => {
+  try { return OWN_HOSTS.includes(new URL(url).hostname); } catch { return false; }
+};
+
+SplashScreen.preventAutoHideAsync().catch(() => {});
+
+export default function App() {
+  const web = useRef(null);
+  const canGoBack = useRef(false);
+  const [failed, setFailed] = useState(false);
+  const [ready, setReady] = useState(false);
+  const dark = useColorScheme() === 'dark';
+
+  // Android back button: go back inside the site instead of closing the app
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (canGoBack.current) { web.current?.goBack(); return true; }
+      return false;
+    });
+    return () => sub.remove();
+  }, []);
+
+  const loaded = useCallback(() => { setReady(true); SplashScreen.hideAsync().catch(() => {}); }, []);
+  const retry = () => { setFailed(false); setReady(false); web.current?.reload(); };
+
+  return (
+    <SafeAreaView style={[styles.root, { backgroundColor: dark ? '#14111b' : '#f3f1f8' }]} edges={['top', 'bottom']}>
+      <StatusBar style={dark ? 'light' : 'dark'} />
+      {failed ? (
+        <View style={styles.center}>
+          <Text style={styles.big}>📡</Text>
+          <Text style={[styles.title, dark && styles.light]}>No internet connection</Text>
+          <Text style={[styles.sub, dark && styles.light]}>ინტერნეტთან კავშირი არ არის</Text>
+          <Pressable style={styles.btn} onPress={retry}><Text style={styles.btnText}>Try again · თავიდან ცდა</Text></Pressable>
+        </View>
+      ) : (
+        <WebView
+          ref={web}
+          source={{ uri: SITE }}
+          style={styles.web}
+          // lets the site know it runs inside the app (no "install the app" prompt there)
+          applicationNameForUserAgent="TokAppNative/1.0"
+          javaScriptEnabled
+          domStorageEnabled
+          sharedCookiesEnabled
+          allowsInlineMediaPlayback
+          mediaPlaybackRequiresUserAction={false}
+          mediaCapturePermissionGrantType="grant"
+          allowsBackForwardNavigationGestures
+          allowFileAccess
+          setSupportMultipleWindows={false}
+          pullToRefreshEnabled
+          startInLoadingState
+          renderLoading={() => <View style={styles.center}><ActivityIndicator size="large" color="#6d28d9" /></View>}
+          onLoadEnd={loaded}
+          onError={() => { setFailed(true); loaded(); }}
+          onHttpError={(e) => { if (e.nativeEvent.statusCode >= 500 && !ready) { setFailed(true); loaded(); } }}
+          onNavigationStateChange={(s) => { canGoBack.current = s.canGoBack; }}
+          // our pages stay in the app; other sites (YouTube, maps, mail, phone) open outside
+          onShouldStartLoadWithRequest={(req) => {
+            if (req.isTopFrame === false) return true; // embedded players inside a post
+            if (isOwn(req.url) || req.url.startsWith('about:') || req.url.startsWith('blob:') || req.url.startsWith('data:')) return true;
+            Linking.openURL(req.url).catch(() => {});
+            return false;
+          }}
+        />
+      )}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  web: { flex: 1, backgroundColor: 'transparent' },
+  center: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 10 },
+  big: { fontSize: 56 },
+  title: { fontSize: 20, fontWeight: '700', color: '#1c1a24' },
+  sub: { fontSize: 15, color: '#6b6878' },
+  light: { color: '#ece9f3' },
+  btn: { marginTop: 12, backgroundColor: '#6d28d9', paddingHorizontal: 22, paddingVertical: 12, borderRadius: 99 },
+  btnText: { color: '#fff', fontWeight: '700', fontSize: 15 },
+});

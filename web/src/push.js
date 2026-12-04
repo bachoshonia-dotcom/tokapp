@@ -9,7 +9,7 @@ const toKey = (b64) => {
 };
 
 // 'unsupported' | 'default' (not asked yet) | 'granted' | 'denied'
-export const pushState = () => (supported() ? Notification.permission : 'unsupported');
+export const pushState = () => (/TokAppNative\//.test(navigator.userAgent) ? 'unsupported' : supported() ? Notification.permission : 'unsupported');
 
 async function subscribe() {
   const reg = await navigator.serviceWorker.register('/sw.js');

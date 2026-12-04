@@ -12,7 +12,9 @@ if (typeof window !== 'undefined') {
   });
 }
 
-export const isStandalone = () => window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true;
+// inside the TokApp Android/iOS app (it loads this site and adds this to the user agent)
+export const isNativeApp = () => /TokAppNative\//.test(navigator.userAgent);
+export const isStandalone = () => isNativeApp() || window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true;
 export const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 export const isMobile = () => /android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent) || isIOS();
 export const canPrompt = () => !!deferred;

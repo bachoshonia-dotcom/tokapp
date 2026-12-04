@@ -746,4 +746,5 @@ export default {
   "ვიდეოების ავტომატური ჩართვა": "Automatické prehrávanie videí",
   "ფიდში ვიდეო თავისით ირთვება (ხმის გარეშე), როცა ეკრანზე გამოჩნდება. გამორთეთ მობილური ინტერნეტის დასაზოგად.": "Videá vo feede sa spustia samy (bez zvuku), keď sa objavia na obrazovke. Vypnite, ak chcete šetriť mobilné dáta.",
   "შეუერთდით ჯგუფს „{name}“": "Pridali ste sa do skupiny „{name}“",
+  "აპში შეტყობინებები მალე დაემატება. მანამდე ზარებისა და მესიჯების შეტყობინებებისთვის tokapp.ge გახსენით Chrome-ში.": "Upozornenia v aplikácii pribudnú čoskoro. Dovtedy otvorte tokapp.ge v Chrome, aby ste dostávali upozornenia na hovory a správy.",
 };

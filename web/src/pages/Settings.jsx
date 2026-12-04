@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { api, setToken } from '../api';
 import { useApp } from '../auth';
 import { LANGUAGES, setLang, t, useLang } from '../i18n';
-import { canPrompt, isStandalone, promptInstall } from '../install';
+import { canPrompt, isNativeApp, isStandalone, promptInstall } from '../install';
 import { disablePush, enablePush, pushActive, pushState } from '../push';
 import { getTheme, setTheme } from '../theme';
 import { PRIVACY } from '../util';
@@ -141,7 +141,7 @@ export default function Settings() {
       </Section>
 
       <Section icon="🔔" title={t('შეტყობინებები')}>
-        {push === 'unsupported' ? <p className="muted">{t('ეს ბრაუზერი შეტყობინებებს არ უჭერს მხარს. დააყენეთ აპლიკაცია ან გამოიყენეთ Chrome.')}</p> : (
+        {push === 'unsupported' ? <p className="muted">{isNativeApp() ? t('აპში შეტყობინებები მალე დაემატება. მანამდე ზარებისა და მესიჯების შეტყობინებებისთვის tokapp.ge გახსენით Chrome-ში.') : t('ეს ბრაუზერი შეტყობინებებს არ უჭერს მხარს. დააყენეთ აპლიკაცია ან გამოიყენეთ Chrome.')}</p> : (
           <Toggle checked={push === 'granted'} onChange={togglePush} label={t('Push-შეტყობინებები')}
             hint={push === 'denied' ? t('შეტყობინებები დაბლოკილია ბრაუზერის პარამეტრებში') : t('მესიჯები, ზარები და აქტივობა მაშინაც, როცა აპი დახურულია')} />
         )}
