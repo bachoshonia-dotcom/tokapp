@@ -1235,3 +1235,10 @@ img, video, iframe { max-width: 100%; }
 @media (max-width: 700px) { .design-grid { grid-template-columns: 1fr 1fr; gap: 10px; padding: 0 10px 20px; } .design-opt img { height: 200px; } .design-info .row { flex-wrap: wrap; } }
 
 :root.native { --sab: 0px; }
+
+/* video sound button (top-right corner, away from the player's own controls) */
+.pv-wrap { position: relative; }
+.pv-wrap.reel { width: 100%; height: 100%; }
+.pv-sound { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
+  color: #fff; background: rgba(0,0,0,.5); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); z-index: 2; }
+.pv-sound:hover { background: rgba(0,0,0,.7); }

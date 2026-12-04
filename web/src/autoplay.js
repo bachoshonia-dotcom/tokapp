@@ -1,4 +1,4 @@
-// Videos start by themselves (muted) when they scroll into view and pause when they leave,
+// Videos start by themselves when they scroll into view and pause when they leave,
 // like on other social apps. Only one plays at a time: the most visible one.
 import { useEffect } from 'react';
 
@@ -10,6 +10,29 @@ export function autoplayEnabled() {
 export function setAutoplay(on) {
   try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch { /* ignore */ }
   if (!on) pauseCurrent();
+}
+
+// ----- sound: on by default. Browsers only allow sound once the person has tapped the page,
+// so until then videos play muted, and the first tap turns the sound on for the playing one.
+const SKEY = 'tokapp_sound';
+export function soundWanted() {
+  try { return localStorage.getItem(SKEY) !== 'off'; } catch { return true; }
+}
+const soundListeners = new Set();
+export function setSoundWanted(on) {
+  try { localStorage.setItem(SKEY, on ? 'on' : 'off'); } catch { /* ignore */ }
+  soundListeners.forEach((f) => f(on));
+}
+export const onSoundChange = (f) => { soundListeners.add(f); return () => soundListeners.delete(f); };
+let tapped = false;
+export const canPlaySound = () => tapped || !!navigator.userActivation?.hasBeenActive;
+if (typeof window !== 'undefined') {
+  const first = () => {
+    tapped = true;
+    window.removeEventListener('pointerdown', first, true); window.removeEventListener('keydown', first, true);
+    if (current && soundWanted()) items.get(current)?.unmute?.(); // this tap counts as permission
+  };
+  window.addEventListener('pointerdown', first, true); window.addEventListener('keydown', first, true);
 }
 
 const items = new Map(); // element -> { play, pause, ratio }

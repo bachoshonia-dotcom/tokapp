@@ -2,7 +2,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
-import { claim, useAutoplay } from '../autoplay';
+import { canPlaySound, claim, soundWanted, useAutoplay } from '../autoplay';
 import { Avatar } from './ui';
 
 // Mentions are stored as @[Name](id); people type and see plain "@Name".
@@ -77,7 +77,7 @@ export function VideoEmbed({ e }) {
     else w.postMessage({ type: cmd, 'x-tiktok-player': true }, '*');
   };
   useAutoplay(box, {
-    play: () => { if (!stateRef.current) setState('auto'); else send('play'); },
+    play: () => { if (!stateRef.current) setState(soundWanted() && canPlaySound() ? 'tap' : 'auto'); else send('play'); },
     pause: () => send('pause'),
   });
   const muted = state === 'auto';

@@ -7,7 +7,7 @@ import { canPrompt, isNativeApp, isStandalone, promptInstall } from '../install'
 import { disablePush, enablePush, pushActive, pushState } from '../push';
 import { getTheme, setTheme } from '../theme';
 import { PRIVACY } from '../util';
-import { autoplayEnabled, setAutoplay } from '../autoplay';
+import { autoplayEnabled, setAutoplay, setSoundWanted, soundWanted } from '../autoplay';
 import { Avatar, Modal, PageTitle } from '../components/ui';
 
 function Section({ icon, title, children }) {
@@ -89,6 +89,7 @@ export default function Settings() {
   const lang = useLang();
   const [theme, setThemeState] = useState(getTheme());
   const [autoplay, setAutoplayState] = useState(autoplayEnabled());
+  const [sound, setSoundState] = useState(soundWanted());
   const [push, setPush] = useState(pushState());
   const [blocked, setBlocked] = useState([]);
   useEffect(() => {
@@ -137,7 +138,9 @@ export default function Settings() {
 
       <Section icon="🎬" title={t('ვიდეო')}>
         <Toggle checked={autoplay} onChange={(v) => { setAutoplay(v); setAutoplayState(v); }} label={t('ვიდეოების ავტომატური ჩართვა')}
-          hint={t('ფიდში ვიდეო თავისით ირთვება (ხმის გარეშე), როცა ეკრანზე გამოჩნდება. გამორთეთ მობილური ინტერნეტის დასაზოგად.')} />
+          hint={t('ფიდში ვიდეო თავისით ირთვება, როცა ეკრანზე გამოჩნდება. გამორთეთ მობილური ინტერნეტის დასაზოგად.')} />
+        <Toggle checked={sound} onChange={(v) => { setSoundWanted(v); setSoundState(v); }} label={t('ვიდეოები ხმით')}
+          hint={t('ვიდეო ხმით ირთვება. ბრაუზერი ხმას საიტზე პირველი შეხების შემდეგ რთავს.')} />
       </Section>
 
       <Section icon="🔔" title={t('შეტყობინებები')}>

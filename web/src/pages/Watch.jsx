@@ -6,6 +6,7 @@ import { api } from '../api';
 import { useApp } from '../auth';
 import { Composer, PostCard, PostList } from '../components/Post';
 import PostVideo from '../components/PostVideo';
+import { setSoundWanted } from '../autoplay';
 import { postEmbed, RichText, VideoEmbed } from '../components/Rich';
 import { Avatar, Empty, Icon, PageTitle, ReactIcon, Spinner } from '../components/ui';
 import { REACTIONS, takeParam, timeAgo } from '../util';
@@ -15,7 +16,9 @@ function Reel({ post: initial }) {
   const [post, setPost] = useState(initial);
   const video = useRef(null);
   const [muted, setMuted] = useState(true);
-  const toggleSound = () => { const v = video.current; if (!v) return; v.muted = !v.muted; setMuted(v.muted); if (!v.muted && v.paused) v.play().catch(() => {}); };
+  const toggleSound = () => { const v = video.current; if (!v) return; v.muted = !v.muted; setMuted(v.muted); setSoundWanted(!v.muted); if (!v.muted && v.paused) v.play().catch(() => {}); };
+  // the video may start with sound by itself: keep the 🔇/🔊 button in step
+  useEffect(() => { const v = video.current; if (!v) return undefined; const f = () => setMuted(v.muted); v.addEventListener('volumechange', f); return () => v.removeEventListener('volumechange', f); }, []);
   const embed = postEmbed(post);
   const like = async () => setPost(await api(`/posts/${post.id}/react`, { method: 'POST', body: { type: post.myReaction || 'like' } }));
   const author = post.page || post.author;

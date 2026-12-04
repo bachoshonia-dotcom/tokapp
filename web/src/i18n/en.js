@@ -857,4 +857,7 @@ export default {
   "ნახვის რეჟიმი": "Previewing",
   "ნახვა": "Preview",
   "უცნობი დიზაინი": "Unknown design",
+  "ვიდეოები ხმით": "Videos with sound",
+  "ფიდში ვიდეო თავისით ირთვება, როცა ეკრანზე გამოჩნდება. გამორთეთ მობილური ინტერნეტის დასაზოგად.": "Videos in the feed start by themselves when they appear on screen. Turn off to save mobile data.",
+  "ვიდეო ხმით ირთვება. ბრაუზერი ხმას საიტზე პირველი შეხების შემდეგ რთავს.": "Videos play with sound. The browser allows sound after your first tap on the site.",
 };
