@@ -6,6 +6,7 @@ import { timeAgo } from '../util';
 import { Avatar, Emoji, EmojiText, Icon, Modal, onlyEmoji, openImage, useStickToBottom } from '../components/ui';
 import { EmojiPicker } from '../components/ChatDock';
 import ForwardDialog from '../components/Forward';
+import { playTypingSound } from '../sounds';
 import { useCalls } from '../calls';
 import { CallLog, messagePreview, VoicePlayer, VoiceRecorder } from '../components/Voice';
 import { t } from '../i18n';
@@ -280,7 +281,7 @@ function Conversation({ kind, id }) {
     const onHidden = ({ id: mid }) => setMsgs((list) => list.filter((x) => x.id !== mid));
     const onTyping = ({ from, chatId, typing: on }) => {
       if (isGroup ? chatId !== id : chatId || from !== id) return;
-      setTyping((tp) => ({ ...tp, [from]: on }));
+      setTyping((tp) => { if (on && !tp[from]) playTypingSound(); return { ...tp, [from]: on }; });
       // the sender repeats "typing" every ~2s; if it stops coming (closed app, lost signal) hide the dots
       clearTimeout(typingOff.current[from]);
       if (on) typingOff.current[from] = setTimeout(() => setTyping((tp) => ({ ...tp, [from]: false })), 4500);

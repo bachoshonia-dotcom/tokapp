@@ -8,6 +8,7 @@ import { timeAgo } from '../util';
 import { Avatar, Emoji, EmojiText, Icon, onlyEmoji, openImage, useStickToBottom } from './ui';
 import { useCalls } from '../calls';
 import { t } from '../i18n';
+import { playTypingSound } from '../sounds';
 
 const MAX_OPEN = 3;
 export const wideScreen = () => window.matchMedia?.('(min-width: 1000px)').matches;
@@ -57,7 +58,7 @@ function ChatWindow({ other, minimized, onToggle, onClose }) {
     };
     const onTyping = ({ from, chatId, typing: on }) => {
       if (chatId || from !== other.id) return;
-      setTyping(on); clearTimeout(typingOff.current);
+      setTyping((was) => { if (on && !was) playTypingSound(); return on; }); clearTimeout(typingOff.current);
       if (on) typingOff.current = setTimeout(() => setTyping(false), 4500); // hide the dots if the signal stops
     };
     const onRead = ({ by }) => { if (by === other.id) setSeen(true); };

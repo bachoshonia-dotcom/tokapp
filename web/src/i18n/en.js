@@ -867,4 +867,5 @@ export default {
   "მესიჯი ვერ მოიძებნა": "Message not found",
   "მესიჯის ხმა": "Message sound",
   "მოკლე ხმა, როცა ახალი მესიჯი მოდის.": "A short sound when a new message arrives.",
+  "მოკლე ხმა, როცა ახალი მესიჯი მოდის ან ვინმე გწერთ.": "A short sound when a new message arrives or someone is typing to you.",
 };

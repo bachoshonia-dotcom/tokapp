@@ -17,7 +17,7 @@ const load = (url) => {
   return cache[url];
 };
 if (typeof window !== 'undefined') {
-  const unlock = () => { getCtx(); load('/sounds/message.wav?v=2'); window.removeEventListener('pointerdown', unlock); };
+  const unlock = () => { getCtx(); load('/sounds/message.wav?v=2'); load('/sounds/typing.wav'); window.removeEventListener('pointerdown', unlock); };
   window.addEventListener('pointerdown', unlock);
 }
 
@@ -27,12 +27,24 @@ export function playMessageSound({ quiet = false } = {}) {
   const now = Date.now();
   if (now - last < 1200) return; // a burst of messages: one ping
   last = now;
-  if (document.querySelector('.call-overlay, [class^="call-"]')) return; // not during a call
+  if (document.querySelector('.call-screen')) return; // not during a call
   if (document.hidden) { try { navigator.vibrate?.(60); } catch { /* ignore */ } }
   load('/sounds/message.wav?v=2').then((buf) => {
     const c = getCtx();
     if (!buf || !c) return;
     const g = c.createGain(); g.gain.value = quiet ? 0.75 : 1; g.connect(c.destination);
+    const s = c.createBufferSource(); s.buffer = buf; s.connect(g); s.start();
+  });
+}
+
+// Soft bubble when the other person starts typing in the open chat (once per typing spell).
+export function playTypingSound() {
+  if (!messageSoundOn() || document.hidden) return;
+  if (document.querySelector('.call-screen')) return;
+  load('/sounds/typing.wav').then((buf) => {
+    const c = getCtx();
+    if (!buf || !c) return;
+    const g = c.createGain(); g.gain.value = 0.45; g.connect(c.destination);
     const s = c.createBufferSource(); s.buffer = buf; s.connect(g); s.start();
   });
 }

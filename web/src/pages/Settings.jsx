@@ -146,7 +146,7 @@ export default function Settings() {
       </Section>
 
       <Section icon="🔔" title={t('შეტყობინებები')}>
-        <Toggle checked={msgSound} onChange={(v) => { setMessageSound(v); setMsgSoundState(v); if (v) playMessageSound(); }} label={t('მესიჯის ხმა')} hint={t('მოკლე ხმა, როცა ახალი მესიჯი მოდის.')} />
+        <Toggle checked={msgSound} onChange={(v) => { setMessageSound(v); setMsgSoundState(v); if (v) playMessageSound(); }} label={t('მესიჯის ხმა')} hint={t('მოკლე ხმა, როცა ახალი მესიჯი მოდის ან ვინმე გწერთ.')} />
         {push === 'unsupported' ? <p className="muted">{isNativeApp() ? t('აპში შეტყობინებები მალე დაემატება. მანამდე ზარებისა და მესიჯების შეტყობინებებისთვის tokapp.ge გახსენით Chrome-ში.') : t('ეს ბრაუზერი შეტყობინებებს არ უჭერს მხარს. დააყენეთ აპლიკაცია ან გამოიყენეთ Chrome.')}</p> : (
           <Toggle checked={push === 'granted'} onChange={togglePush} label={t('Push-შეტყობინებები')}
             hint={push === 'denied' ? t('შეტყობინებები დაბლოკილია ბრაუზერის პარამეტრებში') : t('მესიჯები, ზარები და აქტივობა მაშინაც, როცა აპი დახურულია')} />

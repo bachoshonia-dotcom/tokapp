@@ -867,4 +867,5 @@ export default {
   "მესიჯი ვერ მოიძებნა": "Message introuvable",
   "მესიჯის ხმა": "Son des messages",
   "მოკლე ხმა, როცა ახალი მესიჯი მოდის.": "Un son bref à l’arrivée d’un nouveau message.",
+  "მოკლე ხმა, როცა ახალი მესიჯი მოდის ან ვინმე გწერთ.": "Un son bref à l’arrivée d’un message ou quand quelqu’un vous écrit.",
 };

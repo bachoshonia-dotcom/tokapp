@@ -867,4 +867,5 @@ export default {
   "მესიჯი ვერ მოიძებნა": "Správa sa nenašla",
   "მესიჯის ხმა": "Zvuk správ",
   "მოკლე ხმა, როცა ახალი მესიჯი მოდის.": "Krátky zvuk pri novej správe.",
+  "მოკლე ხმა, როცა ახალი მესიჯი მოდის ან ვინმე გწერთ.": "Krátky zvuk pri novej správe alebo keď vám niekto píše.",
 };
