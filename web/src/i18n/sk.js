@@ -865,4 +865,6 @@ export default {
   "აირჩიეთ ვისთვის გაგზავნოთ": "Vyberte, komu to poslať",
   "ძალიან ბევრი მიმღები": "Príliš veľa príjemcov",
   "მესიჯი ვერ მოიძებნა": "Správa sa nenašla",
+  "მესიჯის ხმა": "Zvuk správ",
+  "მოკლე ხმა, როცა ახალი მესიჯი მოდის.": "Krátky zvuk pri novej správe.",
 };

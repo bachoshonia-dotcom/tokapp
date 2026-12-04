@@ -7,6 +7,7 @@ import { canPrompt, isNativeApp, isStandalone, promptInstall } from '../install'
 import { disablePush, enablePush, pushActive, pushState } from '../push';
 import { getTheme, setTheme } from '../theme';
 import { PRIVACY } from '../util';
+import { messageSoundOn, playMessageSound, setMessageSound } from '../sounds';
 import { autoplayEnabled, setAutoplay, setSoundWanted, soundWanted } from '../autoplay';
 import { Avatar, Modal, PageTitle } from '../components/ui';
 
@@ -90,6 +91,7 @@ export default function Settings() {
   const [theme, setThemeState] = useState(getTheme());
   const [autoplay, setAutoplayState] = useState(autoplayEnabled());
   const [sound, setSoundState] = useState(soundWanted());
+  const [msgSound, setMsgSoundState] = useState(messageSoundOn());
   const [push, setPush] = useState(pushState());
   const [blocked, setBlocked] = useState([]);
   useEffect(() => {
@@ -144,6 +146,7 @@ export default function Settings() {
       </Section>
 
       <Section icon="🔔" title={t('შეტყობინებები')}>
+        <Toggle checked={msgSound} onChange={(v) => { setMessageSound(v); setMsgSoundState(v); if (v) playMessageSound(); }} label={t('მესიჯის ხმა')} hint={t('მოკლე ხმა, როცა ახალი მესიჯი მოდის.')} />
         {push === 'unsupported' ? <p className="muted">{isNativeApp() ? t('აპში შეტყობინებები მალე დაემატება. მანამდე ზარებისა და მესიჯების შეტყობინებებისთვის tokapp.ge გახსენით Chrome-ში.') : t('ეს ბრაუზერი შეტყობინებებს არ უჭერს მხარს. დააყენეთ აპლიკაცია ან გამოიყენეთ Chrome.')}</p> : (
           <Toggle checked={push === 'granted'} onChange={togglePush} label={t('Push-შეტყობინებები')}
             hint={push === 'denied' ? t('შეტყობინებები დაბლოკილია ბრაუზერის პარამეტრებში') : t('მესიჯები, ზარები და აქტივობა მაშინაც, როცა აპი დახურულია')} />

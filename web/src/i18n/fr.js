@@ -865,4 +865,6 @@ export default {
   "აირჩიეთ ვისთვის გაგზავნოთ": "Choisissez à qui l’envoyer",
   "ძალიან ბევრი მიმღები": "Trop de destinataires",
   "მესიჯი ვერ მოიძებნა": "Message introuvable",
+  "მესიჯის ხმა": "Son des messages",
+  "მოკლე ხმა, როცა ახალი მესიჯი მოდის.": "Un son bref à l’arrivée d’un nouveau message.",
 };

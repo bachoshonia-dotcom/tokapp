@@ -865,4 +865,6 @@ export default {
   "აირჩიეთ ვისთვის გაგზავნოთ": "Wähle, an wen du es senden möchtest",
   "ძალიან ბევრი მიმღები": "Zu viele Empfänger",
   "მესიჯი ვერ მოიძებნა": "Nachricht nicht gefunden",
+  "მესიჯის ხმა": "Nachrichtenton",
+  "მოკლე ხმა, როცა ახალი მესიჯი მოდის.": "Ein kurzer Ton, wenn eine neue Nachricht ankommt.",
 };

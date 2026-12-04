@@ -5,6 +5,7 @@ import { disablePush, syncPush } from './push';
 import { getLang, langPicked, setLang, t } from './i18n';
 import { visitorId } from './visit';
 import { rememberDesign } from './theme';
+import { playMessageSound } from './sounds';
 
 const Ctx = createContext(null);
 export const useApp = () => useContext(Ctx);
@@ -52,7 +53,15 @@ export function AppProvider({ children }) {
       showToast(`${n.actor?.name} ${notifText(n.type)}`);
     });
     s.on('design', ({ design }) => rememberDesign(design));
-    s.on('message', (m) => { if (m.sender_id !== user.id) refreshCounts(); });
+    s.on('message', (m) => {
+      if (m.sender_id === user.id) return;
+      refreshCounts();
+      if (m.type === 'system' || m.type === 'call') return;
+      // softer when that very chat is open on screen
+      const path = window.location.pathname;
+      const open = !document.hidden && (m.chat_id ? path === `/messages/g/${m.chat_id}` || path === `/messages/group/${m.chat_id}` : path === `/messages/${m.sender_id}`);
+      playMessageSound({ quiet: open });
+    });
     s.on('force_reload', () => {
       // An admin restored a backup: reload so everyone sees the restored data.
       let restoring = false;
