@@ -843,4 +843,7 @@ export default {
   "ხმის გამორთვა": "Vypnúť zvuk",
   "ხელმისაწვდომია ახალი ვერსია": "K dispozícii je nová verzia",
   "განახლება": "Aktualizovať",
+  "გვერდი ვერ მოიძებნა": "Stránka sa nenašla",
+  "ბმული შეიძლება არასწორი იყოს ან გვერდი წაშლილია.": "Odkaz môže byť nesprávny alebo bola stránka odstránená.",
+  "მთავარზე დაბრუნება": "Späť na úvod",
 };

@@ -843,4 +843,7 @@ export default {
   "ხმის გამორთვა": "Couper le son",
   "ხელმისაწვდომია ახალი ვერსია": "Une nouvelle version est disponible",
   "განახლება": "Mettre à jour",
+  "გვერდი ვერ მოიძებნა": "Page introuvable",
+  "ბმული შეიძლება არასწორი იყოს ან გვერდი წაშლილია.": "Le lien est peut-être erroné ou la page a été supprimée.",
+  "მთავარზე დაბრუნება": "Retour à l'accueil",
 };

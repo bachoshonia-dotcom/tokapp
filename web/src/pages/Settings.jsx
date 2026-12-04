@@ -8,7 +8,7 @@ import { disablePush, enablePush, pushActive, pushState } from '../push';
 import { getTheme, setTheme } from '../theme';
 import { PRIVACY } from '../util';
 import { autoplayEnabled, setAutoplay } from '../autoplay';
-import { Avatar, Modal } from '../components/ui';
+import { Avatar, Modal, PageTitle } from '../components/ui';
 
 function Section({ icon, title, children }) {
   return (
@@ -115,7 +115,7 @@ export default function Settings() {
 
   return (
     <div className="page narrow settings">
-      <h2 className="pad-x">⚙️ {t('პარამეტრები')}</h2>
+      <PageTitle icon="settings" color="#64748b" className="pad-x">{t('პარამეტრები')}</PageTitle>
 
       <Section icon="🌐" title={t('ენა')}>
         <div className="lang-grid">

@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, media } from '../api';
 import { useApp } from '../auth';
 import { formatWhen } from '../util';
-import { Avatar, Empty, Modal, Spinner } from '../components/ui';
+import { Avatar, CoverDate, Empty, Modal, PageTitle, Spinner } from '../components/ui';
 import { RichText } from '../components/Rich';
 import { locale, t } from '../i18n';
 
@@ -96,7 +96,7 @@ function EventForm({ event, pageId, onClose, onSaved }) {
 export function EventCard({ e }) {
   return (
     <Link to={`/events/${e.id}`} className="card ev-card">
-      <div className="ev-cover" style={e.cover ? { backgroundImage: `url(${media(e.cover)})` } : undefined}>{!e.cover && <span>📅</span>}</div>
+      <div className="ev-cover" style={e.cover ? { backgroundImage: `url(${media(e.cover)})` } : undefined}>{!e.cover && <CoverDate iso={e.starts_at} />}</div>
       <div className="ev-card-body">
         <span className="ev-when">{formatWhen(e.starts_at)}</span>
         <strong className="ev-title">{e.title}</strong>
@@ -119,7 +119,7 @@ export function EventsList() {
   return (
     <div className="page narrow">
       <div className="card pad">
-        <div className="row between wrap gap"><h2>📅 {t('ღონისძიებები')}</h2><button className="btn primary" onClick={() => setParams({ new: '1' })}>+ {t('ახალი ღონისძიება')}</button></div>
+        <div className="row between wrap gap"><PageTitle icon="calendar" color="#ef4444">{t('ღონისძიებები')}</PageTitle><button className="btn primary" onClick={() => setParams({ new: '1' })}>+ {t('ახალი ღონისძიება')}</button></div>
         <div className="tabs">
           {[['upcoming', t('მომავალი')], ['going', t('მივდივარ')], ['mine', t('ჩემი')], ['past', t('წარსული')]].map(([k, l]) => (
             <button key={k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>{l}</button>
@@ -219,7 +219,7 @@ export function EventView() {
   return (
     <div className="page narrow">
       <article className="card ev-page">
-        <div className="ev-hero" style={e.cover ? { backgroundImage: `url(${media(e.cover)})` } : undefined}>{!e.cover && <span>📅</span>}</div>
+        <div className="ev-hero" style={e.cover ? { backgroundImage: `url(${media(e.cover)})` } : undefined}>{!e.cover && <CoverDate iso={e.starts_at} big />}</div>
         <div className="pad">
           <div className="row gap ev-head">
             <DateBadge iso={e.starts_at} />

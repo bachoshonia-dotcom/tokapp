@@ -7,7 +7,7 @@ import { useApp } from '../auth';
 import { Composer, PostCard, PostList } from '../components/Post';
 import PostVideo from '../components/PostVideo';
 import { postEmbed, RichText, VideoEmbed } from '../components/Rich';
-import { Avatar, Empty, Icon, ReactIcon, Spinner } from '../components/ui';
+import { Avatar, Empty, Icon, PageTitle, ReactIcon, Spinner } from '../components/ui';
 import { REACTIONS, takeParam, timeAgo } from '../util';
 import { t } from '../i18n';
 
@@ -73,7 +73,7 @@ export default function Watch() {
   return (
     <div className={`page watch-page ${mode}`}>
       <div className="watch-head">
-        <h2>🎬 {t('ვიდეოები')}</h2>
+        <PageTitle icon="play" color="#0284c7">{t('ვიდეოები')}</PageTitle>
         <div className="seg" role="group" aria-label={t('ხედი')}>
           <button className={mode === 'feed' ? 'active' : ''} onClick={() => setMode('feed')}>📺 {t('ფიდი')}</button>
           <button className={mode === 'reels' ? 'active' : ''} onClick={() => setMode('reels')}>📱 Reels</button>
@@ -100,7 +100,7 @@ export function Memories() {
   return (
     <div className="page narrow memories">
       <div className="card pad memories-head">
-        <h2>🕰️ {t('მოგონებები')}</h2>
+        <PageTitle icon="memories" color="#6366f1">{t('მოგონებები')}</PageTitle>
         <p className="muted">{t('ამ დღეს წინა წლებში — {date}', { date: today })}</p>
       </div>
       {data.friends.map((f) => (

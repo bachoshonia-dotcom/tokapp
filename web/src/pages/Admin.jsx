@@ -5,7 +5,7 @@ import { useApp } from '../auth';
 import { locale, t } from '../i18n';
 import { formatPrice, timeAgo } from '../util';
 import { plainText } from '../components/Rich';
-import { Avatar, Empty, Modal, Spinner } from '../components/ui';
+import { Avatar, Empty, Modal, PageTitle, Spinner } from '../components/ui';
 import { reasonLabel } from '../components/Report';
 
 function Stat({ icon, label, value, sub }) {
@@ -659,7 +659,7 @@ export default function Admin() {
   return (
     <div className="page admin-page">
       <div className="page-head">
-        <h2>🛡️ {t('ადმინისტრატორის პანელი')}</h2>
+        <PageTitle icon="shield" color="#059669">{t('ადმინისტრატორის პანელი')}</PageTitle>
         <div className="tabs">
           {[['overview', t('მიმოხილვა')], ['reports', t('რეპორტები')], ['users', t('მომხმარებლები')]].map(([k, l]) => (
             <button key={k} className={tab === k ? 'active' : ''} onClick={() => { if (k === 'users') setUserFilter('all'); setTab(k); }}>{l}</button>

@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, media } from '../api';
 import { useApp } from '../auth';
 import { formatPrice, LISTING_CATEGORIES, listingCategory, takeParam, timeAgo } from '../util';
-import { Avatar, Empty, Modal, Spinner } from '../components/ui';
+import { Avatar, Empty, Modal, PageTitle, Spinner } from '../components/ui';
 import ReportDialog from '../components/Report';
 import { t } from '../i18n';
 
@@ -104,7 +104,7 @@ export function Marketplace() {
     <div className="page mk-page">
       <div className="card pad mk-head">
         <div className="row between wrap gap">
-          <h2>🛍️ {t('მარკეტი')}</h2>
+          <PageTitle icon="shop" color="#0d9488">{t('მარკეტი')}</PageTitle>
           <div className="row gap">
             <button className={`btn ${mine ? 'primary' : ''}`} onClick={() => setParams(mine ? {} : { tab: 'mine' })}>{t('ჩემი განცხადებები')}</button>
             <button className="btn primary" onClick={() => setSelling(true)}>+ {t('გაყიდვა')}</button>

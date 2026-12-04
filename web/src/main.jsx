@@ -5,6 +5,7 @@ import { AppProvider, useApp } from './auth';
 import { CallProvider } from './calls';
 import Layout from './components/Layout';
 import { Spinner } from './components/ui';
+import NotFound from './pages/NotFound';
 import Login from './pages/Login';
 import Home from './pages/Home';
 import Profile from './pages/Profile';
@@ -72,7 +73,9 @@ function Routed() {
         <Route path="watch" element={<Watch />} />
         <Route path="memories" element={<Memories />} />
         <Route path="admin" element={<Admin />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        {/* after signing in from one of these addresses, go to the feed */}
+        {['login', 'register', 'signup', 'index.html'].map((p) => <Route key={p} path={p} element={<Navigate to="/" replace />} />)}
+        <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
     </CallProvider>

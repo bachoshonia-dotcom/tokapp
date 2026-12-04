@@ -5,7 +5,7 @@ import { api, media } from '../api';
 import { useApp } from '../auth';
 import { formatWhen, PAGE_CATEGORIES, pageCategory, takeParam } from '../util';
 import { Composer, PostList } from '../components/Post';
-import { Avatar, Empty, Modal, Spinner } from '../components/ui';
+import { Avatar, Empty, Modal, PageTitle, Spinner } from '../components/ui';
 import { RichText } from '../components/Rich';
 import { t } from '../i18n';
 
@@ -62,7 +62,7 @@ export function PagesList() {
   return (
     <div className="page narrow">
       <div className="card pad">
-        <div className="row between wrap gap"><h2>🏳️ {t('გვერდები')}</h2><button className="btn primary" onClick={() => setCreating(true)}>+ {t('ახალი გვერდი')}</button></div>
+        <div className="row between wrap gap"><PageTitle icon="flag" color="#f97316">{t('გვერდები')}</PageTitle><button className="btn primary" onClick={() => setCreating(true)}>+ {t('ახალი გვერდი')}</button></div>
         <p className="muted small">{t('გვერდი ბიზნესისთვის, ბრენდისთვის ან საზოგადოებისთვის — ხალხი გამოიწერს და ხედავს თქვენს პოსტებს.')}</p>
         <div className="tabs">
           {[['following', t('გამოწერილი')], ['discover', t('აღმოაჩინე')], ['mine', t('ჩემი გვერდები')]].map(([k, l]) => (

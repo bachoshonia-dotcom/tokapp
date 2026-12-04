@@ -387,7 +387,7 @@ h2 { font-size: 22px; } h3 { font-size: 18px; } h4 { color: var(--muted); font-s
 .bottomnav { display: none; }
 
 /* responsive */
-@media (min-width: 1260px) { .logo-text { display: inline; } }
+@media (min-width: 1340px) { .logo-text { display: inline; } }
 @media (max-width: 1260px) {
   .three-col { grid-template-columns: 260px minmax(0, 1fr) 260px; }
   .search input { width: 140px; }
@@ -1191,3 +1191,16 @@ img, video, iframe { max-width: 100%; }
 .mini-react .react-img { width: 18px; height: 18px; }
 .action .react-img { animation: react-in .3s cubic-bezier(.3,1.6,.6,1); }
 @keyframes react-in { from { transform: scale(.3); } to { transform: none; } }
+
+/* page headings with a line icon */
+.page-title { display: flex; align-items: center; gap: 10px; }
+/* the event's real date when it has no cover photo */
+.date-badge { display: inline-flex; flex-direction: column; align-items: center; width: 64px; border-radius: 12px; overflow: hidden; background: #fff; box-shadow: 0 4px 14px rgba(0,0,0,.2); line-height: 1; }
+.date-badge .db-month { width: 100%; text-align: center; background: #ef4444; color: #fff; font-size: 13px; font-weight: 700; padding: 5px 0; text-transform: uppercase; letter-spacing: .03em; }
+.date-badge .db-day { color: #111; font-size: 28px; font-weight: 800; padding: 6px 0 8px; }
+.date-badge.big { width: 92px; border-radius: 16px; }
+.date-badge.big .db-month { font-size: 16px; padding: 7px 0; }
+.date-badge.big .db-day { font-size: 42px; padding: 8px 0 12px; }
+/* not found */
+.not-found { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 40px 20px; }
+.nf-icon { width: 80px; height: 80px; border-radius: 50%; display: grid; place-items: center; color: var(--accent); background: var(--accent-soft); }

@@ -5,7 +5,7 @@ import { useApp } from '../auth';
 import { notifLink, notifText, pageCategory, takeParam, timeAgo } from '../util';
 import { ThreeColumn } from '../components/Layout';
 import { Composer, PostCard, PostList } from '../components/Post';
-import { Avatar, Empty, Modal, Spinner } from '../components/ui';
+import { Avatar, Empty, Modal, PageTitle, Spinner } from '../components/ui';
 import { FriendButton } from './Profile';
 import { RelationRequests } from '../components/About';
 import { t } from '../i18n';
@@ -148,7 +148,7 @@ function SearchUser({ u }) {
 
 export function Saved() {
   const load = useCallback((qs) => (qs ? Promise.resolve([]) : api('/saved')), []);
-  return <ThreeColumn><h2 className="pad">{t('🔖 შენახული')}</h2><PostList load={load} emptyText={t('შენახული პოსტები არ გაქვთ')} /></ThreeColumn>;
+  return <ThreeColumn><PageTitle icon="bookmark" color="#d946ef" className="pad">{t('🔖 შენახული').replace(/^[^\p{L}]+/u, '')}</PageTitle><PostList load={load} emptyText={t('შენახული პოსტები არ გაქვთ')} /></ThreeColumn>;
 }
 
 export function PostPage() {

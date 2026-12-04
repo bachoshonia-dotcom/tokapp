@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { media } from '../api';
-import { t } from '../i18n';
+import { locale, t } from '../i18n';
 
 const COLORS = ['#7c3aed', '#db2777', '#0d9488', '#d97706', '#2563eb', '#16a34a', '#dc2626'];
 
@@ -71,6 +71,8 @@ const ICON_PATHS = {
   thumb: 'M7 10v12M15 5.9 14 10h5.8a2 2 0 0 1 1.9 2.6l-2.3 8a2 2 0 0 1-1.9 1.4H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.8a2 2 0 0 0 1.8-1.1L12 2a3.1 3.1 0 0 1 3 3.9z',
   comment: 'M7.9 20A9 9 0 1 0 4 16.1L2 22z',
   share: 'M15 14l5-5-5-5M20 9H9.5A5.5 5.5 0 0 0 4 14.5 5.5 5.5 0 0 0 9.5 20H13',
+  video2: 'M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM7 3v18M17 3v18M3 8h4M3 16h4M17 8h4M17 16h4M3 12h18',
+  compass: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM16.2 7.8l-2.1 6.3-6.3 2.1 2.1-6.3z',
   edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z',
 };
 
@@ -106,4 +108,21 @@ export function useDismiss(open, close) {
 export function ReactIcon({ r, size = 20, className = '' }) {
   if (!r) return null;
   return <img src={r.img} alt={r.emoji} title={r.label} width={size} height={size} className={`react-img ${className}`} draggable="false" onError={(e) => { e.currentTarget.replaceWith(document.createTextNode(r.emoji)); }} />;
+}
+
+// Page heading with a coloured line icon, matching the menus
+export function PageTitle({ icon, color, children, className = '' }) {
+  return <h2 className={`page-title ${className}`}><TintIcon name={icon} color={color} size={20} />{children}</h2>;
+}
+
+// The real date on events that have no cover photo
+export function CoverDate({ iso, big = false }) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return (
+    <span className={`date-badge ${big ? 'big' : ''}`}>
+      <span className="db-month">{d.toLocaleString(locale(), { month: 'short' }).replace('.', '')}</span>
+      <span className="db-day">{d.getDate()}</span>
+    </span>
+  );
 }
