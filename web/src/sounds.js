@@ -32,7 +32,7 @@ export function playMessageSound({ quiet = false } = {}) {
   load('/sounds/message.wav').then((buf) => {
     const c = getCtx();
     if (!buf || !c) return;
-    const g = c.createGain(); g.gain.value = quiet ? 0.35 : 0.8; g.connect(c.destination);
+    const g = c.createGain(); g.gain.value = quiet ? 0.75 : 1; g.connect(c.destination);
     const s = c.createBufferSource(); s.buffer = buf; s.connect(g); s.start();
   });
 }
