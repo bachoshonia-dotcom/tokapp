@@ -841,4 +841,6 @@ export default {
   "გამოგიწერათ": "a commencé à vous suivre",
   "რეაგირება მოახდინა თქვენს სთორიზე": "a réagi à votre story",
   "ხმის გამორთვა": "Couper le son",
+  "ხელმისაწვდომია ახალი ვერსია": "Une nouvelle version est disponible",
+  "განახლება": "Mettre à jour",
 };

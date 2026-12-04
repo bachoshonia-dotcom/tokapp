@@ -841,4 +841,6 @@ export default {
   "გამოგიწერათ": "vás začal(a) sledovať",
   "რეაგირება მოახდინა თქვენს სთორიზე": "reagoval(a) na váš príbeh",
   "ხმის გამორთვა": "Vypnúť zvuk",
+  "ხელმისაწვდომია ახალი ვერსია": "K dispozícii je nová verzia",
+  "განახლება": "Aktualizovať",
 };

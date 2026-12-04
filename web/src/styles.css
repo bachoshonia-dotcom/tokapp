@@ -1117,3 +1117,6 @@ span.msg-card { padding: 8px 10px; }
   .watch-page.reels .watch-head h2 { color: #fff; }
 }
 .reel-video { cursor: pointer; }
+.update-bar { position: fixed; left: 50%; bottom: 76px; transform: translateX(-50%); z-index: 250; display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 16px; border-radius: 99px; background: var(--card); color: var(--text); box-shadow: 0 8px 30px rgba(0,0,0,.25); border: 1px solid var(--line); white-space: nowrap; font-weight: 600; }
+.update-bar .btn { padding: 8px 16px; border-radius: 99px; }
+@media (min-width: 900px) { .update-bar { bottom: 24px; } }

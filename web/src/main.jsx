@@ -27,6 +27,7 @@ import { applyTheme } from './theme';
 import './styles.css';
 import './install';
 import InstallPrompt from './components/InstallPrompt';
+import UpdateBanner from './components/UpdateBanner';
 import { trackVisit } from './visit';
 
 applyTheme();
@@ -81,7 +82,7 @@ function Routed() {
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter>
-      <AppProvider><Routed /><InstallPrompt /></AppProvider>
+      <AppProvider><Routed /><InstallPrompt /><UpdateBanner /></AppProvider>
     </BrowserRouter>
   </StrictMode>,
 );

@@ -841,4 +841,6 @@ export default {
   "გამოგიწერათ": "folgt dir jetzt",
   "რეაგირება მოახდინა თქვენს სთორიზე": "hat auf deine Story reagiert",
   "ხმის გამორთვა": "Ton aus",
+  "ხელმისაწვდომია ახალი ვერსია": "Eine neue Version ist verfügbar",
+  "განახლება": "Aktualisieren",
 };

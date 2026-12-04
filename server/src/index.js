@@ -729,12 +729,20 @@ api.post('/groups/:id/invite/:userId', auth, (req, res) => {
 });
 
 // ---------- Errors & web build ----------
+const WEB_DIST = path.join(__dirname, '..', '..', 'web', 'dist');
+// Which build of the web app is live; open apps compare it to theirs and offer to update.
+const BUILD_ID = (() => {
+  try { return crypto.createHash('sha1').update(fs.readFileSync(path.join(WEB_DIST, 'index.html'))).digest('hex').slice(0, 12); } catch { return 'dev'; }
+})();
+api.get('/version', (_req, res) => { res.set('Cache-Control', 'no-store'); res.json({ build: BUILD_ID }); });
+
 api.use((_req, res) => bad(res, 'ვერ მოიძებნა', 404));
 
-const WEB_DIST = path.join(__dirname, '..', '..', 'web', 'dist');
 if (fs.existsSync(WEB_DIST)) {
-  app.use(express.static(WEB_DIST));
-  app.get(/^(?!\/(api|uploads|socket\.io)).*/, (_req, res) => res.sendFile(path.join(WEB_DIST, 'index.html')));
+  // the page itself is always re-checked, so a new deploy is picked up on the next load
+  const noCache = (res, file) => { if (file.endsWith('index.html') || file.endsWith('sw.js')) res.set('Cache-Control', 'no-cache'); };
+  app.use(express.static(WEB_DIST, { setHeaders: noCache }));
+  app.get(/^(?!\/(api|uploads|socket\.io)).*/, (_req, res) => { res.set('Cache-Control', 'no-cache'); res.sendFile(path.join(WEB_DIST, 'index.html')); });
 }
 
 app.use((err, _req, res, _next) => {

@@ -841,4 +841,6 @@ export default {
   "გამოგიწერათ": "started following you",
   "რეაგირება მოახდინა თქვენს სთორიზე": "reacted to your story",
   "ხმის გამორთვა": "Mute",
+  "ხელმისაწვდომია ახალი ვერსია": "A new version is available",
+  "განახლება": "Update",
 };
