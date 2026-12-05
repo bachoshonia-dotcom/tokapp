@@ -84,7 +84,7 @@ function GoogleButton() {
 // Google's full-page mode needs https://tokapp.ge/api/auth/google/app-callback among the client's
 // "Authorized redirect URIs" in Google Cloud Console; until then the popup mode ends with an
 // "Open TokApp?" question and a button.
-const APP_GOOGLE_REDIRECT = false;
+const APP_GOOGLE_REDIRECT = true;
 
 // tokapp.ge/app-google, opened by the Android app in the phone's browser: sign in with Google
 // on Google's own page, which posts to the server; the server sends the browser back to the app.
