@@ -94,7 +94,9 @@ function TopBar() {
   return (
     <header className="topbar">
       <div className="topbar-left">
-        <Link to="/" className="logo" aria-label={t('TokApp მთავარი')}>
+        <Link to="/" className="logo" aria-label={t('TokApp მთავარი')}
+          // the logo reloads the whole page and opens the home feed fresh (new posts, latest version)
+          onClick={(e) => { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); window.scrollTo(0, 0); window.location.assign('/'); }}>
           <img src="/icon.svg" alt="" width="38" height="38" />
           <span className="logo-text">TokApp</span>
         </Link>
