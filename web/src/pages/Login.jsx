@@ -81,6 +81,11 @@ function GoogleButton() {
   );
 }
 
+// Google's full-page mode needs https://tokapp.ge/api/auth/google/app-callback among the client's
+// "Authorized redirect URIs" in Google Cloud Console; until then the popup mode ends with an
+// "Open TokApp?" question and a button.
+const APP_GOOGLE_REDIRECT = false;
+
 // tokapp.ge/app-google, opened by the Android app in the phone's browser: sign in with Google
 // on Google's own page, which posts to the server; the server sends the browser back to the app.
 export function AppGoogle() {
@@ -90,6 +95,8 @@ export function AppGoogle() {
   const challenge = params.get('c') || '';
   const failed = params.get('error') === '1';
   const okChallenge = /^[A-Za-z0-9_-]{43}$/.test(challenge);
+  const [back, setBack] = useState(null); // tokapp://google?code=… (popup mode)
+  const [error, setError] = useState('');
   useEffect(() => {
     const l = params.get('lang');
     if (l && LANGUAGES.some((x) => x.code === l)) setLang(l, { picked: false });
@@ -99,12 +106,32 @@ export function AppGoogle() {
     }
     api('/config').then(setCfg).catch(() => setCfg({}));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useGoogleButton(box, okChallenge ? cfg?.googleClientId : null, null, `${window.location.origin}/api/auth/google/app-callback`);
+  useGoogleButton(box, okChallenge && !back ? cfg?.googleClientId : null, async (credential) => {
+    setError('');
+    try {
+      const r = await api('/auth/google/app', { method: 'POST', body: { credential, challenge, language: getLang(), visitor_id: visitorId() } });
+      const url = `tokapp://google?code=${encodeURIComponent(r.code)}`;
+      setBack(url);
+      window.location.href = url;
+    } catch (e) { setError(e.message); }
+  }, APP_GOOGLE_REDIRECT ? `${window.location.origin}/api/auth/google/app-callback` : undefined);
+  if (back) {
+    return (
+      <main className="app-google">
+        <div className="card login-card">
+          <h1 className="brand-title">TokApp</h1>
+          <p className="center">✅ {t('შესვლა წარმატებულია')}</p>
+          <a className="btn primary block big" href={back}>{t('აპში დაბრუნება')}</a>
+        </div>
+      </main>
+    );
+  }
   return (
     <main className="app-google">
       <div className="card login-card">
         <h1 className="brand-title">TokApp</h1>
         <p className="center">{t('შედით Google ანგარიშით, შემდეგ აპში დაბრუნდებით.')}</p>
+        {error && <p className="error center">{error}</p>}
         {failed && <p className="error center">{t('Google-ით შესვლა ვერ მოხერხდა')}</p>}
         {!okChallenge ? <p className="error">{t('Google-ით შესვლა ვერ მოხერხდა')}</p>
           : cfg && !cfg.googleClientId ? <p className="error">{t('Google-ით შესვლა ჯერ არ არის ჩართული')}</p>
