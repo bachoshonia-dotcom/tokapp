@@ -833,6 +833,7 @@ span.msg-card { padding: 8px 10px; }
 .mk-cats { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
 .mk-cats button { white-space: nowrap; padding: 6px 12px; border-radius: 99px; background: var(--input); font-weight: 600; font-size: 14px; }
 .mk-cats button.active { background: var(--accent); color: #fff; }
+@media (min-width: 701px) { .mk-cats { flex-wrap: wrap; overflow: visible; } }
 .mk-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin-top: 8px; }
 .mk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin-top: 12px; }
 .mk-grid.small { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }

@@ -117,7 +117,7 @@ export function Marketplace() {
               <button className="btn">{t('ძებნა')}</button>
               <button type="button" className={`btn ${showFilters ? 'primary' : ''}`} onClick={() => setShowFilters((s) => !s)} aria-label={t('ფილტრები')}>⚙️</button>
             </form>
-            <div className="mk-cats">
+            <div className="mk-cats" ref={(el) => { el?.querySelector('.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }}>
               <button className={!cat ? 'active' : ''} onClick={() => setParam('category', '')}>{t('ყველა')}</button>
               {Object.entries(LISTING_CATEGORIES).map(([k, [icon]]) => (
                 <button key={k} className={cat === k ? 'active' : ''} onClick={() => setParam('category', k)}>{icon} {listingCategory(k)}</button>
