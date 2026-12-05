@@ -868,4 +868,10 @@ export default {
   "მესიჯის ხმა": "Message sound",
   "მოკლე ხმა, როცა ახალი მესიჯი მოდის.": "A short sound when a new message arrives.",
   "მოკლე ხმა, როცა ახალი მესიჯი მოდის ან ვინმე გწერთ.": "A short sound when a new message arrives or someone is typing to you.",
+  "Google-ით გაგრძელება": "Continue with Google",
+  "შესვლა წარმატებულია": "Signed in successfully",
+  "აპში დაბრუნება": "Back to the app",
+  "შედით Google ანგარიშით, შემდეგ აპში დაბრუნდებით.": "Sign in with your Google account, then you will return to the app.",
+  "Google-ით შესვლა ვერ მოხერხდა": "Sign-in with Google failed",
+  "Google-ით შესვლა ჯერ არ არის ჩართული": "Sign-in with Google is not enabled yet",
 };

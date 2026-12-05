@@ -868,4 +868,10 @@ export default {
   "მესიჯის ხმა": "Son des messages",
   "მოკლე ხმა, როცა ახალი მესიჯი მოდის.": "Un son bref à l’arrivée d’un nouveau message.",
   "მოკლე ხმა, როცა ახალი მესიჯი მოდის ან ვინმე გწერთ.": "Un son bref à l’arrivée d’un message ou quand quelqu’un vous écrit.",
+  "Google-ით გაგრძელება": "Continuer avec Google",
+  "შესვლა წარმატებულია": "Connexion réussie",
+  "აპში დაბრუნება": "Retour à l’application",
+  "შედით Google ანგარიშით, შემდეგ აპში დაბრუნდებით.": "Connectez-vous avec votre compte Google, puis vous reviendrez à l’application.",
+  "Google-ით შესვლა ვერ მოხერხდა": "Échec de la connexion avec Google",
+  "Google-ით შესვლა ჯერ არ არის ჩართული": "La connexion avec Google n’est pas encore activée",
 };

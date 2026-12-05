@@ -868,4 +868,10 @@ export default {
   "მესიჯის ხმა": "Zvuk správ",
   "მოკლე ხმა, როცა ახალი მესიჯი მოდის.": "Krátky zvuk pri novej správe.",
   "მოკლე ხმა, როცა ახალი მესიჯი მოდის ან ვინმე გწერთ.": "Krátky zvuk pri novej správe alebo keď vám niekto píše.",
+  "Google-ით გაგრძელება": "Pokračovať cez Google",
+  "შესვლა წარმატებულია": "Prihlásenie úspešné",
+  "აპში დაბრუნება": "Späť do aplikácie",
+  "შედით Google ანგარიშით, შემდეგ აპში დაბრუნდებით.": "Prihláste sa účtom Google, potom sa vrátite do aplikácie.",
+  "Google-ით შესვლა ვერ მოხერხდა": "Prihlásenie cez Google zlyhalo",
+  "Google-ით შესვლა ჯერ არ არის ჩართული": "Prihlásenie cez Google zatiaľ nie je zapnuté",
 };

@@ -140,14 +140,11 @@ export function registerExtras(api, { bad }) {
   });
 
   // ----- Google sign-in / sign-up -----
-  api.post('/auth/google', async (req, res) => {
-    if (!googleClientId()) return bad(res, 'Google-ით შესვლა ჯერ არ არის ჩართული', 400);
-    let t = null;
-    try { t = await verifyGoogle(String(req.body?.credential || '')); } catch { t = null; }
-    if (!t) return bad(res, 'Google-ით შესვლა ვერ მოხერხდა', 401);
+  // finds or creates the user for a checked Google token; {error,status} when not allowed
+  const googleUser = (t, body) => {
     const email = String(t.email).toLowerCase();
     let user = one('SELECT * FROM users WHERE google_id = ?', t.sub) || one('SELECT * FROM users WHERE email = ?', email);
-    if (user?.banned_at) return bad(res, 'ანგარიში დაბლოკილია ადმინისტრატორის მიერ', 403);
+    if (user?.banned_at) return { error: 'ანგარიში დაბლოკილია ადმინისტრატორის მიერ', status: 403 };
     let created = false;
     if (!user) {
       // signing up with Google: the button says that continuing accepts the terms
@@ -156,16 +153,63 @@ export function registerExtras(api, { bad }) {
         `INSERT INTO users (name, email, password_hash, avatar, language, terms_accepted_at, google_id, onboarded)
          VALUES (?, ?, ?, ?, ?, datetime('now'), ?, 0)`,
         name, email, bcrypt.hashSync(crypto.randomBytes(24).toString('hex'), 10), t.picture || null,
-        ['en', 'de', 'fr', 'sk', 'ru', 'ka'].includes(req.body?.language) ? req.body.language : 'en', t.sub,
+        ['en', 'de', 'fr', 'sk', 'ru', 'ka'].includes(body?.language) ? body.language : 'en', t.sub,
       );
       user = one('SELECT * FROM users WHERE id = ?', info.lastInsertRowid);
       created = true;
-      markVisitor(req.body?.visitor_id, 'registered');
+      markVisitor(body?.visitor_id, 'registered');
     } else {
       if (!user.google_id) run('UPDATE users SET google_id = ? WHERE id = ?', t.sub, user.id);
-      markVisitor(req.body?.visitor_id, 'login');
+      markVisitor(body?.visitor_id, 'login');
     }
-    res.json({ token: signToken(user), user: publicUser(user), created });
+    return { user, created };
+  };
+  const checkGoogle = async (req, res) => {
+    if (!googleClientId()) { bad(res, 'Google-ით შესვლა ჯერ არ არის ჩართული', 400); return null; }
+    let t = null;
+    try { t = await verifyGoogle(String(req.body?.credential || '')); } catch { t = null; }
+    if (!t) { bad(res, 'Google-ით შესვლა ვერ მოხერხდა', 401); return null; }
+    return t;
+  };
+
+  api.post('/auth/google', async (req, res) => {
+    const t = await checkGoogle(req, res);
+    if (!t) return;
+    const r = googleUser(t, req.body);
+    if (r.error) return bad(res, r.error, r.status);
+    res.json({ token: signToken(r.user), user: publicUser(r.user), created: r.created });
+  });
+
+  // ----- Google sign-in for the Android app -----
+  // Google blocks sign-in inside the app's WebView, so the app opens tokapp.ge/app-google in the
+  // phone's real browser. That page signs in with Google and gets a one-time code, which goes back
+  // to the app (tokapp://google?code=…). The app's page then trades the code for a login, proving
+  // with a secret (verifier) that only it knows: a code caught on the way is useless alone.
+  const appCodes = new Map(); // code -> { userId, created, challenge, exp }
+  const sha256url = (v) => crypto.createHash('sha256').update(v).digest('base64url');
+  api.post('/auth/google/app', async (req, res) => {
+    const challenge = String(req.body?.challenge || '');
+    if (!/^[A-Za-z0-9_-]{43}$/.test(challenge)) return bad(res, 'Google-ით შესვლა ვერ მოხერხდა', 400);
+    const t = await checkGoogle(req, res);
+    if (!t) return;
+    const r = googleUser(t, req.body);
+    if (r.error) return bad(res, r.error, r.status);
+    const now = Date.now();
+    for (const [k, v] of appCodes) if (v.exp < now) appCodes.delete(k);
+    const code = crypto.randomBytes(24).toString('base64url');
+    appCodes.set(code, { userId: r.user.id, created: r.created, challenge, exp: now + 5 * 60 * 1000 });
+    res.json({ code });
+  });
+  api.post('/auth/google/redeem', (req, res) => {
+    const code = String(req.body?.code || '');
+    const entry = appCodes.get(code);
+    appCodes.delete(code); // one try only
+    if (!entry || entry.exp < Date.now() || sha256url(String(req.body?.verifier || '')) !== entry.challenge) {
+      return bad(res, 'Google-ით შესვლა ვერ მოხერხდა', 401);
+    }
+    const user = one('SELECT * FROM users WHERE id = ?', entry.userId);
+    if (!user || user.banned_at) return bad(res, 'Google-ით შესვლა ვერ მოხერხდა', 401);
+    res.json({ token: signToken(user), user: publicUser(user), created: entry.created });
   });
 
   api.post('/users/me/onboarded', auth, (req, res) => {

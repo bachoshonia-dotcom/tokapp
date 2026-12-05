@@ -1,12 +1,13 @@
 // TokApp for Android/iOS: the full tokapp.ge inside a native shell, so the app always
 // has every feature of the website. Native parts: permissions for calls and photos,
-// the Android back button, a no-connection screen and links that open outside.
+// Google sign-in through the phone's browser, vibration, the Android back button, a no-connection screen and links that open outside.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, Linking, Pressable, StyleSheet, Text, useColorScheme, Vibration, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { WebView } from 'react-native-webview';
+import * as WebBrowser from 'expo-web-browser';
 
 const SITE = 'https://tokapp.ge';
 const OWN_HOSTS = ['tokapp.ge', 'www.tokapp.ge', 'tokapp.onrender.com'];
@@ -32,6 +33,17 @@ export default function App() {
     return () => sub.remove();
   }, []);
 
+  // Google blocks sign-in inside a WebView, so it happens in the phone's browser (Custom Tab):
+  // tokapp.ge/app-google signs in and returns tokapp://google?code=…; the site redeems the code
+  const googleLogin = useCallback(async (url) => {
+    try {
+      const r = await WebBrowser.openAuthSessionAsync(url, 'tokapp://google');
+      if (r.type !== 'success' || !r.url) return;
+      const code = new URL(r.url.replace(/^tokapp:/, 'https:')).searchParams.get('code');
+      if (code && /^[A-Za-z0-9_-]+$/.test(code)) web.current?.injectJavaScript(`window.__tokappGoogle && window.__tokappGoogle(${JSON.stringify(code)}); true;`);
+    } catch { /* the user closed the browser */ }
+  }, []);
+
   const loaded = useCallback(() => { setReady(true); SplashScreen.hideAsync().catch(() => {}); }, []);
   const retry = () => { setFailed(false); setReady(false); web.current?.reload(); };
 
@@ -51,7 +63,7 @@ export default function App() {
           source={{ uri: SITE }}
           style={styles.web}
           // lets the site know it runs inside the app (no "install the app" prompt there)
-          applicationNameForUserAgent="TokAppNative/1.0"
+          applicationNameForUserAgent="TokAppNative/1.1"
           // same layout on every phone: ignore Android's system font-size setting inside the page
           textZoom={100}
           // no native scrollbars on top of the page
@@ -79,6 +91,7 @@ export default function App() {
             // the site asks for vibration (incoming call ring); 0 / [] stops it
             try {
               const m = JSON.parse(e.nativeEvent.data);
+              if (m?.type === 'google-login' && typeof m.url === 'string' && isOwn(m.url)) { googleLogin(m.url); return; }
               if (m?.type === 'vibrate') { if (Array.isArray(m.pattern) && m.pattern.length) Vibration.vibrate([0, ...m.pattern.slice(0, 20).map(Number)]); else Vibration.cancel(); }
             } catch { /* not ours */ }
           }}

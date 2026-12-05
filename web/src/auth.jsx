@@ -99,6 +99,21 @@ export function AppProvider({ children }) {
     setToken(r.token); setUser(r.user);
     if (!r.created && r.user.language && !langPicked()) setLang(r.user.language, { picked: false });
   };
+  // Android app: the phone's browser signed in with Google and the app hands us a one-time code;
+  // only this page knows the verifier that makes the code usable
+  useEffect(() => {
+    window.__tokappGoogle = async (code) => {
+      let verifier = window.__tokappGoogleVerifier;
+      try { verifier = verifier || localStorage.getItem('tokapp_google_verifier'); localStorage.removeItem('tokapp_google_verifier'); } catch { /* no storage */ }
+      window.__tokappGoogleVerifier = null;
+      try {
+        const r = await api('/auth/google/redeem', { method: 'POST', body: { code, verifier } });
+        setToken(r.token); setUser(r.user);
+        if (!r.created && r.user.language && !langPicked()) setLang(r.user.language, { picked: false });
+      } catch (e) { showToast(e.message); }
+    };
+    return () => { delete window.__tokappGoogle; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const logout = async () => { await disablePush({ remember: false }).catch(() => {}); setToken(null); setUser(null); };
 
   return (

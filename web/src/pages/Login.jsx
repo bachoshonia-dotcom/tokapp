@@ -3,23 +3,24 @@ import { useApp } from '../auth';
 import { Link } from 'react-router-dom';
 import { Modal } from '../components/ui';
 import { api } from '../api';
-import { LANGUAGES, setLang, t, tc, useLang } from '../i18n';
+import { LANGUAGES, getLang, setLang, t, tc, useLang } from '../i18n';
+import { visitorId } from '../visit';
 
-// "Continue with Google" — shown only when the server has a Google client ID configured.
-function GoogleButton() {
-  const { googleLogin, showToast } = useApp();
-  const box = useRef(null);
-  const [cfg, setCfg] = useState(null);
+// The Android app (TokAppNative/1.1 and newer) can sign in with Google through the phone's browser;
+// the first app (1.0) cannot, so it does not show the button at all.
+const nativeApp = () => /TokAppNative/.test(navigator.userAgent);
+const appGoogleReady = () => {
+  const m = navigator.userAgent.match(/TokAppNative\/(\d+)\.(\d+)/);
+  return !!m && (Number(m[1]) > 1 || Number(m[2]) >= 1) && !!window.ReactNativeWebView;
+};
+
+// draws Google's own "Continue with Google" button into box and calls onCredential with its token
+function useGoogleButton(box, clientId, onCredential) {
   const lang = useLang();
-  // Google refuses sign-in inside an app's embedded browser (WebView), so the button is web-only
-  useEffect(() => { if (/TokAppNative/.test(navigator.userAgent)) { setCfg({}); return; } api('/config').then(setCfg).catch(() => setCfg({})); }, []);
   useEffect(() => {
-    if (!cfg?.googleClientId || !box.current) return undefined;
+    if (!clientId || !box.current) return undefined;
     const render = () => {
-      window.google.accounts.id.initialize({
-        client_id: cfg.googleClientId,
-        callback: (r) => googleLogin(r.credential).catch((e) => showToast(e.message)),
-      });
+      window.google.accounts.id.initialize({ client_id: clientId, callback: (r) => onCredential(r.credential) });
       box.current.innerHTML = '';
       const th = document.documentElement.getAttribute('data-theme');
       const dark = th ? th === 'dark' : window.matchMedia?.('(prefers-color-scheme: dark)').matches;
@@ -31,14 +32,96 @@ function GoogleButton() {
     sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true; sc.onload = render;
     document.head.appendChild(sc);
     return undefined;
-  }, [cfg, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [clientId, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+const GoogleG = () => (
+  <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
+    <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
+    <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+    <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+    <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
+  </svg>
+);
+
+const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+// in the app: open tokapp.ge/app-google in the phone's browser; the app hands the result back
+async function startAppGoogle() {
+  const verifier = b64url(crypto.getRandomValues(new Uint8Array(32)));
+  const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+  try { localStorage.setItem('tokapp_google_verifier', verifier); } catch { /* kept below too */ }
+  window.__tokappGoogleVerifier = verifier;
+  const url = `${window.location.origin}/app-google?c=${challenge}&lang=${getLang()}`;
+  window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'google-login', url }));
+}
+
+// "Continue with Google" — shown only when the server has a Google client ID configured.
+function GoogleButton() {
+  const { googleLogin, showToast } = useApp();
+  const box = useRef(null);
+  const [cfg, setCfg] = useState(null);
+  const inApp = nativeApp();
+  const viaBrowser = inApp && appGoogleReady();
+  // Google refuses sign-in inside an app's embedded browser (WebView): the old app shows no button
+  useEffect(() => { if (inApp && !viaBrowser) { setCfg({}); return; } api('/config').then(setCfg).catch(() => setCfg({})); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useGoogleButton(box, viaBrowser ? null : cfg?.googleClientId, (cred) => googleLogin(cred).catch((e) => showToast(e.message)));
   if (!cfg?.googleClientId) return null;
   return (
     <div className="google-login">
       <div className="or-line"><span>{t('ან')}</span></div>
-      <div ref={box} className="google-btn" />
+      {viaBrowser
+        ? <button type="button" className="btn google-app-btn" onClick={() => startAppGoogle().catch((e) => showToast(e.message))}><GoogleG /> {t('Google-ით გაგრძელება')}</button>
+        : <div ref={box} className="google-btn" />}
       <p className="muted small center">{t('Google-ით გაგრძელებით ეთანხმებით')} <Link to="/terms" target="_blank">{t('გამოყენების წესებს')}</Link> {tc('conj', 'და')} <Link to="/privacy" target="_blank">{t('კონფიდენციალურობის პოლიტიკას')}</Link></p>
     </div>
+  );
+}
+
+// tokapp.ge/app-google, opened by the Android app in the phone's browser: sign in with Google,
+// then send a one-time code back to the app.
+export function AppGoogle() {
+  const box = useRef(null);
+  const [cfg, setCfg] = useState(null);
+  const [back, setBack] = useState(null); // tokapp://google?code=…
+  const [error, setError] = useState('');
+  const params = new URLSearchParams(window.location.search);
+  const challenge = params.get('c') || '';
+  useEffect(() => {
+    const l = params.get('lang');
+    if (l && LANGUAGES.some((x) => x.code === l)) setLang(l, { picked: false });
+    api('/config').then(setCfg).catch(() => setCfg({}));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useGoogleButton(box, back ? null : cfg?.googleClientId, async (credential) => {
+    setError('');
+    try {
+      const r = await api('/auth/google/app', { method: 'POST', body: { credential, challenge, language: params.get('lang') || getLang(), visitor_id: visitorId() } });
+      const url = `tokapp://google?code=${encodeURIComponent(r.code)}`;
+      setBack(url);
+      window.location.href = url; // back to the app; the button below is there if the phone asks first
+    } catch (e) { setError(e.message); }
+  });
+  return (
+    <main className="app-google">
+      <div className="card login-card">
+        <h1 className="brand-title">TokApp</h1>
+        {back ? (
+          <>
+            <p className="center">✅ {t('შესვლა წარმატებულია')}</p>
+            <a className="btn primary block big" href={back}>{t('აპში დაბრუნება')}</a>
+          </>
+        ) : (
+          <>
+            <p className="center">{t('შედით Google ანგარიშით, შემდეგ აპში დაბრუნდებით.')}</p>
+            {!challenge ? <p className="error">{t('Google-ით შესვლა ვერ მოხერხდა')}</p>
+              : cfg && !cfg.googleClientId ? <p className="error">{t('Google-ით შესვლა ჯერ არ არის ჩართული')}</p>
+                : <div ref={box} className="google-btn" />}
+            {error && <p className="error">{error}</p>}
+            <p className="muted small center">{t('Google-ით გაგრძელებით ეთანხმებით')} <a href="/terms" target="_blank">{t('გამოყენების წესებს')}</a> {tc('conj', 'და')} <a href="/privacy" target="_blank">{t('კონფიდენციალურობის პოლიტიკას')}</a></p>
+          </>
+        )}
+      </div>
+    </main>
   );
 }
 

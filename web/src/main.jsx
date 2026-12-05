@@ -6,7 +6,7 @@ import { CallProvider } from './calls';
 import Layout from './components/Layout';
 import { Spinner } from './components/ui';
 import NotFound from './pages/NotFound';
-import Login from './pages/Login';
+import Login, { AppGoogle } from './pages/Login';
 import Home from './pages/Home';
 import Profile from './pages/Profile';
 import Friends from './pages/Friends';
@@ -45,6 +45,7 @@ function Routed() {
   if (pathname === '/privacy') { if (!loading && !user) trackVisit(); return <Legal doc="privacy" />; }
   if (pathname === '/terms') return <Legal doc="terms" />;
   if (pathname === '/reset') return <ResetPassword />;
+  if (pathname === '/app-google') return <AppGoogle />;
   if (loading) return <div className="boot"><Spinner /></div>;
   if (!user) { trackVisit(); return <Login />; }
   if (user.onboarded === 0) return <Onboarding />;
