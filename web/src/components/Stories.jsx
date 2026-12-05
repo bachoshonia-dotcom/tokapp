@@ -253,7 +253,7 @@ export default function Stories({ autoCreate }) {
       {groups.map((g, i) => {
         const s = g.stories[g.stories.length - 1];
         return (
-          <button key={g.user.id} className="story-card" style={{ background: s.background }} onClick={() => setViewing(i)}>
+          <button key={g.user.id} className={`story-card ${s.image ? 'has-img' : ''}`} style={{ background: s.background }} onClick={() => setViewing(i)}>
             {s.image && <img src={media(s.image)} alt="" style={{ filter: STORY_FILTERS[s.filter] || 'none' }} />}
             {!s.image && <p className="story-card-text">{s.text}</p>}
             <span className="story-ring"><Avatar user={g.user} size={36} link={false} /></span>
