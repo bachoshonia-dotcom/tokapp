@@ -1299,3 +1299,9 @@ img, video, iframe { max-width: 100%; }
 }
 /* very short windows: let it scroll rather than cut anything off */
 @media (min-width: 961px) and (max-height: 540px) { .login-page { height: auto; min-height: 100dvh; } }
+/* sign-up: date of birth */
+.birthday-pick { border: 0; padding: 0; margin: 0; min-width: 0; }
+.birthday-pick legend { font-size: 13px; color: var(--muted); padding: 0 0 4px; }
+.bd-selects { display: grid; grid-template-columns: 1fr 1.6fr 1.2fr; gap: 8px; }
+.bd-selects select { width: 100%; min-width: 0; padding: 11px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--text); font: inherit; font-size: 15px; }
+.bd-selects select:invalid { color: var(--muted); }

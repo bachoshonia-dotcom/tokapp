@@ -874,4 +874,9 @@ export default {
   "შედით Google ანგარიშით, შემდეგ აპში დაბრუნდებით.": "Prihláste sa účtom Google, potom sa vrátite do aplikácie.",
   "Google-ით შესვლა ვერ მოხერხდა": "Prihlásenie cez Google zlyhalo",
   "Google-ით შესვლა ჯერ არ არის ჩართული": "Prihlásenie cez Google zatiaľ nie je zapnuté",
+  "დაბადების თარიღი": "Dátum narodenia",
+  "დღე": "Deň",
+  "თვე": "Mesiac",
+  "წელი": "Rok",
+  "მიუთითეთ დაბადების თარიღი": "Zadajte dátum narodenia",
 };

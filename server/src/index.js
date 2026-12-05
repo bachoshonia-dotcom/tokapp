@@ -74,16 +74,24 @@ function tooManyLogins(ip) {
   return list.length > 30;
 }
 api.post('/auth/register', (req, res) => {
-  const { name, email, password, language, accept_terms: acceptTerms } = req.body || {};
+  const { name, email, password, language, accept_terms: acceptTerms, birthday } = req.body || {};
   if (!name?.trim() || !email?.trim() || !password) return bad(res, 'შეავსეთ ყველა ველი');
+  // date of birth (YYYY-MM-DD): a real date, at least 16 years ago (the terms' minimum age)
+  const bd = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(birthday || ''));
+  const bdDate = bd && new Date(Date.UTC(+bd[1], +bd[2] - 1, +bd[3]));
+  if (!bd || bdDate.getUTCMonth() !== +bd[2] - 1 || bdDate.getUTCDate() !== +bd[3] || +bd[1] < 1900) return bad(res, 'მიუთითეთ დაბადების თარიღი');
+  const now = new Date();
+  const age = now.getUTCFullYear() - +bd[1] - ((now.getUTCMonth() + 1) * 100 + now.getUTCDate() < +bd[2] * 100 + +bd[3] ? 1 : 0);
+  if (age < 16) return bad(res, 'რეგისტრაციისთვის უნდა იყოთ მინიმუმ 16 წლის');
   if (!acceptTerms) return bad(res, 'დაეთანხმეთ წესებს და კონფიდენციალურობის პოლიტიკას');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return bad(res, 'არასწორი ელ-ფოსტა');
   if (password.length < 6) return bad(res, 'პაროლი მინიმუმ 6 სიმბოლო უნდა იყოს');
   const normalized = email.trim().toLowerCase();
   if (one('SELECT 1 FROM users WHERE email = ?', normalized)) return bad(res, 'ეს ელ-ფოსტა უკვე დარეგისტრირებულია');
   const info = run(
-    `INSERT INTO users (name, email, password_hash, language, terms_accepted_at, onboarded) VALUES (?, ?, ?, ?, datetime('now'), 0)`,
+    `INSERT INTO users (name, email, password_hash, language, terms_accepted_at, onboarded, birthday, profile) VALUES (?, ?, ?, ?, datetime('now'), 0, ?, ?)`,
     name.trim(), normalized, bcrypt.hashSync(password, 10), normLang(language || req.lang),
+    bd[0], JSON.stringify({ visibility: { birthday: 'friends' } }), // birthday shown to friends until the user changes it
   );
   const user = one('SELECT * FROM users WHERE id = ?', info.lastInsertRowid);
   markVisitor(req.body?.visitor_id, 'registered');

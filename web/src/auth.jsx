@@ -89,8 +89,8 @@ export function AppProvider({ children }) {
     }
     else if (r.user.language) setLang(r.user.language, { picked: false });
   };
-  const register = async (name, email, password, acceptTerms) => {
-    const r = await api('/auth/register', { method: 'POST', body: { name, email, password, language: getLang(), accept_terms: acceptTerms, visitor_id: visitorId() } });
+  const register = async (name, email, password, acceptTerms, birthday) => {
+    const r = await api('/auth/register', { method: 'POST', body: { name, email, password, birthday, language: getLang(), accept_terms: acceptTerms, visitor_id: visitorId() } });
     setToken(r.token); setUser(r.user);
   };
   // Google: the browser gets a signed token from Google, the server checks it

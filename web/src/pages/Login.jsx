@@ -142,6 +142,40 @@ export function AppGoogle() {
   );
 }
 
+// day / month / year, like the sign-up forms people know; months in the interface language
+function BirthdayPicker({ form, setForm }) {
+  const nowYear = new Date().getFullYear();
+  const lc = LANGUAGES.find((l) => l.code === getLang())?.locale || 'ka-GE';
+  let months;
+  try { months = Array.from({ length: 12 }, (_, i) => new Intl.DateTimeFormat(lc, { month: 'long' }).format(new Date(2000, i, 15))); } catch { months = Array.from({ length: 12 }, (_, i) => String(i + 1)); }
+  const days = form.month && form.year ? new Date(Number(form.year), Number(form.month), 0).getDate() : 31;
+  const set = (k) => (e) => {
+    const next = { ...form, [k]: e.target.value };
+    const max = next.month && next.year ? new Date(Number(next.year), Number(next.month), 0).getDate() : 31;
+    if (Number(next.day) > max) next.day = String(max);
+    setForm(next);
+  };
+  return (
+    <fieldset className="birthday-pick">
+      <legend>{t('დაბადების თარიღი')}</legend>
+      <div className="bd-selects">
+        <select value={form.day} onChange={set('day')} required aria-label={t('დღე')}>
+          <option value="" disabled>{t('დღე')}</option>
+          {Array.from({ length: days }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}
+        </select>
+        <select value={form.month} onChange={set('month')} required aria-label={t('თვე')}>
+          <option value="" disabled>{t('თვე')}</option>
+          {months.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
+        </select>
+        <select value={form.year} onChange={set('year')} required aria-label={t('წელი')}>
+          <option value="" disabled>{t('წელი')}</option>
+          {Array.from({ length: 100 }, (_, i) => nowYear - i).map((y) => <option key={y} value={y}>{y}</option>)}
+        </select>
+      </div>
+    </fieldset>
+  );
+}
+
 export default function Login() {
   const { login, register } = useApp();
   const lang = useLang();
@@ -149,7 +183,7 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [signup, setSignup] = useState(false);
-  const [form, setForm] = useState({ first: '', last: '', email: '', password: '' });
+  const [form, setForm] = useState({ first: '', last: '', email: '', password: '', day: '', month: '', year: '' });
   const [busy, setBusy] = useState(false);
   const [agree, setAgree] = useState(false);
   const [forgot, setForgot] = useState(false);
@@ -166,7 +200,10 @@ export default function Login() {
   };
   const doRegister = async (e) => {
     e.preventDefault(); setBusy(true); setError('');
-    try { await register(`${form.first} ${form.last}`.trim(), form.email, form.password, agree); } catch (err) { setError(err.message); } finally { setBusy(false); }
+    const pad = (n) => String(n).padStart(2, '0');
+    const birthday = form.day && form.month && form.year ? `${form.year}-${pad(form.month)}-${pad(form.day)}` : '';
+    if (!birthday) { setError(t('მიუთითეთ დაბადების თარიღი')); setBusy(false); return; }
+    try { await register(`${form.first} ${form.last}`.trim(), form.email, form.password, agree, birthday); } catch (err) { setError(err.message); } finally { setBusy(false); }
   };
 
   return (
@@ -206,6 +243,7 @@ export default function Login() {
               <input placeholder={t('სახელი')} value={form.first} onChange={(e) => setForm({ ...form, first: e.target.value })} required />
               <input placeholder={t('გვარი')} value={form.last} onChange={(e) => setForm({ ...form, last: e.target.value })} />
             </div>
+            <BirthdayPicker form={form} setForm={setForm} />
             <input type="email" placeholder={t('ელ-ფოსტა')} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
             <input type="password" placeholder={t('ახალი პაროლი (მინ. 6)')} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required minLength={6} />
             <label className="agree">

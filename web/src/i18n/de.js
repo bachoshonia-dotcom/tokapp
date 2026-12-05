@@ -874,4 +874,9 @@ export default {
   "შედით Google ანგარიშით, შემდეგ აპში დაბრუნდებით.": "Melde dich mit deinem Google-Konto an, danach kehrst du zur App zurück.",
   "Google-ით შესვლა ვერ მოხერხდა": "Anmeldung mit Google fehlgeschlagen",
   "Google-ით შესვლა ჯერ არ არის ჩართული": "Anmeldung mit Google ist noch nicht aktiviert",
+  "დაბადების თარიღი": "Geburtsdatum",
+  "დღე": "Tag",
+  "თვე": "Monat",
+  "წელი": "Jahr",
+  "მიუთითეთ დაბადების თარიღი": "Gib dein Geburtsdatum an",
 };

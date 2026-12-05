@@ -874,4 +874,9 @@ export default {
   "შედით Google ანგარიშით, შემდეგ აპში დაბრუნდებით.": "Sign in with your Google account, then you will return to the app.",
   "Google-ით შესვლა ვერ მოხერხდა": "Sign-in with Google failed",
   "Google-ით შესვლა ჯერ არ არის ჩართული": "Sign-in with Google is not enabled yet",
+  "დაბადების თარიღი": "Date of birth",
+  "დღე": "Day",
+  "თვე": "Month",
+  "წელი": "Year",
+  "მიუთითეთ დაბადების თარიღი": "Enter your date of birth",
 };
