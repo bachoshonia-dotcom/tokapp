@@ -477,7 +477,7 @@ export default function Messages() {
     <div className={`messenger ${open ? 'has-chat' : ''}`}>
       <aside className="chat-list">
         <div className="row between chat-list-head">
-          <h2>{t('ჩატები')}</h2>
+          <h2>{t('ჩატი')}</h2>
           <button className="btn new-group-btn" onClick={() => setNewGroup(true)} aria-label={t('ახალი ჯგუფი')} title={t('ახალი ჯგუფი')}>＋ 👥</button>
         </div>
         <input className="search-input" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t('მეგობრის ძებნა')} aria-label={t('ძებნა')} />

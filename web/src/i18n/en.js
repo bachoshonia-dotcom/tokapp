@@ -156,7 +156,7 @@ export default {
   "ამ ადამიანს ვეღარ მისწერთ.": "You can't message this person.",
   "ხმოვანი შეტყობინება": "Voice message",
   "შეტყობინება": "Message",
-  "ჩატები": "Chats",
+  "ჩატი": "Chats",
   "მეგობრის ძებნა": "Search friends",
   "თქვენ: ": "You: ",
   "ჯერ საუბრები არ გაქვთ. მოძებნეთ მეგობარი ზემოთ.": "No conversations yet. Search for a friend above.",

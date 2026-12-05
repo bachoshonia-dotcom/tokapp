@@ -156,7 +156,7 @@ export default {
   "ამ ადამიანს ვეღარ მისწერთ.": "Vous ne pouvez pas écrire à cette personne.",
   "ხმოვანი შეტყობინება": "Message vocal",
   "შეტყობინება": "Message",
-  "ჩატები": "Discussions",
+  "ჩატი": "Discussions",
   "მეგობრის ძებნა": "Rechercher des amis",
   "თქვენ: ": "Vous : ",
   "ჯერ საუბრები არ გაქვთ. მოძებნეთ მეგობარი ზემოთ.": "Aucune conversation. Recherchez un ami ci-dessus.",

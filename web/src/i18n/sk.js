@@ -156,7 +156,7 @@ export default {
   "ამ ადამიანს ვეღარ მისწერთ.": "Tejto osobe nemôžete písať.",
   "ხმოვანი შეტყობინება": "Hlasová správa",
   "შეტყობინება": "Správa",
-  "ჩატები": "Chaty",
+  "ჩატი": "Chaty",
   "მეგობრის ძებნა": "Hľadať priateľov",
   "თქვენ: ": "Vy: ",
   "ჯერ საუბრები არ გაქვთ. მოძებნეთ მეგობარი ზემოთ.": "Zatiaľ žiadne konverzácie. Vyhľadajte priateľa vyššie.",
