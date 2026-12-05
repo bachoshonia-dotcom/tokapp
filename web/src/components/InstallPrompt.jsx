@@ -18,9 +18,10 @@ export default function InstallPrompt() {
 
   useEffect(() => onInstallChange(() => rerender((n) => n + 1)), []);
   useEffect(() => {
-    if (isStandalone() || installed() || recentlyDismissed()) return undefined;
+    // only phones and tablets get the pop-up; on a computer it is offered in Settings only
+    if (!isMobile() || isStandalone() || installed() || recentlyDismissed()) return undefined;
     // give Chrome a moment to decide the site is installable
-    const t = setTimeout(() => setOpen(canPrompt() || isMobile()), 900);
+    const t = setTimeout(() => setOpen(true), 900);
     const off = onInstallChange(() => { if (canPrompt() && !recentlyDismissed()) setOpen(true); });
     return () => { clearTimeout(t); off(); };
   }, []);
