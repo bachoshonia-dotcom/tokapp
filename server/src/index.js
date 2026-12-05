@@ -600,8 +600,11 @@ api.post('/stories', auth, upload.single('image'), (req, res) => {
   const text = (req.body?.text || '').trim();
   if (!image && !text) return bad(res, 'ისტორია ცარიელია');
   const FILTERS = ['', 'warm', 'cool', 'bw', 'vintage', 'vivid', 'fade'];
-  const info = run('INSERT INTO stories (user_id, image, text, background, filter) VALUES (?, ?, ?, ?, ?)',
-    req.user.id, image, text, req.body?.background || '#6d28d9', FILTERS.includes(req.body?.filter) ? req.body.filter : '');
+  // original tracks shipped in web/public/music/<id>.mp3
+  const MUSIC = ['sunny-day', 'sea-breeze', 'night-city', 'lofi-coffee', 'love-notes', 'energy', 'mountain-air', 'disco-dance', 'calm', 'playful', 'fiesta', 'trap-vibes'];
+  const info = run('INSERT INTO stories (user_id, image, text, background, filter, music) VALUES (?, ?, ?, ?, ?, ?)',
+    req.user.id, image, text, req.body?.background || '#6d28d9', FILTERS.includes(req.body?.filter) ? req.body.filter : '',
+    MUSIC.includes(req.body?.music) ? req.body.music : '');
   res.json(one('SELECT * FROM stories WHERE id = ?', info.lastInsertRowid));
 });
 

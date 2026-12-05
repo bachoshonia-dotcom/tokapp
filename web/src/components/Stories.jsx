@@ -14,6 +14,26 @@ export const STORY_FILTERS = {
 const FILTER_NAMES = { '': 'ორიგინალი', warm: 'თბილი', cool: 'ცივი', bw: 'შავ-თეთრი', vintage: 'ვინტაჟი', vivid: 'კაშკაშა', fade: 'მქრქალი' };
 const QUICK = ['❤️', '😆', '😮', '😢', '😡', '👍'];
 const DURATION = 5000;
+const MUSIC_DURATION = 15000; // stories with music stay longer, like Facebook's
+
+// Original tracks made for TokApp (no licensing), files in /public/music
+export const MUSIC = [
+  { id: 'sunny-day', name: 'მზიანი დღე', icon: '☀️' },
+  { id: 'sea-breeze', name: 'ზღვის ნიავი', icon: '🌊' },
+  { id: 'night-city', name: 'ღამის ქალაქი', icon: '🌃' },
+  { id: 'lofi-coffee', name: 'ლოფაი ყავა', icon: '☕' },
+  { id: 'love-notes', name: 'სიყვარულის ნოტები', icon: '💕' },
+  { id: 'energy', name: 'ენერგია', icon: '⚡' },
+  { id: 'mountain-air', name: 'მთის ჰაერი', icon: '🏔️' },
+  { id: 'disco-dance', name: 'დისკო', icon: '🪩' },
+  { id: 'calm', name: 'სიმშვიდე', icon: '🌙' },
+  { id: 'playful', name: 'მხიარული', icon: '🎈' },
+  { id: 'fiesta', name: 'ფიესტა', icon: '🎉' },
+  { id: 'trap-vibes', name: 'ტრეპი', icon: '🔥' },
+];
+const track = (id) => MUSIC.find((m) => m.id === id);
+const musicUrl = (id) => `/music/${id}.mp3`;
+let musicMuted = false; // remembered while the page is open
 
 function StoryViewer({ groups, start, onClose, onDeleted }) {
   const { user, showToast } = useApp();
@@ -28,6 +48,9 @@ function StoryViewer({ groups, start, onClose, onDeleted }) {
   const group = groups[gi];
   const story = group?.stories[si];
   const own = group?.user.id === user.id;
+  const dur = story?.music ? MUSIC_DURATION : DURATION;
+  const audio = useRef(null);
+  const [muted, setMuted] = useState(musicMuted);
 
   const next = () => {
     if (si < group.stories.length - 1) setSi(si + 1);
@@ -37,7 +60,26 @@ function StoryViewer({ groups, start, onClose, onDeleted }) {
     if (si > 0) setSi(si - 1);
     else if (gi > 0) { setGi(gi - 1); setSi(0); }
   };
-  useEffect(() => { left.current = DURATION; setSeen(null); }, [gi, si]);
+  useEffect(() => { left.current = dur; setSeen(null); }, [gi, si]); // eslint-disable-line react-hooks/exhaustive-deps
+  // background music of the current story
+  useEffect(() => {
+    const id = story?.music;
+    if (!id || !track(id)) return undefined;
+    const a = new Audio(musicUrl(id));
+    a.loop = true; a.volume = 0.8; a.muted = musicMuted;
+    audio.current = a;
+    a.play().catch(() => {});
+    return () => { a.pause(); a.src = ''; audio.current = null; };
+  }, [gi, si, story?.music]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const a = audio.current;
+    if (!a) return;
+    if (paused || reply) a.pause(); else a.play().catch(() => {});
+  }, [paused, reply]);
+  const toggleMute = () => {
+    musicMuted = !muted; setMuted(musicMuted);
+    if (audio.current) { audio.current.muted = musicMuted; if (!musicMuted) audio.current.play().catch(() => {}); }
+  };
   // timer that can pause (holding the story, typing a reply)
   useEffect(() => {
     if (paused || reply) return undefined;
@@ -77,7 +119,7 @@ function StoryViewer({ groups, start, onClose, onDeleted }) {
         <div className="story-progress">
           {group.stories.map((x, i) => (
             <span key={x.id} className={i < si ? 'done' : ''}>
-              {i === si && <i key={`${gi}-${si}`} className="bar" style={{ animationDuration: `${DURATION}ms`, animationPlayState: paused || reply ? 'paused' : 'running' }} />}
+              {i === si && <i key={`${gi}-${si}`} className="bar" style={{ animationDuration: `${dur}ms`, animationPlayState: paused || reply ? 'paused' : 'running' }} />}
             </span>
           ))}
         </div>
@@ -86,9 +128,11 @@ function StoryViewer({ groups, start, onClose, onDeleted }) {
           <strong>{group.user.name}</strong>
           <span className="small">{timeAgo(story.created_at)}</span>
           <span className="grow" />
+          {track(story.music) && <button className="icon-btn light" onClick={toggleMute} aria-label={muted ? t('ხმის ჩართვა') : t('ხმის გამორთვა')}>{muted ? '🔇' : '🔊'}</button>}
           {own && <button className="icon-btn light" onClick={del} aria-label={t('წაშლა')}>🗑️</button>}
           <button className="icon-btn light" onClick={onClose} aria-label={t('დახურვა')}>✕</button>
         </div>
+        {track(story.music) && <div className="story-music-tag">🎵 {t(track(story.music).name)}</div>}
         {story.image && <img src={media(story.image)} alt="" className="story-img" style={{ filter: STORY_FILTERS[story.filter] || 'none' }} {...hold} />}
         {story.text && <p className={`story-text ${story.image ? 'caption' : ''}`}>{story.text}</p>}
         <button className="story-nav left" onClick={prev} aria-label={t('წინა')} {...hold} />
@@ -121,18 +165,34 @@ function CreateStory({ onClose, onCreated }) {
   const [file, setFile] = useState(null);
   const [filter, setFilter] = useState('');
   const [busy, setBusy] = useState(false);
+  const [music, setMusic] = useState('');
+  const [picking, setPicking] = useState(false);
+  const [playing, setPlaying] = useState('');
+  const preview = useRef(null);
   const fileRef = useRef();
+  const stopPreview = () => { preview.current?.pause(); preview.current = null; setPlaying(''); };
+  const playPreview = (id) => {
+    const same = playing === id;
+    stopPreview();
+    if (same) return;
+    const a = new Audio(musicUrl(id)); a.loop = true;
+    preview.current = a; setPlaying(id);
+    a.play().catch(() => setPlaying(''));
+  };
+  useEffect(() => () => preview.current?.pause(), []);
+  const choose = (id) => { setMusic(id); setPicking(false); playPreview(id); };
   const url = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
   useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
   const submit = async () => {
     setBusy(true);
-    try { await api('/stories', { method: 'POST', form: { text, background: bg, image: file, filter } }); onCreated(); onClose(); } finally { setBusy(false); }
+    try { await api('/stories', { method: 'POST', form: { text, background: bg, image: file, filter, music } }); stopPreview(); onCreated(); onClose(); } finally { setBusy(false); }
   };
   return (
-    <Modal title={t('ისტორიის შექმნა')} onClose={onClose}>
+    <Modal title={t('ისტორიის შექმნა')} onClose={() => { stopPreview(); onClose(); }}>
       <div className="story-preview" style={{ background: bg }}>
         {url && <img src={url} alt="" style={{ filter: STORY_FILTERS[filter] }} />}
         <p>{text || t('დაიწყეთ წერა')}</p>
+        {track(music) && <span className="story-music-tag">🎵 {t(track(music).name)}</span>}
       </div>
       {url && (
         <div className="story-filters" role="group" aria-label={t('ფილტრი')}>
@@ -149,7 +209,27 @@ function CreateStory({ onClose, onCreated }) {
           <button key={c} className={`swatch ${bg === c ? 'active' : ''}`} style={{ background: c }} onClick={() => setBg(c)} aria-label={t('ფონი')} />
         ))}
         <button className="btn" onClick={() => fileRef.current.click()}>{t('🖼️ ფოტო')}</button>
+        {track(music) ? (
+          <span className="music-chip">
+            <button type="button" onClick={() => playPreview(music)} aria-label={playing === music ? t('პაუზა') : t('მოსმენა')}>{playing === music ? '⏸️' : '▶'}</button>
+            <button type="button" className="music-chip-name" onClick={() => setPicking(true)}>🎵 {t(track(music).name)}</button>
+            <button type="button" onClick={() => { stopPreview(); setMusic(''); }} aria-label={t('მუსიკის წაშლა')}>✕</button>
+          </span>
+        ) : <button className="btn" onClick={() => setPicking(!picking)}>{t('🎵 მუსიკა')}</button>}
       </div>
+      {picking && (
+        <div className="music-picker" role="listbox" aria-label={t('მუსიკის დამატება')}>
+          <div className="music-picker-head"><strong>{t('მუსიკის დამატება')}</strong><button type="button" className="icon-btn" onClick={() => setPicking(false)} aria-label={t('დახურვა')}>✕</button></div>
+          {MUSIC.map((m) => (
+            <div key={m.id} className={`music-row ${music === m.id ? 'active' : ''}`}>
+              <button type="button" className="music-play" onClick={() => playPreview(m.id)} aria-label={playing === m.id ? t('პაუზა') : t('მოსმენა')}>{playing === m.id ? '⏸️' : '▶'}</button>
+              <button type="button" className="music-pick" role="option" aria-selected={music === m.id} onClick={() => choose(m.id)}>
+                <span className="music-icon">{m.icon}</span><span className="grow">{t(m.name)}</span>{music === m.id && <span>✓</span>}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
       <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { setFile(e.target.files?.[0] || null); setFilter(''); }} />
       <button className="btn primary block" disabled={busy || (!text.trim() && !file)} onClick={submit}>{t('გაზიარება ისტორიაში')}</button>
     </Modal>

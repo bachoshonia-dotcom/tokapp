@@ -49,6 +49,7 @@ const pcols = db.prepare('PRAGMA table_info(posts)').all().map((c) => c.name);
 if (!pcols.includes('location')) db.exec('ALTER TABLE posts ADD COLUMN location TEXT');
 const scols = db.prepare('PRAGMA table_info(stories)').all().map((c) => c.name);
 if (!scols.includes('filter')) db.exec("ALTER TABLE stories ADD COLUMN filter TEXT NOT NULL DEFAULT ''");
+if (!scols.includes('music')) db.exec("ALTER TABLE stories ADD COLUMN music TEXT NOT NULL DEFAULT ''");
 const mcols = db.prepare('PRAGMA table_info(messages)').all().map((c) => c.name);
 if (!mcols.includes('story_id')) db.exec('ALTER TABLE messages ADD COLUMN story_id INTEGER');
 db.exec(`
