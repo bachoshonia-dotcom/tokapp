@@ -63,7 +63,7 @@ export async function compressUploaded(req) {
 }
 
 // ---------- videos ----------
-function ffmpegPath() {
+export function ffmpegPath() {
   if (process.env.FFMPEG_PATH) return process.env.FFMPEG_PATH;
   try {
     const p = require('ffmpeg-static');

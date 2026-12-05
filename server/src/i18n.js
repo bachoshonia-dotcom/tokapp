@@ -4,6 +4,13 @@ export const LANGS = ['en', 'de', 'fr', 'sk', 'ru', 'ka'];
 export const normLang = (l) => (LANGS.includes(l) ? l : 'en');
 
 const D = {
+  "აირჩიეთ აუდიო ფაილი": { en: "Choose an audio file", de: "Wähle eine Audiodatei", fr: "Choisissez un fichier audio", sk: "Vyberte zvukový súbor", ru: "Выберите аудиофайл" },
+  "ფაილი ძალიან დიდია (მაქს. 20 MB)": { en: "File is too large (max 20 MB)", de: "Datei ist zu groß (max. 20 MB)", fr: "Fichier trop volumineux (20 Mo max)", sk: "Súbor je príliš veľký (max. 20 MB)", ru: "Файл слишком большой (макс. 20 МБ)" },
+  "დაადასტურეთ, რომ გაქვთ ამ მუსიკის გამოყენების უფლება": { en: "Confirm that you have the right to use this music", de: "Bestätige, dass du die Rechte an dieser Musik hast", fr: "Confirmez que vous avez le droit d’utiliser cette musique", sk: "Potvrďte, že máte právo použiť túto hudbu", ru: "Подтвердите, что имеете право использовать эту музыку" },
+  "მიუთითეთ მუსიკის სახელი": { en: "Enter a track name", de: "Gib einen Titel ein", fr: "Indiquez un titre", sk: "Zadajte názov skladby", ru: "Укажите название трека" },
+  "დღეს მეტი მუსიკის ატვირთვა აღარ შეიძლება": { en: "You can’t upload more music today", de: "Heute kannst du keine weitere Musik hochladen", fr: "Vous ne pouvez plus téléverser de musique aujourd’hui", sk: "Dnes už nemôžete nahrať ďalšiu hudbu", ru: "Сегодня больше нельзя загружать музыку" },
+  "ამ ფაილის წაკითხვა ვერ მოხერხდა. სცადეთ MP3 ან M4A": { en: "This file couldn’t be read. Try MP3 or M4A", de: "Diese Datei konnte nicht gelesen werden. Versuche MP3 oder M4A", fr: "Impossible de lire ce fichier. Essayez MP3 ou M4A", sk: "Tento súbor sa nepodarilo načítať. Skúste MP3 alebo M4A", ru: "Не удалось прочитать файл. Попробуйте MP3 или M4A" },
+  "მუსიკა ძალიან მოკლეა": { en: "The track is too short", de: "Der Titel ist zu kurz", fr: "Le morceau est trop court", sk: "Skladba je príliš krátka", ru: "Трек слишком короткий" },
   'ავტორიზაცია საჭიროა': { en: 'Please log in', ru: 'Требуется вход', fr: 'Veuillez vous connecter', sk: 'Prihláste sa', de: "Bitte melde dich an" },
   'არასწორი ტოკენი': { en: 'Session expired, please log in again', ru: 'Сессия истекла, войдите снова', fr: 'Session expirée, reconnectez-vous', sk: 'Relácia vypršala, prihláste sa znova', de: "Sitzung abgelaufen, bitte melde dich erneut an" },
   'სერვერის შეცდომა': { en: 'Server error', ru: 'Ошибка сервера', fr: 'Erreur du serveur', sk: 'Chyba servera', de: "Serverfehler" },

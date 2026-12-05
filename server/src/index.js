@@ -25,6 +25,7 @@ import { deleteAccount } from './account.js';
 import { aboutFor, registerProfile } from './profile.js';
 import crypto from 'node:crypto';
 import { sendMail } from './mail.js';
+import { registerMusic, storyMusicValue, storyMusicTrack } from './music.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
@@ -586,7 +587,7 @@ api.get('/stories', auth, (req, res) => {
     if (!byUser.has(s.user_id)) byUser.set(s.user_id, { user: brief(one('SELECT * FROM users WHERE id = ?', s.user_id)), stories: [] });
     const myR = one('SELECT emoji FROM story_reactions WHERE story_id = ? AND user_id = ?', s.id, req.user.id);
     byUser.get(s.user_id).stories.push({
-      ...s, myReaction: myR?.emoji || null,
+      ...s, myReaction: myR?.emoji || null, musicTrack: storyMusicTrack(s.music),
       reactionCount: s.user_id === req.user.id ? one('SELECT COUNT(*) AS c FROM story_reactions WHERE story_id = ?', s.id).c : undefined,
     });
   }
@@ -600,11 +601,9 @@ api.post('/stories', auth, upload.single('image'), (req, res) => {
   const text = (req.body?.text || '').trim();
   if (!image && !text) return bad(res, 'ისტორია ცარიელია');
   const FILTERS = ['', 'warm', 'cool', 'bw', 'vintage', 'vivid', 'fade'];
-  // original tracks shipped in web/public/music/<id>.mp3
-  const MUSIC = ['sunny-day', 'sea-breeze', 'night-city', 'lofi-coffee', 'love-notes', 'energy', 'mountain-air', 'disco-dance', 'calm', 'playful', 'fiesta', 'trap-vibes'];
   const info = run('INSERT INTO stories (user_id, image, text, background, filter, music) VALUES (?, ?, ?, ?, ?, ?)',
     req.user.id, image, text, req.body?.background || '#6d28d9', FILTERS.includes(req.body?.filter) ? req.body.filter : '',
-    MUSIC.includes(req.body?.music) ? req.body.music : '');
+    storyMusicValue(req.body?.music));
   res.json(one('SELECT * FROM stories WHERE id = ?', info.lastInsertRowid));
 });
 
@@ -620,6 +619,7 @@ registerProfile(api, { bad });
 registerAdmin(api, { bad });
 registerRestore(api, { bad });
 registerSocial(api, { bad });
+registerMusic(api, { bad });
 registerPages(api, { bad, PAGE });
 registerVisitors(api);
 registerTestUsers(api, { bad });

@@ -1322,3 +1322,21 @@ img, video, iframe { max-width: 100%; }
 .music-pick { flex: 1; display: flex; align-items: center; gap: 10px; padding: 9px 8px; text-align: left; color: var(--text); font: inherit; border-radius: 8px; }
 .music-pick:hover { background: var(--hover); }
 .music-icon { font-size: 20px; width: 26px; text-align: center; }
+.music-tabs { display: flex; gap: 6px; padding: 8px 8px 4px; position: sticky; top: 49px; background: var(--card); z-index: 1; }
+.music-tabs button { flex: 1; padding: 7px 8px; border-radius: 999px; background: var(--input); font-weight: 600; font-size: 14px; }
+.music-tabs button.active { background: var(--accent); color: #fff; }
+.music-add { margin: 6px 8px; width: calc(100% - 16px); }
+.music-search { margin: 4px 8px 6px; width: calc(100% - 16px); padding: 8px 12px; border-radius: 999px; border: 0; background: var(--input); color: var(--text); font: inherit; }
+.music-empty { padding: 10px 14px; margin: 0; }
+.music-title { display: flex; flex-direction: column; min-width: 0; }
+.music-title small { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.music-user-row { display: flex; align-items: center; }
+.music-user-row .music-row { flex: 1; min-width: 0; }
+.music-del { flex: none; margin-right: 4px; font-size: 15px; }
+.music-upload { display: flex; flex-direction: column; gap: 8px; padding: 8px; margin: 6px 8px; border-radius: 10px; background: var(--hover); }
+.music-upload > input { padding: 9px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; }
+.music-upload .btn.block { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.music-rights { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.35; }
+.music-rights input[type=checkbox] { margin-top: 1px; flex: none; width: 18px; height: 18px; padding: 0; }
+.music-rights span { flex: 1; min-width: 0; }
+.music-upload p { margin: 0; }
