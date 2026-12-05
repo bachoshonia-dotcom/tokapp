@@ -1,3 +1,4 @@
+import express from 'express';
 import fs from 'node:fs';
 // More Facebook-style features: hide post, follow/unfollow, story likes & replies,
 // birthdays, sponsored cards, memories, profile videos, group admin tools,
@@ -199,6 +200,31 @@ export function registerExtras(api, { bad }) {
     const code = crypto.randomBytes(24).toString('base64url');
     appCodes.set(code, { userId: r.user.id, created: r.created, challenge, exp: now + 5 * 60 * 1000 });
     res.json({ code });
+  });
+  // The same, as a full-page redirect: Google posts the sign-in straight here and we answer with a
+  // redirect to tokapp://google, so the phone's browser goes back to the app by itself (a redirect
+  // started by the user's tap on their Google account needs no "Open TokApp?" question).
+  // The challenge rides in a short-lived cookie set by /app-google.
+  api.post('/auth/google/app-callback', express.urlencoded({ extended: false, limit: '20kb' }), async (req, res) => {
+    const cookies = Object.fromEntries(String(req.headers.cookie || '').split(/;\s*/).filter(Boolean).map((c) => {
+      const i = c.indexOf('='); return [c.slice(0, i), decodeURIComponent(c.slice(i + 1))];
+    }));
+    const [challenge = '', language = ''] = String(cookies.tokapp_gc || '').split('.');
+    res.setHeader('Set-Cookie', 'tokapp_gc=; Path=/api/auth/google; Max-Age=0; Secure; SameSite=None');
+    const fail = () => res.redirect(303, `/app-google?c=${encodeURIComponent(challenge)}&lang=${encodeURIComponent(language)}&error=1`);
+    // Google's double-submit check: the same random token in its cookie and in the form
+    if (!req.body?.g_csrf_token || req.body.g_csrf_token !== cookies.g_csrf_token) return fail();
+    if (!/^[A-Za-z0-9_-]{43}$/.test(challenge) || !googleClientId()) return fail();
+    let t = null;
+    try { t = await verifyGoogle(String(req.body?.credential || '')); } catch { t = null; }
+    if (!t) return fail();
+    const r = googleUser(t, { language });
+    if (r.error) return fail();
+    const now = Date.now();
+    for (const [k, v] of appCodes) if (v.exp < now) appCodes.delete(k);
+    const code = crypto.randomBytes(24).toString('base64url');
+    appCodes.set(code, { userId: r.user.id, created: r.created, challenge, exp: now + 5 * 60 * 1000 });
+    res.redirect(303, `tokapp://google?code=${code}`);
   });
   api.post('/auth/google/redeem', (req, res) => {
     const code = String(req.body?.code || '');

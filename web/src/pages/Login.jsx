@@ -15,12 +15,15 @@ const appGoogleReady = () => {
 };
 
 // draws Google's own "Continue with Google" button into box and calls onCredential with its token
-function useGoogleButton(box, clientId, onCredential) {
+// with loginUri, Google shows its account page full-screen and then posts the sign-in to loginUri
+function useGoogleButton(box, clientId, onCredential, loginUri) {
   const lang = useLang();
   useEffect(() => {
     if (!clientId || !box.current) return undefined;
     const render = () => {
-      window.google.accounts.id.initialize({ client_id: clientId, callback: (r) => onCredential(r.credential) });
+      window.google.accounts.id.initialize(loginUri
+        ? { client_id: clientId, ux_mode: 'redirect', login_uri: loginUri }
+        : { client_id: clientId, callback: (r) => onCredential(r.credential) });
       box.current.innerHTML = '';
       const th = document.documentElement.getAttribute('data-theme');
       const dark = th ? th === 'dark' : window.matchMedia?.('(prefers-color-scheme: dark)').matches;
@@ -78,48 +81,35 @@ function GoogleButton() {
   );
 }
 
-// tokapp.ge/app-google, opened by the Android app in the phone's browser: sign in with Google,
-// then send a one-time code back to the app.
+// tokapp.ge/app-google, opened by the Android app in the phone's browser: sign in with Google
+// on Google's own page, which posts to the server; the server sends the browser back to the app.
 export function AppGoogle() {
   const box = useRef(null);
   const [cfg, setCfg] = useState(null);
-  const [back, setBack] = useState(null); // tokapp://google?code=…
-  const [error, setError] = useState('');
   const params = new URLSearchParams(window.location.search);
   const challenge = params.get('c') || '';
+  const failed = params.get('error') === '1';
+  const okChallenge = /^[A-Za-z0-9_-]{43}$/.test(challenge);
   useEffect(() => {
     const l = params.get('lang');
     if (l && LANGUAGES.some((x) => x.code === l)) setLang(l, { picked: false });
+    if (okChallenge) {
+      // read by the server when Google posts back (a cross-site post, hence SameSite=None)
+      document.cookie = `tokapp_gc=${challenge}.${getLang()}; Path=/api/auth/google; Max-Age=900; Secure; SameSite=None`;
+    }
     api('/config').then(setCfg).catch(() => setCfg({}));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useGoogleButton(box, back ? null : cfg?.googleClientId, async (credential) => {
-    setError('');
-    try {
-      const r = await api('/auth/google/app', { method: 'POST', body: { credential, challenge, language: params.get('lang') || getLang(), visitor_id: visitorId() } });
-      const url = `tokapp://google?code=${encodeURIComponent(r.code)}`;
-      setBack(url);
-      window.location.href = url; // back to the app; the button below is there if the phone asks first
-    } catch (e) { setError(e.message); }
-  });
+  useGoogleButton(box, okChallenge ? cfg?.googleClientId : null, null, `${window.location.origin}/api/auth/google/app-callback`);
   return (
     <main className="app-google">
       <div className="card login-card">
         <h1 className="brand-title">TokApp</h1>
-        {back ? (
-          <>
-            <p className="center">✅ {t('შესვლა წარმატებულია')}</p>
-            <a className="btn primary block big" href={back}>{t('აპში დაბრუნება')}</a>
-          </>
-        ) : (
-          <>
-            <p className="center">{t('შედით Google ანგარიშით, შემდეგ აპში დაბრუნდებით.')}</p>
-            {!challenge ? <p className="error">{t('Google-ით შესვლა ვერ მოხერხდა')}</p>
-              : cfg && !cfg.googleClientId ? <p className="error">{t('Google-ით შესვლა ჯერ არ არის ჩართული')}</p>
-                : <div ref={box} className="google-btn" />}
-            {error && <p className="error">{error}</p>}
-            <p className="muted small center">{t('Google-ით გაგრძელებით ეთანხმებით')} <a href="/terms" target="_blank">{t('გამოყენების წესებს')}</a> {tc('conj', 'და')} <a href="/privacy" target="_blank">{t('კონფიდენციალურობის პოლიტიკას')}</a></p>
-          </>
-        )}
+        <p className="center">{t('შედით Google ანგარიშით, შემდეგ აპში დაბრუნდებით.')}</p>
+        {failed && <p className="error center">{t('Google-ით შესვლა ვერ მოხერხდა')}</p>}
+        {!okChallenge ? <p className="error">{t('Google-ით შესვლა ვერ მოხერხდა')}</p>
+          : cfg && !cfg.googleClientId ? <p className="error">{t('Google-ით შესვლა ჯერ არ არის ჩართული')}</p>
+            : <div ref={box} className="google-btn" />}
+        <p className="muted small center">{t('Google-ით გაგრძელებით ეთანხმებით')} <a href="/terms" target="_blank">{t('გამოყენების წესებს')}</a> {tc('conj', 'და')} <a href="/privacy" target="_blank">{t('კონფიდენციალურობის პოლიტიკას')}</a></p>
       </div>
     </main>
   );
