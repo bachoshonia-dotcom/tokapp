@@ -925,4 +925,5 @@ export default {
   "შეხსენებები ელფოსტაზე": "Email reminders",
   "თუ რამდენიმე დღე არ შემოხვალთ, მოკლე წერილი წაუკითხავი მესიჯებისა და მოთხოვნების შესახებ": "If you’re away for a few days, a short email about unread messages and requests",
   "ელფოსტის შეხსენებები გამორთულია": "Email reminders turned off",
+  "რედაქტირებულია": "Edited",
 };

@@ -47,6 +47,7 @@ if (!ucols.includes('onboarded')) db.exec('ALTER TABLE users ADD COLUMN onboarde
 if (!ucols.includes('google_id')) db.exec('ALTER TABLE users ADD COLUMN google_id TEXT');
 const pcols = db.prepare('PRAGMA table_info(posts)').all().map((c) => c.name);
 if (!pcols.includes('location')) db.exec('ALTER TABLE posts ADD COLUMN location TEXT');
+if (!pcols.includes('edited_at')) db.exec('ALTER TABLE posts ADD COLUMN edited_at TEXT');
 const scols = db.prepare('PRAGMA table_info(stories)').all().map((c) => c.name);
 if (!scols.includes('filter')) db.exec("ALTER TABLE stories ADD COLUMN filter TEXT NOT NULL DEFAULT ''");
 if (!scols.includes('music')) db.exec("ALTER TABLE stories ADD COLUMN music TEXT NOT NULL DEFAULT ''");

@@ -27,6 +27,7 @@ import crypto from 'node:crypto';
 import { sendMail } from './mail.js';
 import { registerVerify, sendVerification } from './verify.js';
 import { registerEngage, startEngagementJobs } from './engage.js';
+import { registerSeo, pageWithMeta } from './seo.js';
 import { startDailyJobs } from './admin.js';
 import { registerMusic, storyMusicValue, storyMusicTrack } from './music.js';
 
@@ -481,9 +482,11 @@ api.put('/posts/:id', auth, async (req, res) => {
   if (!post) return;
   if (post.user_id !== req.user.id) return bad(res, 'არ გაქვთ უფლება', 403);
   const { content, privacy } = req.body || {};
-  run('UPDATE posts SET content = COALESCE(?, content), privacy = COALESCE(?, privacy) WHERE id = ?',
+  // "edited" shows on the post when its text really changed (not for a privacy change)
+  const textChanged = typeof content === 'string' && content.trim() !== (post.content || '').trim();
+  run(`UPDATE posts SET content = COALESCE(?, content), privacy = COALESCE(?, privacy), edited_at = CASE WHEN ? THEN datetime('now') ELSE edited_at END WHERE id = ?`,
     typeof content === 'string' ? content : null,
-    ['public', 'friends', 'only_me'].includes(privacy) && !post.page_id ? privacy : null, post.id);
+    ['public', 'friends', 'only_me'].includes(privacy) && !post.page_id ? privacy : null, textChanged ? 1 : 0, post.id);
   if (typeof content === 'string') await afterPostSaved(one('SELECT * FROM posts WHERE id = ?', post.id), req.user.id, post.content);
   res.json(hydratePosts([one('SELECT * FROM posts WHERE id = ?', post.id)], req.user.id)[0]);
 });
@@ -770,8 +773,15 @@ api.use((_req, res) => bad(res, 'ვერ მოიძებნა', 404));
 if (fs.existsSync(WEB_DIST)) {
   // the page itself is always re-checked, so a new deploy is picked up on the next load
   const noCache = (res, file) => { if (file.endsWith('index.html') || file.endsWith('sw.js')) res.set('Cache-Control', 'no-cache'); };
+  registerSeo(app);
   app.use(express.static(WEB_DIST, { setHeaders: noCache }));
-  app.get(/^(?!\/(api|uploads|socket\.io)).*/, (_req, res) => { res.set('Cache-Control', 'no-cache'); res.sendFile(path.join(WEB_DIST, 'index.html')); });
+  app.get(/^(?!\/(api|uploads|socket\.io)).*/, (req, res) => {
+    res.set('Cache-Control', 'no-cache');
+    // shared links (posts, profiles, groups…) get their own title and picture for previews
+    const html = pageWithMeta(WEB_DIST, req.path);
+    if (html) return res.type('html').send(html);
+    res.sendFile(path.join(WEB_DIST, 'index.html'));
+  });
 }
 
 app.use((err, _req, res, _next) => {

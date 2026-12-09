@@ -1347,3 +1347,4 @@ img, video, iframe { max-width: 100%; }
 .verify-banner { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-left: 4px solid var(--accent); flex-wrap: wrap; }
 .verify-banner p { margin: 2px 0 0; }
 .verify-icon { font-size: 26px; }
+.post-edited { color: var(--muted); }

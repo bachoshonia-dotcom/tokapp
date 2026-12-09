@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, media } from '../api';
 import { useApp } from '../auth';
-import { FEELINGS, PRIVACY, REACTIONS, timeAgo } from '../util';
+import { FEELINGS, PRIVACY, REACTIONS, formatWhen, timeAgo } from '../util';
 import { Avatar, Icon, Modal, ReactIcon, TintIcon, useDismiss } from './ui';
 import { t } from '../i18n';
 import ReportDialog from './Report';
@@ -498,7 +498,8 @@ export function PostCard({ post: initial, onDelete, onShared, expanded }) {
             {post.location && <span className="muted"> — 📍 <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(post.location)}`} target="_blank" rel="noopener noreferrer" className="loc-link">{post.location}</a></span>}
           </div>
           <div className="muted small">
-            <Link to={`/post/${post.id}`}>{timeAgo(post.created_at)}</Link> · <span title={PRIVACY[post.privacy]?.label}>{post.group ? '👥' : PRIVACY[post.privacy]?.icon}</span>
+            <Link to={`/post/${post.id}`}>{timeAgo(post.created_at)}</Link>
+            {post.edited_at && <span className="post-edited" title={`${t('რედაქტირებულია')}: ${formatWhen(post.edited_at.replace(' ', 'T') + 'Z')}`}> · {t('რედაქტირებულია')}</span>} · <span title={PRIVACY[post.privacy]?.label}>{post.group ? '👥' : PRIVACY[post.privacy]?.icon}</span>
           </div>
         </div>
         <div className="menu-wrap" ref={menuWrap}>

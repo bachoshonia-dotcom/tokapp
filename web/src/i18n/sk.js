@@ -925,4 +925,5 @@ export default {
   "შეხსენებები ელფოსტაზე": "Pripomienky e-mailom",
   "თუ რამდენიმე დღე არ შემოხვალთ, მოკლე წერილი წაუკითხავი მესიჯებისა და მოთხოვნების შესახებ": "Ak tu niekoľko dní nebudete, krátky e-mail o neprečítaných správach a žiadostiach",
   "ელფოსტის შეხსენებები გამორთულია": "Pripomienky e-mailom sú vypnuté",
+  "რედაქტირებულია": "Upravené",
 };
