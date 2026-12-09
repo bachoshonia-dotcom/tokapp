@@ -25,6 +25,8 @@ import { deleteAccount } from './account.js';
 import { aboutFor, registerProfile } from './profile.js';
 import crypto from 'node:crypto';
 import { sendMail } from './mail.js';
+import { registerVerify, sendVerification } from './verify.js';
+import { startDailyJobs } from './admin.js';
 import { registerMusic, storyMusicValue, storyMusicTrack } from './music.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -33,6 +35,18 @@ fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 const app = express();
 app.set('trust proxy', 1); // Render and other hosts sit behind a proxy (correct https links and client IPs)
 app.use(cors());
+// Basic browser protections. Camera and microphone stay allowed for calls and voice messages.
+app.use((req, res, next) => {
+  res.set({
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'SAMEORIGIN',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Permissions-Policy': 'camera=(self), microphone=(self), geolocation=(self), payment=()',
+    'Content-Security-Policy': "frame-ancestors 'self'; base-uri 'self'; object-src 'none'",
+  });
+  if (req.secure) res.set('Strict-Transport-Security', 'max-age=15552000');
+  next();
+});
 // Send visitors of the old address (e.g. tokapp.onrender.com) to the main domain.
 // Only pages are redirected; API calls, sockets and files keep working on the old
 // address so already-installed apps don't break. Turned on by CANONICAL_HOST=tokapp.ge.
@@ -90,12 +104,13 @@ api.post('/auth/register', (req, res) => {
   const normalized = email.trim().toLowerCase();
   if (one('SELECT 1 FROM users WHERE email = ?', normalized)) return bad(res, 'ეს ელ-ფოსტა უკვე დარეგისტრირებულია');
   const info = run(
-    `INSERT INTO users (name, email, password_hash, language, terms_accepted_at, onboarded, birthday, profile) VALUES (?, ?, ?, ?, datetime('now'), 0, ?, ?)`,
+    `INSERT INTO users (name, email, password_hash, language, terms_accepted_at, onboarded, birthday, profile, email_verified) VALUES (?, ?, ?, ?, datetime('now'), 0, ?, ?, 0)`,
     name.trim(), normalized, bcrypt.hashSync(password, 10), normLang(language || req.lang),
     bd[0], JSON.stringify({ visibility: { birthday: 'friends' } }), // birthday shown to friends until the user changes it
   );
   const user = one('SELECT * FROM users WHERE id = ?', info.lastInsertRowid);
   markVisitor(req.body?.visitor_id, 'registered');
+  sendVerification(req, user); // in the background; the account works right away
   res.json({ token: signToken(user), user: publicUser(user) });
 });
 
@@ -620,6 +635,7 @@ registerAdmin(api, { bad });
 registerRestore(api, { bad });
 registerSocial(api, { bad });
 registerMusic(api, { bad });
+registerVerify(api, { bad });
 registerPages(api, { bad, PAGE });
 registerVisitors(api);
 registerTestUsers(api, { bad });
@@ -765,3 +781,4 @@ const server = http.createServer(app);
 initRealtime(server);
 const PORT = Number(process.env.PORT) || 4000;
 server.listen(PORT, () => console.log(`TokApp API listening on http://localhost:${PORT}`));
+startDailyJobs();

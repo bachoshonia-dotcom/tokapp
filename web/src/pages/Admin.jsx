@@ -78,9 +78,18 @@ function Optimize() {
   );
 }
 
-function Backup({ storage }) {
+function Backup({ storage, auto }) {
   const { showToast } = useApp();
   const [busy, setBusy] = useState('');
+  const [status, setStatus] = useState(auto);
+  const emailNow = async () => {
+    setBusy('mail');
+    try {
+      const r = await api('/admin/backup/email-now', { method: 'POST' });
+      setStatus(r.status); showToast(r.ok ? t('ასლი გაიგზავნა ელფოსტაზე') : t('გაგზავნა ვერ მოხერხდა'));
+    } catch (e) { showToast(e.message); }
+    setBusy('');
+  };
   const download = async (kind) => {
     setBusy(kind);
     try {
@@ -101,6 +110,14 @@ function Backup({ storage }) {
         <button className="btn" disabled={!!busy} onClick={() => download('full')}>
           📦 {t('ყველაფერი')}<span className="small">{t('ბაზა + ყველა ფოტო, ვიდეო და ხმა')}{storage?.uploads ? ` (~${fmtBytes(storage.uploads + storage.db)})` : ''}</span>
         </button>
+      </div>
+      <div className={`auto-backup ${status?.mail ? (status.error ? 'warn' : 'ok') : 'off'}`}>
+        {status?.mail ? (
+          <>
+            <span className="grow small">📧 {t('ავტომატური ასლი ყოველდღე ელფოსტაზე')}{status.last ? ` · ${t('ბოლო')}: ${new Date(status.last).toLocaleString()}` : ''}{status.error ? ` · ⚠️ ${status.error}` : ''}</span>
+            <button className="btn" disabled={!!busy} onClick={emailNow}>{busy === 'mail' ? t('იგზავნება…') : t('ახლავე გაგზავნა')}</button>
+          </>
+        ) : <span className="small">📧 {t('ელფოსტაზე ავტომატური ასლი გამორთულია — საჭიროა ელფოსტის (SMTP) პარამეტრები Render-ში.')}</span>}
       </div>
       <p className="muted small">🔒 {t('ფაილი შეიცავს ყველა მომხმარებლის პირად მონაცემებს და მესიჯებს — შეინახეთ უსაფრთხოდ და არავის გაუზიაროთ.')}</p>
     </div>
@@ -459,7 +476,7 @@ function Overview({ goReports, goOnline }) {
       <Storage s={s.storage} />
       <Sponsored />
       <TestUsers />
-      <Backup storage={s.storage} />
+      <Backup storage={s.storage} auto={s.autoBackup} />
       <Restore />
     </>
   );

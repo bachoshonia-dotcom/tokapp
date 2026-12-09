@@ -1341,3 +1341,9 @@ img, video, iframe { max-width: 100%; }
 .music-rights input[type=checkbox] { margin-top: 1px; flex: none; width: 18px; height: 18px; padding: 0; }
 .music-rights span { flex: 1; min-width: 0; }
 .music-upload p { margin: 0; }
+.auto-backup { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--hover); margin: 10px 0; flex-wrap: wrap; }
+.auto-backup.ok { background: color-mix(in srgb, var(--success) 12%, transparent); }
+.auto-backup.warn { background: color-mix(in srgb, #f59e0b 15%, transparent); }
+.verify-banner { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-left: 4px solid var(--accent); flex-wrap: wrap; }
+.verify-banner p { margin: 2px 0 0; }
+.verify-icon { font-size: 26px; }

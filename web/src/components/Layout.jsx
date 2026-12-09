@@ -11,7 +11,7 @@ import { CONTACT_EMAIL } from '../legal/config';
 import ChatDock, { openChat, wideScreen } from './ChatDock';
 import PullToRefresh from './PullToRefresh';
 import { media } from '../api';
-import { notifLink, notifText, timeAgo } from '../util';
+import { notifLink, notifText, takeParam, timeAgo } from '../util';
 
 // labels that carry an emoji in their translation key, shown here next to a line icon instead
 const noEmoji = (s) => s.replace(/^[^\p{L}\p{N}]+/u, '');
@@ -250,9 +250,16 @@ function BottomNav() {
 }
 
 export default function Layout() {
-  const { toast, showToast } = useApp();
+  const { toast, showToast, setUser } = useApp();
   const [forwardId, setForwardId] = useState(null);
   const location = useLocation();
+  // back from the link in the confirmation email
+  useEffect(() => {
+    const v = new URLSearchParams(window.location.search).get('email_verified');
+    if (v !== null) takeParam('email_verified');
+    if (v === '1') { setUser((u) => (u ? { ...u, needs_email_verify: false } : u)); showToast(t('ელფოსტა დადასტურებულია ✓')); }
+    if (v === '0') showToast(t('ბმული არასწორია ან ვადა გაუვიდა'));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
       <TopBar />
@@ -267,11 +274,35 @@ export default function Layout() {
   );
 }
 
+// "Confirm your email" for new email + password accounts (shown only when the server can send email)
+function VerifyEmailBanner() {
+  const { user, setUser, showToast } = useApp();
+  const [sent, setSent] = useState(false);
+  if (!user?.needs_email_verify) return null;
+  const resend = async () => {
+    try {
+      const r = await api('/auth/verify-email/send', { method: 'POST' });
+      if (r.verified) setUser((u) => ({ ...u, needs_email_verify: false }));
+      else { setSent(true); showToast(t('წერილი გაიგზავნა')); }
+    } catch (e) { showToast(e.message); }
+  };
+  return (
+    <div className="card verify-banner" role="status">
+      <span className="verify-icon">✉️</span>
+      <div className="grow">
+        <strong>{t('დაადასტურეთ ელფოსტა')}</strong>
+        <p className="small muted">{t('დადასტურების ბმული გამოგიგზავნეთ მისამართზე {email}. შეამოწმეთ „სპამის“ საქაღალდეც.', { email: user.email })}</p>
+      </div>
+      <button className="btn" onClick={resend} disabled={sent}>{sent ? t('გაიგზავნა ✓') : t('თავიდან გაგზავნა')}</button>
+    </div>
+  );
+}
+
 export function ThreeColumn({ children }) {
   return (
     <div className="three-col">
       <LeftNav />
-      <main className="center-col">{children}</main>
+      <main className="center-col"><VerifyEmailBanner />{children}</main>
       <Contacts />
     </div>
   );

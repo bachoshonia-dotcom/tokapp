@@ -1,5 +1,6 @@
 import jwt from 'jsonwebtoken';
 import multer from 'multer';
+import { mailConfigured } from './mail.js';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -78,8 +79,9 @@ export const fileUrl = (file) => (file ? `/uploads/${file.filename}` : null);
 
 export function publicUser(u) {
   if (!u) return null;
-  const { password_hash, token_version, profile, ...rest } = u;
+  const { password_hash, token_version, profile, email_verified, ...rest } = u;
   if (isAdmin(u)) rest.role = 'admin';
+  if (mailConfigured && email_verified === 0) rest.needs_email_verify = true;
   return rest;
 }
 export const brief = (u) => (u ? { id: u.id, name: u.name, avatar: u.avatar } : null);

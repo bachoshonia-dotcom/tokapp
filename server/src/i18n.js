@@ -4,6 +4,10 @@ export const LANGS = ['en', 'de', 'fr', 'sk', 'ru', 'ka'];
 export const normLang = (l) => (LANGS.includes(l) ? l : 'en');
 
 const D = {
+  "ელფოსტის დასადასტურებლად დააჭირეთ ღილაკს:": { en: "To confirm your email, press the button:", de: "Um deine E-Mail zu bestätigen, tippe auf den Button:", fr: "Pour confirmer votre e-mail, appuyez sur le bouton :", sk: "Na potvrdenie e-mailu stlačte tlačidlo:", ru: "Чтобы подтвердить почту, нажмите кнопку:" },
+  "თუ TokApp-ზე არ დარეგისტრირებულხართ, უბრალოდ დააიგნორეთ ეს წერილი.": { en: "If you didn’t sign up for TokApp, just ignore this email.", de: "Wenn du dich nicht bei TokApp registriert hast, ignoriere diese E-Mail.", fr: "Si vous ne vous êtes pas inscrit sur TokApp, ignorez cet e-mail.", sk: "Ak ste sa na TokApp neregistrovali, tento e-mail ignorujte.", ru: "Если вы не регистрировались в TokApp, просто проигнорируйте это письмо." },
+  "ელფოსტის დადასტურება": { en: "Confirm email", de: "E-Mail bestätigen", fr: "Confirmer l’e-mail", sk: "Potvrdiť e-mail", ru: "Подтвердить почту" },
+  "ცოტა მოიცადეთ და თავიდან სცადეთ": { en: "Please wait a moment and try again", de: "Bitte warte kurz und versuche es erneut", fr: "Patientez un instant et réessayez", sk: "Chvíľu počkajte a skúste znova", ru: "Подождите немного и попробуйте снова" },
   "აირჩიეთ აუდიო ფაილი": { en: "Choose an audio file", de: "Wähle eine Audiodatei", fr: "Choisissez un fichier audio", sk: "Vyberte zvukový súbor", ru: "Выберите аудиофайл" },
   "ფაილი ძალიან დიდია (მაქს. 20 MB)": { en: "File is too large (max 20 MB)", de: "Datei ist zu groß (max. 20 MB)", fr: "Fichier trop volumineux (20 Mo max)", sk: "Súbor je príliš veľký (max. 20 MB)", ru: "Файл слишком большой (макс. 20 МБ)" },
   "დაადასტურეთ, რომ გაქვთ ამ მუსიკის გამოყენების უფლება": { en: "Confirm that you have the right to use this music", de: "Bestätige, dass du die Rechte an dieser Musik hast", fr: "Confirmez que vous avez le droit d’utiliser cette musique", sk: "Potvrďte, že máte právo použiť túto hudbu", ru: "Подтвердите, что имеете право использовать эту музыку" },

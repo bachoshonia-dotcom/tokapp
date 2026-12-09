@@ -10,6 +10,7 @@ import { emitTo, isOnline, onlineIds } from './realtime.js';
 import { deleteAccount } from './account.js';
 import { deleteListing, listingPreview } from './pages.js';
 import { optimizeExisting, optimizeStatus } from './media.js';
+import { sendMail, mailConfigured } from './mail.js';
 
 const num = (v) => Number.parseInt(v, 10);
 export const REPORT_REASONS = ['spam', 'harassment', 'hate', 'nudity', 'violence', 'fake', 'scam', 'other'];
@@ -140,6 +141,10 @@ export function registerAdmin(api, { bad }) {
   });
 
   // ----- backups: a short-lived one-time link, so the browser can download directly -----
+  api.post('/admin/backup/email-now', auth, adminOnly, async (_req, res) => {
+    const ok = await runEmailBackup();
+    res.json({ ok, status: autoBackupStatus() });
+  });
   api.post('/admin/backup/token', auth, adminOnly, (req, res) => {
     const kind = req.body?.kind === 'full' ? 'full' : 'db';
     const token = crypto.randomBytes(24).toString('base64url');
@@ -234,6 +239,7 @@ export function registerAdmin(api, { bad }) {
       online: onlineIds().length,
       active24h: c(`SELECT COUNT(*) AS c FROM users WHERE last_seen_at > datetime('now', '-1 day')`),
       storage: storageInfo(),
+      autoBackup: autoBackupStatus(),
     });
   });
 
@@ -356,4 +362,78 @@ export function registerAdmin(api, { bad }) {
     run('UPDATE users SET role = ? WHERE id = ?', role, id);
     res.json({ ok: true });
   });
+}
+
+// ---------- Daily jobs: emailed database backup and a full-disk warning ----------
+// Uses the same email settings (SMTP_*) as password reset. The copy goes to
+// BACKUP_EMAIL, or else to the addresses in ADMIN_EMAILS, so a copy of the data
+// lives outside the server. Photos and videos are not emailed (too big): they are
+// covered by Render's daily disk snapshots and the "everything" download in the admin panel.
+const JOBS_FILE = path.join(path.dirname(DB_PATH), '.tokapp-jobs.json');
+const MAX_ATTACHMENT = 20 * 1024 * 1024;
+const readJobs = () => { try { return JSON.parse(fs.readFileSync(JOBS_FILE, 'utf8')); } catch { return {}; } };
+const writeJobs = (j) => { try { fs.writeFileSync(JOBS_FILE, JSON.stringify(j)); } catch (e) { console.warn('jobs state not saved', e.message); } };
+const backupTo = () => (process.env.BACKUP_EMAIL || process.env.ADMIN_EMAILS || '').split(',').map((e) => e.trim()).filter(Boolean);
+export const autoBackupStatus = () => {
+  const j = readJobs();
+  return { mail: mailConfigured && backupTo().length > 0, last: j.lastBackup || null, size: j.lastBackupSize || null, error: j.lastBackupError || null };
+};
+
+export async function runEmailBackup() {
+  const to = backupTo();
+  if (!mailConfigured || !to.length) return false;
+  const j = readJobs();
+  let tmp;
+  try {
+    tmp = snapshotDb();
+    const gz = zlib.gzipSync(fs.readFileSync(tmp), { level: 9 });
+    const day = new Date().toISOString().slice(0, 10);
+    const s = storageInfo();
+    const users = one('SELECT COUNT(*) AS c FROM users').c;
+    const summary = `TokApp ${day}\nUsers: ${users}\nDatabase (compressed): ${(gz.length / 1048576).toFixed(2)} MB\nDisk: ${s.total ? `${Math.round((s.used / s.total) * 100)}% used` : 'unknown'}`;
+    if (gz.length > MAX_ATTACHMENT) {
+      await sendMail({ to, subject: `TokApp backup ${day} — too large to email`, text: `${summary}\n\nThe database is too large to attach. Download a backup from the admin panel (Admin → Backup).` });
+      throw new Error('database too large to email');
+    }
+    await sendMail({
+      to, subject: `TokApp backup ${day}`,
+      text: `${summary}\n\nThe attached file is a full copy of the database (accounts, posts, messages).\nKeep it private. To restore it: Admin → Backup → Restore.`,
+      attachments: [{ filename: `tokapp-database-${day}.db.gz`, content: gz, contentType: 'application/gzip' }],
+    });
+    writeJobs({ ...j, lastBackup: new Date().toISOString(), lastBackupSize: gz.length, lastBackupError: null });
+    return true;
+  } catch (e) {
+    console.error('email backup failed', e.message);
+    writeJobs({ ...readJobs(), lastBackupTry: new Date().toISOString(), lastBackupError: e.message });
+    return false;
+  } finally {
+    if (tmp) fs.rm(tmp, { force: true }, () => {});
+  }
+}
+
+async function diskCheck() {
+  const s = storageInfo();
+  const to = backupTo();
+  if (!s.total || !mailConfigured || !to.length) return;
+  const pct = Math.round((s.used / s.total) * 100);
+  const j = readJobs();
+  if (pct < 80 || (j.lastDiskAlert && Date.now() - Date.parse(j.lastDiskAlert) < 24 * 3600 * 1000)) return;
+  try {
+    await sendMail({ to, subject: `TokApp: disk ${pct}% full`, text: `The TokApp disk is ${pct}% full (${(s.free / 1048576).toFixed(0)} MB free).\nIncrease it in Render: tokapp → Disks → Size. When it is full, new photos, videos and messages cannot be saved.` });
+    writeJobs({ ...readJobs(), lastDiskAlert: new Date().toISOString() });
+  } catch (e) { console.error('disk alert failed', e.message); }
+}
+
+export function startDailyJobs() {
+  const tick = async () => {
+    const j = readJobs();
+    const last = j.lastBackup ? Date.parse(j.lastBackup) : 0;
+    const lastTry = j.lastBackupTry ? Date.parse(j.lastBackupTry) : 0;
+    const hour = new Date().getUTCHours(); // 23:00 UTC = 03:00 in Tbilisi, when the site is quiet
+    const due = Date.now() - last > 22 * 3600 * 1000 && (hour === 23 || Date.now() - last > 26 * 3600 * 1000);
+    if (due && Date.now() - lastTry > 3 * 3600 * 1000) await runEmailBackup();
+    await diskCheck();
+  };
+  setTimeout(tick, 2 * 60 * 1000); // shortly after start
+  setInterval(tick, 20 * 60 * 1000).unref();
 }
