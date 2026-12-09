@@ -420,6 +420,7 @@ h2 { font-size: 22px; } h3 { font-size: 18px; } h4 { color: var(--muted); font-s
 @media (max-width: 700px) {
   .topbar { grid-template-columns: 1fr auto; padding: 0 12px; }
   .topbar-center, .search { display: none; }
+  .notif-bell { display: none; } /* phones: notifications are in the bottom tabs */
   .logo-text { display: inline; font-size: 24px; }
   .bottomnav {
     display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; background: var(--card);

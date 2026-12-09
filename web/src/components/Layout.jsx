@@ -62,7 +62,7 @@ function NotifBell() {
     setList((l) => l?.map((n) => ({ ...n, read: 1 }))); setUnreadNotifs(0);
   };
   return (
-    <div className="menu-wrap" ref={bellWrap}>
+    <div className="menu-wrap notif-bell" ref={bellWrap}>
       <NavLink to="/notifications" className="round-btn" aria-label={t('შეტყობინებები')} onClick={toggle}>
         <Icon name="bell" size={20} />{unreadNotifs > 0 && <b className="badge">{unreadNotifs > 99 ? '99+' : unreadNotifs}</b>}
       </NavLink>
