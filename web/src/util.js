@@ -57,6 +57,7 @@ const NOTIF = {
   event_invite: 'მოგიწვიათ ღონისძიებაზე',
   follow: 'გამოგიწერათ',
   story_reaction: 'რეაგირება მოახდინა თქვენს სთორიზე',
+  birthday: 'დღეს დაბადების დღეს აღნიშნავს 🎂 მიულოცეთ!',
 };
 export const notifText = (type) => (NOTIF[type] ? t(NOTIF[type]) : type);
 

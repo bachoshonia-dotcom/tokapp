@@ -13,11 +13,11 @@ const transport = configured ? nodemailer.createTransport({
 
 export const mailConfigured = configured;
 
-export async function sendMail({ to, subject, text, html, attachments }) {
+export async function sendMail({ to, subject, text, html, attachments, headers }) {
   if (!transport) {
     console.log(`[mail not configured] To: ${to}\nSubject: ${subject}\n${text}\n`);
     return false;
   }
-  await transport.sendMail({ from: process.env.MAIL_FROM || process.env.SMTP_USER, to, subject, text, html, attachments });
+  await transport.sendMail({ from: process.env.MAIL_FROM || process.env.SMTP_USER, to, subject, text, html, attachments, headers });
   return true;
 }

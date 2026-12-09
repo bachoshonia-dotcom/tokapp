@@ -921,4 +921,8 @@ export default {
   "ბოლო": "zuletzt",
   "ახლავე გაგზავნა": "Jetzt senden",
   "ელფოსტაზე ავტომატური ასლი გამორთულია — საჭიროა ელფოსტის (SMTP) პარამეტრები Render-ში.": "Automatische E-Mail-Sicherung ist aus: E-Mail-(SMTP-)Einstellungen in Render nötig.",
+  "დღეს დაბადების დღეს აღნიშნავს 🎂 მიულოცეთ!": "hat heute Geburtstag 🎂 Gratuliere!",
+  "შეხსენებები ელფოსტაზე": "E-Mail-Erinnerungen",
+  "თუ რამდენიმე დღე არ შემოხვალთ, მოკლე წერილი წაუკითხავი მესიჯებისა და მოთხოვნების შესახებ": "Wenn du ein paar Tage nicht da bist: eine kurze E-Mail zu ungelesenen Nachrichten und Anfragen",
+  "ელფოსტის შეხსენებები გამორთულია": "E-Mail-Erinnerungen deaktiviert",
 };

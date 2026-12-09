@@ -25,6 +25,7 @@ const NOTIF_TEXT = {
   event_invite: 'მოგიწვიათ ღონისძიებაზე',
   follow: 'გამოგიწერათ',
   story_reaction: 'რეაგირება მოახდინა თქვენს სთორიზე',
+  birthday: 'დღეს დაბადების დღეს აღნიშნავს 🎂 მიულოცეთ!',
 };
 const langOf = (id) => normLang(one('SELECT language FROM users WHERE id = ?', id)?.language);
 const showsOnline = (id) => !!one('SELECT show_online FROM users WHERE id = ?', id)?.show_online;

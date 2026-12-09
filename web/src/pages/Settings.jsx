@@ -87,6 +87,13 @@ function DeleteAccount() {
 
 export default function Settings() {
   const { user, setUser, logout, showToast } = useApp();
+  // came from "unsubscribe" in a reminder email
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (!q.has('unsubscribed')) return;
+    setUser((u) => ({ ...u, email_digest: 0 })); showToast(t('ელფოსტის შეხსენებები გამორთულია'));
+    window.history.replaceState(window.history.state, '', '/settings');
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const lang = useLang();
   const [theme, setThemeState] = useState(getTheme());
   const [autoplay, setAutoplayState] = useState(autoplayEnabled());
@@ -151,6 +158,9 @@ export default function Settings() {
           <Toggle checked={push === 'granted'} onChange={togglePush} label={t('Push-შეტყობინებები')}
             hint={push === 'denied' ? t('შეტყობინებები დაბლოკილია ბრაუზერის პარამეტრებში') : t('მესიჯები, ზარები და აქტივობა მაშინაც, როცა აპი დახურულია')} />
         )}
+        <Toggle checked={user.email_digest !== 0} onChange={async (v) => {
+          try { await api('/users/me/email-digest', { method: 'PUT', body: { on: v } }); setUser((u) => ({ ...u, email_digest: v ? 1 : 0 })); } catch (e) { showToast(e.message); }
+        }} label={t('შეხსენებები ელფოსტაზე')} hint={t('თუ რამდენიმე დღე არ შემოხვალთ, მოკლე წერილი წაუკითხავი მესიჯებისა და მოთხოვნების შესახებ')} />
       </Section>
 
       <Section icon="🔒" title={t('კონფიდენციალურობა')}>

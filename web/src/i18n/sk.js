@@ -921,4 +921,8 @@ export default {
   "ბოლო": "posledná",
   "ახლავე გაგზავნა": "Poslať teraz",
   "ელფოსტაზე ავტომატური ასლი გამორთულია — საჭიროა ელფოსტის (SMTP) პარამეტრები Render-ში.": "Automatická záloha e-mailom je vypnutá: v Renderi treba nastavenia e-mailu (SMTP).",
+  "დღეს დაბადების დღეს აღნიშნავს 🎂 მიულოცეთ!": "má dnes narodeniny 🎂 Zablahoželajte!",
+  "შეხსენებები ელფოსტაზე": "Pripomienky e-mailom",
+  "თუ რამდენიმე დღე არ შემოხვალთ, მოკლე წერილი წაუკითხავი მესიჯებისა და მოთხოვნების შესახებ": "Ak tu niekoľko dní nebudete, krátky e-mail o neprečítaných správach a žiadostiach",
+  "ელფოსტის შეხსენებები გამორთულია": "Pripomienky e-mailom sú vypnuté",
 };
